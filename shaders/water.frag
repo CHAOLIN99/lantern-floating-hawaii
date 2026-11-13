@@ -81,7 +81,7 @@ void main() {
     }
 
     float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + uSlopeVar.z * dist, 0.0);
-    sigma2 = min(sigma2, 0.12);
+    sigma2 = applySpecularAa(n, min(sigma2, 0.12));
 
     float fresnel = fresnelSchlickRough(uF0, dot(n, v), sigma2);
     vec3 r = reflect(-v, n);
@@ -97,9 +97,10 @@ void main() {
         objects = planar.rgb * (uReflectWeight.x * max(fresnel, uReflectWeight.y));
     }
 
-    vec3 color = mix(uDeepColor, sky, fresnel) + objects +
+    vec3 deep = oceanDeepColor(v, dist);
+    vec3 color = mix(deep, sky, fresnel) + objects + crestSubsurface(n, v, vWorldPos.y) * (1.0 - fresnel) +
                  sunSpecularGGX(n, v, uF0, sigma2, uSunSpec.x, uSunSpec.z) +
-                 lanternLightsSpecular(vWorldPos, n, v, uLightSpec.y, uF0) * uLightSpec.x;
+                 lanternLightsSpecular(vWorldPos, n, v, uLightSpec.y, uF0, sigma2) * uLightSpec.x;
 
     vec3 viewDir = -v;
     float fog = 1.0 - exp(-uFogDensity * dist);
@@ -117,7 +118,8 @@ void main() {
         float farFoot = max(fwidth(vRest.x), fwidth(vRest.y));
         vec4 farNv = gerstnerNormalVariance(vRest, farFoot, 0.0);
         float farDetail = min(1.5 * smoothstep(80.0, 220.0, length(uCameraPos - farPos)), 0.08);
-        vec3 farColor = shadeOceanSurface(farPos, farNv.xyz, farNv.w, farDetail, uReflectionSunScale);
+        vec3 farColor = shadeOceanSurface(farPos, farNv.xyz, farNv.w, farDetail, specularAaExtra(farNv.xyz),
+                                          uReflectionSunScale);
         color = mix(color, farColor, edgeFade);
     }
 

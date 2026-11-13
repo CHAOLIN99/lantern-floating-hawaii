@@ -148,6 +148,13 @@ void WaterRenderer::setShadeUniforms(gfx::Shader& shader, const RenderContext& c
                                       r.skyRoughScale));
     shader.set("uHorizonFog",
                glm::vec4(r.horizonFogStrength, glm::radians(r.horizonFogAngleDeg), r.meshEdgeFadeStart, 0.0f));
+    // Ocean realism Step 4: crest SSS, view-dependent deep color, specular AA.
+    shader.set("uSssColor", r.waterSssColor);
+    shader.set("uSss", glm::vec4(r.waterSssStrength, r.waterSssPower, r.waterSssCrestPower, 0.0f));
+    shader.set("uDeepNadir", r.waterDeepNadirColor);
+    shader.set("uDeepView",
+               glm::vec4(r.waterDeepNadirStrength, r.waterDeepNadirPower, r.waterDeepNadirFadeM, 0.0f));
+    shader.set("uSpecAa", glm::vec2(r.specularAaScale, r.specularAaClamp));
 }
 
 void WaterRenderer::uploadWaves(const sim::WaveBlock& block) {

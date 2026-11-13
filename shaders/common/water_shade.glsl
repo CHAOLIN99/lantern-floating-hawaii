@@ -11,22 +11,71 @@ uniform vec4 uSlopeVar;    // base, filtered scale, distance (/m), skyRoughScale
 uniform vec4 uHorizonFog;  // x strength [0..1], y angle (rad), z mesh-edge fade start, w unused
 uniform vec3 uCameraPos;
 
+// Ocean realism Step 4: crest SSS, view-dependent deep color, specular AA.
+uniform vec3 uSssColor;
+uniform vec4 uSss;         // x strength, y backlit power, z crest power, w unused
+uniform vec3 uDeepNadir;
+uniform vec4 uDeepView;    // x nadir mix strength, y power, z fade distance (m), w unused
+uniform vec2 uSpecAa;      // x scale for dFdx/dFdy(n)→σ², y max extra σ²
+
+// Extra σ² from screen-space normal derivatives. Call only where neighbors are defined
+// (never after a divergent discard — that hung the Metal GL driver in Step 3).
+float specularAaExtra(vec3 n) {
+    vec3 dx = dFdx(n);
+    vec3 dy = dFdy(n);
+    float aa = 0.25 * (dot(dx, dx) + dot(dy, dy)) * max(uSpecAa.x, 0.0);
+    return min(aa, max(uSpecAa.y, 0.0));
+}
+
+float applySpecularAa(vec3 n, float sigma2) {
+    return min(sigma2 + specularAaExtra(n), 0.12);
+}
+
+// Deep water: lighter / greener when looking steeply down near the camera; darker toward the horizon.
+vec3 oceanDeepColor(vec3 v, float dist) {
+    float down = pow(clamp(v.y, 0.0, 1.0), max(uDeepView.y, 1e-3));
+    float near = 1.0 - smoothstep(0.0, max(uDeepView.z, 1.0), dist);
+    float w = clamp(uDeepView.x, 0.0, 1.0) * down * near;
+    return mix(uDeepColor, uDeepNadir, w);
+}
+
+// Subsurface glow on thin backlit crests: warm/teal light through the wave face that points
+// away from the camera while the view looks toward the sun. `crestHeight` (displaced y, ~0 mean)
+// boosts taller crests on the Gerstner mesh; far-water passes 0.
+vec3 crestSubsurface(vec3 n, vec3 v, float crestHeight) {
+    float nv = max(dot(n, v), 0.0);
+    float facingAway = pow(1.0 - nv, 1.25); // side facing away from the camera
+    float towardSun = pow(max(dot(v, uSunDir.xyz), 0.0), max(uSss.y, 1e-3));
+    float crest = pow(clamp(1.0 - n.y, 0.0, 1.0), max(uSss.z, 1e-3));
+    // Wrap: sun bleeds onto the shadowed face of a swell (classic ocean SSS).
+    float wrap = clamp((-dot(n, uSunDir.xyz) + 0.4) / 1.4, 0.0, 1.0);
+    float heightBoost = 1.0 + 1.8 * smoothstep(-0.02, 0.10, crestHeight);
+    float w = towardSun * (0.5 * facingAway + 0.5 * wrap) * max(crest, 0.18) * heightBoost;
+    // Warm amber with a teal lean so lit crests read as thin water, not plastic orange.
+    vec3 tint = mix(uSssColor, vec3(0.05, 0.16, 0.13), 0.4);
+    return tint * (uSss.x * w * sunVisibility());
+}
+
 // Build σ² and shade an ocean sample (normals + roughness). `filteredSigma2` is
 // gerstnerNormalVariance(...).w; `detailSigma2` is any faded detail variance.
-vec3 shadeOceanSurface(vec3 worldPos, vec3 n, float filteredSigma2, float detailSigma2, float discScale) {
+// `aaExtra` is specularAaExtra(n) from a derivative-safe point (0 if unavailable).
+vec3 shadeOceanSurface(vec3 worldPos, vec3 n, float filteredSigma2, float detailSigma2, float aaExtra,
+                       float discScale) {
     vec3 toEye = uCameraPos - worldPos;
     float dist = length(toEye);
     vec3 v = toEye / max(dist, 1e-4);
 
     float sigma2 = max(uSlopeVar.x + uSlopeVar.y * filteredSigma2 + detailSigma2 + uSlopeVar.z * dist, 0.0);
-    sigma2 = min(sigma2, 0.12);
+    sigma2 = min(sigma2 + max(aaExtra, 0.0), 0.12);
 
     float fresnel = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
     vec3 sky = skyColorRough(normalize(r), discScale, sigma2, uSlopeVar.w);
 
-    vec3 color = mix(uDeepColor, sky, fresnel) +
+    vec3 deep = oceanDeepColor(v, dist);
+    // SSS lives in the body (not the mirror), so weight by (1 − fresnel).
+    vec3 color = mix(deep, sky, fresnel) + crestSubsurface(n, v, worldPos.y) * (1.0 - fresnel) +
                  sunSpecularGGX(n, v, uF0, sigma2, uSunSpec.x, uSunSpec.z);
 
     // Aerial perspective: exponential fog plus a horizon blend over the last few degrees so the

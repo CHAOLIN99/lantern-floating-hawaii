@@ -76,7 +76,9 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 **Horizon fill (ocean realism Step 3).** A fullscreen far-water pass ray-intersects y = 0 for pixels beyond the finite Gerstner mesh, shading with normals + roughness only and writing plane depth. The mesh’s outer 20% blends into that shade; sky rays below the geometric horizon use a matching cheap fallback; aerial fog pulls far water toward the sky’s horizon color over the last few degrees of view elevation. Controls live under Rendering → Horizon fill.
 
-**LightManager** picks the 16 nearest lit lanterns each frame into a UBO. Intensity follows smoothed flicker; a distance band fades lights in and out of the set. Water gets Blinn-Phong specular from those lights (sun on water is GGX); lantern wood and paper get Lambert from neighbours.
+**Water lighting polish (ocean realism Step 4).** Crest subsurface adds a warm/teal body glow on backlit steep faces (weighted by \(1 - F\)); deep color shifts lighter/greener when looking down near the camera and stays dark toward the horizon; specular AA folds screen-space normal variance into σ² and caps GGX / lantern Blinn-Phong peaks so single-pixel glitter does not flicker. Controls live under Rendering → Water lighting.
+
+**LightManager** picks the 16 nearest lit lanterns each frame into a UBO. Intensity follows smoothed flicker; a distance band fades lights in and out of the set. Water gets roughness-aware Blinn-Phong specular from those lights (sun on water is GGX); lantern wood and paper get Lambert from neighbours.
 
 **Paper** is cream-to-orange tinted, with transmitted candle glow brightest on the lower middle of each panel, a faint fibre pattern, and optional glyph bands. A local near-flame window thins the paper and boosts emissive only around the wick. Bloom (5-level dual-filter style chain) and ACES tone mapping keep the HDR candle and sun from clipping to chalk.
 
@@ -84,13 +86,13 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 ## 6. Performance
 
-Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–3 (rough reflections + JONSWAP / detail normals + horizon fill):
+Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–4 (rough reflections + JONSWAP / detail normals + horizon fill + lighting polish):
 
 | Lanterns | Fire + smoke (alive) | Far glow | Avg frame | FPS |
 |---:|---:|---:|---:|---:|
-| 200 (default, warm, `--screenshot … --frames 1200`) | ~2,400 | 80 | 8.5 ms | **~118** |
+| 200 (default, warm, `--screenshot … --frames 1200`) | ~2,400 | 80 | 9.4 ms | **~106** |
 
-With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~118 FPS** at the target resolution after Step 3’s far-water pass. Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720.
+With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~106 FPS** at the target resolution after Step 4. Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720.
 
 CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms per frame (two fixed steps), inside the 3 ms sim budget. Containment culls are ~0–3 particles over a 10 s run at defaults (≪ 1 % of emitted).
 
@@ -102,7 +104,7 @@ CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms 
 
 **Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path. Fire is omitted from the reflection pass (paper glow carries it). Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
 
-**Stretch / future work**: ocean realism Steps 4–5 (crest subsurface / specular AA, optional FFT), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
+**Stretch / future work**: ocean realism Step 5 (optional FFT for small/medium scales), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
 
 ---
 

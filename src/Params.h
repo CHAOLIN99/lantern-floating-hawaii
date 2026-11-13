@@ -442,6 +442,21 @@ struct Params {
         float horizonFogStrength = 0.85f;    // 0..1 extra fog toward the geometric horizon
         float horizonFogAngleDeg = 4.0f;     // view-elevation blend width (degrees below horizon)
 
+        // Lighting details that sell "real water" (ocean realism Step 4). Look only.
+        // Crest SSS: warm/teal transmission on backlit steep faces. Deep color: lighter/greener
+        // when looking down near the camera. Specular AA: screen-space normal variance → σ² so
+        // single-pixel sun/lantern sparkles do not flicker between frames.
+        glm::vec3 waterSssColor{0.28f, 0.14f, 0.05f}; // warm amber; shader mixes in teal
+        float waterSssStrength = 1.6f;
+        float waterSssPower = 2.2f;       // backlit falloff (looking toward the sun)
+        float waterSssCrestPower = 1.5f;  // steeper faces (low n.y) transmit more
+        glm::vec3 waterDeepNadirColor{0.025f, 0.11f, 0.09f}; // lighter teal-green looking straight down
+        float waterDeepNadirStrength = 0.75f;
+        float waterDeepNadirPower = 1.25f;
+        float waterDeepNadirFadeM = 110.0f; // meters: nadir tint fades out with distance
+        float specularAaScale = 1.5f;      // scales dFdx/dFdy(n) variance into extra σ²
+        float specularAaClamp = 0.07f;     // max extra σ² from specular AA
+
         // Camera-centered water grid (changing these rebuilds the mesh): a high-detail inner patch
         // snapped to its cell size, then nested square rings that grow out to the half-size.
         float waterCellSize = 0.25f;  // m

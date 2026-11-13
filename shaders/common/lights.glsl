@@ -41,9 +41,14 @@ vec3 lanternLightsDiffuse(vec3 p, vec3 n, vec3 self) {
 }
 
 // Normalized Blinn-Phong specular from every active lantern, weighted by Fresnel (for the water).
-vec3 lanternLightsSpecular(vec3 p, vec3 n, vec3 v, float shininess, float f0) {
+// `sigma2` (ocean roughness) lowers the effective shininess and caps the lobe peak so unresolved
+// normals cannot produce single-pixel sparkle that flickers between frames (specular AA).
+vec3 lanternLightsSpecular(vec3 p, vec3 n, vec3 v, float shininess, float f0, float sigma2) {
     vec3 sum = vec3(0.0);
-    float norm = (shininess + 8.0) * INV_EIGHT_PI;
+    float rough = max(2.0 * max(sigma2, 0.0), 1e-4);
+    float shin = shininess / (1.0 + shininess * rough);
+    float norm = (shin + 8.0) * INV_EIGHT_PI;
+    norm = min(norm, 1.0 / (PI * rough));
     int count = lanternLightCount();
     for (int i = 0; i < count; ++i) {
         vec3 d = uLightPosRadius[i].xyz - p;
@@ -53,7 +58,7 @@ vec3 lanternLightsSpecular(vec3 p, vec3 n, vec3 v, float shininess, float f0) {
         vec3 l = d * inversesqrt(d2);
         vec3 h = normalize(l + v);
         float nl = max(dot(n, l), 0.0);
-        float spec = norm * pow(max(dot(n, h), 0.0), shininess) * fresnelSchlick(f0, dot(v, h));
+        float spec = norm * pow(max(dot(n, h), 0.0), shin) * fresnelSchlick(f0, dot(v, h));
         sum += uLightColorIntensity[i].rgb * (uLightColorIntensity[i].w * falloff * nl * spec);
     }
     return sum;

@@ -1349,4 +1349,44 @@ L ≈ 248 → ≈ 33, continuous dark far water). Draw calls 29 (+1 far-water pa
 - No line, gap, or color step where sea meets sky from the reference camera; high view no longer
   shows the mesh ending before the horizon; soft glowing horizon blend. ✔
 - `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS (**~118** at defaults); Params + ImGui. ✔
-- Steps 4–5 not started (lighting polish, FFT).
+
+## Ocean realism — Step 4: lighting details that sell "real water" (2026-11-13)
+
+Spec: `docs/research/ocean_realism.md` §3 Step 4. Goal: crest subsurface glow, view-dependent
+deep color, and specular anti-aliasing so single-pixel glitter does not flicker.
+
+### What changed
+- **Crest SSS** (`crestSubsurface` in `common/water_shade.glsl`): warm/teal transmission on wave
+  faces that point away from the camera while the view looks toward the sun, with a wrap term on
+  the shadowed side of a swell and a boost from displaced crest height. Weighted by `(1 − fresnel)`
+  so it lives in the water body, not the mirror. Used by the Gerstner mesh and the far-water pass.
+- **View-dependent deep color** (`oceanDeepColor`): mixes toward a lighter teal-green nadir color
+  when looking steeply down near the camera; fades out with distance so the horizon stays dark.
+- **Specular AA**: screen-space `dFdx/dFdy(n)` variance adds into σ² (clamped); GGX and lantern
+  Blinn-Phong peaks are capped by α² / roughness so unresolved facets cannot sparkle. Far-water
+  evaluates the derivative term *before* `discard` (same Metal-GL rule as Step 3).
+- **Params / UI** (Rendering → Water lighting): SSS color/strength/powers, deep nadir color/mix/
+  power/fade, specular AA scale/clamp.
+
+### Measurements (Apple M4, Release, hidden window, vsync off, reference, 1280×720)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--screenshot … --frames 1200 --window 640x360 --no-ui` (200 lanterns) | 9.44 ms | **~106** | warm |
+| `--screenshot … --frames 600` reference / high | 9.36 / 10.04 ms | ~107 / ~100 | |
+| `--screenshot … --wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU 7.7e-7 m, mesh max 5.4 mm) |
+| `--screenshot … --splat --ripple-check` (300 frames) | — | — | **PASS** (0 visible error) |
+
+Near-camera nadir strip (reference): step 3 RGB ≈ (51, 38, 39) → step 4 ≈ (50, 48, 43) (lighter /
+greener looking down). Consecutive-frame sparkle flips in the mid-water band are almost all
+clustered wave/lantern motion; isolated single-pixel flips stay low (~50 / ~180k samples).
+
+### Screenshots
+- After Step 4: `docs/screenshots/ocean_step4.png`, `ocean_step4_high.png`
+- Final after set: `ocean_after.png`, `ocean_after_high.png` (same as step 4); `m9.png` refreshed
+- Compare with `ocean_before*.png`, `ocean_step3*.png`, and `assets/reference/Lantern-floating-Hawaii.jpg`
+
+### Accept (Step 4)
+- Near waves show a subtle warm/teal crest glow against the sunset; looking down near the camera
+  reads greener/lighter; no single-pixel sparkle flicker in motion. ✔
+- `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS (**~106** at defaults); Params + ImGui. ✔
+- Step 5 (FFT) not started.

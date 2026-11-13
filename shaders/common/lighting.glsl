@@ -32,6 +32,8 @@ vec3 sunSpecular(vec3 n, vec3 v, float f0, vec4 spec) {
 
 // GGX (Trowbridge–Reitz) sun glitter from slope variance σ². α² ≈ 2 σ² (isotropic Bruneton map).
 // `intensity` scales the lobe; `glow` adds a broader secondary path so the glitter stays visible.
+// Peak of D is clamped by α² so a single-pixel facet cannot produce a frame-flickering sparkle
+// (specular AA; callers should also raise σ² via applySpecularAa from water_shade.glsl).
 vec3 sunSpecularGGX(vec3 n, vec3 v, float f0, float sigma2, float intensity, float glow) {
     float alpha2 = max(2.0 * max(sigma2, 0.0), 1e-4);
     vec3 l = uSunDir.xyz;
@@ -41,6 +43,8 @@ vec3 sunSpecularGGX(vec3 n, vec3 v, float f0, float sigma2, float intensity, flo
     float nh2 = nh * nh;
     float denom = nh2 * (alpha2 - 1.0) + 1.0;
     float D = alpha2 / (PI * denom * denom);
+    // Cap the specular peak energy density at ~1/(π α²) so unresolved normals cannot explode.
+    D = min(D, 1.0 / (PI * alpha2));
     float F = fresnelSchlickRough(f0, max(dot(v, h), 0.0), sigma2);
     // Soft secondary lobe: wider than the GGX peak, carries the glitter-path body.
     float wide = glow / (PI * max(8.0 * alpha2, 1e-3)) * exp(-((1.0 - nh2) / max(nh2, 1e-4)) / max(16.0 * alpha2, 1e-3));

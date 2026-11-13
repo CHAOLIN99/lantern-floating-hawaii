@@ -694,6 +694,19 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
             ImGui::SliderFloat("Horizon fog angle", &r.horizonFogAngleDeg, 0.5f, 12.0f, "%.1f deg");
             ImGui::TreePop();
         }
+        if (ImGui::TreeNode("Water lighting (ocean step 4)")) {
+            hdrColor("Crest SSS color", r.waterSssColor);
+            ImGui::SliderFloat("SSS strength", &r.waterSssStrength, 0.0f, 2.0f);
+            ImGui::SliderFloat("SSS backlit power", &r.waterSssPower, 0.5f, 8.0f);
+            ImGui::SliderFloat("SSS crest power", &r.waterSssCrestPower, 0.5f, 6.0f);
+            hdrColor("Deep nadir color", r.waterDeepNadirColor);
+            ImGui::SliderFloat("Nadir mix", &r.waterDeepNadirStrength, 0.0f, 1.0f);
+            ImGui::SliderFloat("Nadir power", &r.waterDeepNadirPower, 0.5f, 4.0f);
+            ImGui::SliderFloat("Nadir fade", &r.waterDeepNadirFadeM, 10.0f, 300.0f, "%.0f m");
+            ImGui::SliderFloat("Specular AA scale", &r.specularAaScale, 0.0f, 4.0f);
+            ImGui::SliderFloat("Specular AA clamp", &r.specularAaClamp, 0.0f, 0.2f, "%.3f");
+            ImGui::TreePop();
+        }
         if (ImGui::TreeNode("Water grid (rebuilds mesh)")) {
             ImGui::SliderFloat("Cell size", &r.waterCellSize, 0.05f, 2.0f, "%.3f m", ImGuiSliderFlags_Logarithmic);
             ImGui::SliderInt("Inner cells", &r.waterInnerCells, 16, 1024);

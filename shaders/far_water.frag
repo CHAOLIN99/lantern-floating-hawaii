@@ -18,24 +18,18 @@ uniform mat4 uViewProj;
 
 out vec4 fragColor;
 
-// Far ocean at a known y = 0 hit. `footprint` from fwidth before discard.
-vec3 shadeFarOceanHit(vec3 worldPos, float footprint, float discScale) {
-    worldPos.y = 0.0;
-    vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0), 0.0);
-    float dist = length(uCameraPos - worldPos);
-    float detailSigma2 = min(1.5 * smoothstep(80.0, 220.0, dist), 0.08);
-    return shadeOceanSurface(worldPos, nv.xyz, nv.w, detailSigma2, discScale);
-}
-
 void main() {
     vec4 viewRay = uInvProj * vec4(vNdc, 1.0, 1.0);
     vec3 dir = normalize(mat3(uInvView) * (viewRay.xyz / viewRay.w));
 
-    // Derivatives before discard: neighbors straddling the horizon would otherwise break fwidth.
+    // Derivatives before discard: neighbors straddling the horizon would otherwise break fwidth /
+    // dFdx (and that hung the Metal GL driver in Step 3).
     float tDeriv = abs(uCameraPos.y) / max(abs(dir.y), 1e-5);
     vec3 derivPos = uCameraPos + dir * tDeriv;
     derivPos.y = 0.0;
     float footprint = max(length(dFdx(derivPos.xz)), length(dFdy(derivPos.xz)));
+    vec4 nvDeriv = gerstnerNormalVariance(derivPos.xz, max(footprint, 0.0), 0.0);
+    float aaExtra = specularAaExtra(nvDeriv.xyz);
 
     if (dir.y >= -1e-5) discard;
 
@@ -50,5 +44,8 @@ void main() {
     vec4 clip = uViewProj * vec4(worldPos, 1.0);
     gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
 
-    fragColor = vec4(shadeFarOceanHit(worldPos, footprint, uReflectionSunScale), 1.0);
+    vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0), 0.0);
+    float dist = length(uCameraPos - worldPos);
+    float detailSigma2 = min(1.5 * smoothstep(80.0, 220.0, dist), 0.08);
+    fragColor = vec4(shadeOceanSurface(worldPos, nv.xyz, nv.w, detailSigma2, aaExtra, uReflectionSunScale), 1.0);
 }
