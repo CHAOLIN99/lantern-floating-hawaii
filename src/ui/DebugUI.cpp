@@ -466,10 +466,10 @@ void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned tex
     ImGui::SliderFloat("Resolution", &r.resolutionScale, 0.1f, 1.0f, "%.2f x framebuffer");
     ImGui::SliderFloat("Clip offset", &r.clipOffset, 0.0f, 1.0f, "%.2f m below y = 0");
     ImGui::SliderFloat("Distortion across", &r.distortH, 0.0f, 0.3f, "%.3f");
-    ImGui::SliderFloat("Distortion vertical", &r.distortV, 0.0f, 0.6f, "%.3f");
+    ImGui::SliderFloat("Distortion vertical", &r.distortV, 0.0f, 0.4f, "%.3f");
     ImGui::SliderFloat("Blur across", &r.blurH, 0.0f, 8.0f, "%.1f texels");
     ImGui::SliderFloat("Blur vertical", &r.blurV, 0.0f, 8.0f, "%.1f texels");
-    ImGui::SliderFloat("Strength", &r.strength, 0.0f, 6.0f);
+    ImGui::SliderFloat("Strength", &r.strength, 0.0f, 8.0f);
     ImGui::SliderFloat("Min Fresnel", &r.minFresnel, 0.0f, 1.0f, "%.2f (reflected objects)");
     ImGui::Text("Target %dx%d, GPU %.3f ms", stats.reflectionW, stats.reflectionH, stats.reflectionGpuMs);
     if (r.enabled && r.showTexture && texture != 0 && stats.reflectionW > 0) {

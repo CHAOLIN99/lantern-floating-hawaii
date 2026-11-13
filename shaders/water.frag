@@ -75,6 +75,30 @@ void main() {
         rippleSigma2 = 0.5 * dot(rgFull, rgFull) * lost;
     }
 
+    // Look-only micro-ripples (short Gerstner-like slopes). Breaks glassy mirror faces without
+    // depending on the 256² detail bake; diverse dirs + AA fade avoid stripes / waffle.
+    float microSigma2 = 0.0;
+    {
+        float microKeep = 1.0 - smoothstep(0.06, 0.32, footprint);
+        microKeep *= 1.0 - smoothstep(35.0, 110.0, dist);
+        vec2 ms = vec2(0.0);
+        // h = A sin(k·x − ωt) → slope = A k cos(...) · D; keep A k modest (~0.03–0.06).
+        vec2 d0 = normalize(vec2(0.92, 0.25));
+        vec2 d1 = normalize(vec2(-0.35, 0.94));
+        vec2 d2 = normalize(vec2(0.55, -0.84));
+        vec2 d3 = normalize(vec2(-0.78, -0.62));
+        float p0 = dot(vWorldPos.xz, d0) * 6.8 - uTime * 1.9;
+        float p1 = dot(vWorldPos.xz, d1) * 10.6 - uTime * 2.7;
+        float p2 = dot(vWorldPos.xz, d2) * 16.2 + uTime * 3.4;
+        float p3 = dot(vWorldPos.xz, d3) * 23.0 - uTime * 4.1;
+        ms += d0 * (0.062 * cos(p0));
+        ms += d1 * (0.048 * cos(p1));
+        ms += d2 * (0.036 * cos(p2));
+        ms += d3 * (0.026 * cos(p3));
+        n = normalize(n - vec3(ms.x, 0.0, ms.y) * microKeep);
+        microSigma2 = 0.5 * dot(ms, ms) * (1.0 - microKeep);
+    }
+
     float detailSigma2 = 0.0;
     if (uDetailEnabled == 1) {
         float distKeep = 1.0 - smoothstep(uDetailFade.x, uDetailFade.y, dist);
@@ -99,22 +123,23 @@ void main() {
         detailSigma2 *= uDetailFade.z;
     }
 
-    float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + rippleSigma2 + uSlopeVar.z * dist, 0.0);
+    float sigma2 =
+        max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + rippleSigma2 + microSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = applySpecularAa(n, min(sigma2, 0.12));
 
     // Blend geometric Fresnel toward the flat-water Fresnel so a swell face cannot paint a hard
     // dark/orange silhouette seam across the frame (near/far cliff).
     float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
     float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
-    float fresnel = mix(Fgeom, Fflat, 0.55);
-    // Looking down at near water: keep troughs dark navy like the photo / ocean_before.
-    float lookDown = smoothstep(0.04, 0.42, v.y);
-    fresnel *= mix(1.0, 0.06, lookDown);
+    // Heavy flat bias: large Gerstner faces must not paint dark/warm "puddle" cells.
+    float fresnel = mix(Fgeom, Fflat, 0.88);
+    float lookDown = smoothstep(0.14, 0.65, v.y);
+    fresnel *= mix(1.0, 0.42, lookDown);
     float distWarm = smoothstep(150.0, 550.0, dist) * 0.15;
     fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
-    float skySeed = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float skySeed = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sky = skyColorRough(normalize(r), uReflectionSunScale, sigma2, uSlopeVar.w, skySeed);
     // Mid-distance sky reflection was too hot (flat orange band / seam). Keep near cool and let
     // horizon fog restore the warm join at true distance.
@@ -122,31 +147,49 @@ void main() {
     sky *= mix(skyDim, 1.0, lookDown * 0.35);
     vec3 objects = vec3(0.0);
     if (uReflectionEnabled == 1) {
-        // Anisotropic planar reflection: sharp across the streak, long soft smear along screen Y
-        // (toward the camera under the reference shot) so every lantern keeps a bright vertical trail.
+        // Anisotropic planar reflection: dense jittered taps along screen Y so the blur is smooth
+        // (no ghost rows of city lights). Extent is capped to ~1.5–3 lantern heights so streaks
+        // stay anchored under their lanterns instead of running to the screen bottom.
         vec2 tilt = vec2(dot(n.xz, uViewRightXZ), dot(n.xz, uViewForwardXZ));
+        // Cap tilt so large swell slopes cannot yank the sample far from the lantern anchor.
+        tilt = clamp(tilt, vec2(-1.2), vec2(1.2));
         vec2 uv = gl_FragCoord.xy * uInvViewport + tilt * uReflectDistort;
         float sigma = sqrt(sigma2);
-        float mipAcross = uReflectMip.x * sigma * 0.2;
-        float stepY = max(uReflectMip.y, 0.0) * 0.011;
+        float mipAcross = uReflectMip.x * sigma * 0.45;
+        // Far / rough water: lean on mips so shore-light rows never resolve as discrete taps.
+        float mipAlong = mipAcross + 0.7 + 2.2 * sigma + smoothstep(40.0, 180.0, dist) * 1.2;
+        float aniso = max(uReflectMip.y, 0.0);
+        // Hard cap streak half-length in screen UV (~1.5–3 lantern heights). Do NOT grow with
+        // near-camera 1/dist — that let bottom-of-frame water pull mid-frame lanterns downward.
+        float streakHalf = 0.012 * (aniso / 4.0);
+        streakHalf *= mix(1.15, 0.70, smoothstep(8.0, 60.0, dist));
+        streakHalf = clamp(streakHalf * (1.0 + 0.35 * sigma), 0.004, 0.016);
         float weight = uReflectWeight.x * max(fresnel, uReflectWeight.y);
-        // Roughness stretches the streak; it must not dim it away.
         weight *= 1.0 / (1.0 + 0.8 * sigma2);
 
+        // Interleaved gradient noise: per-pixel tap jitter + slight axis rotation.
+        float ign = skySeed;
+        float rot = (ign * 2.0 - 1.0) * 0.55;
+        vec2 axis = vec2(sin(rot) * 0.22, cos(rot));
+
+        const int kTaps = 6;
         vec4 center = textureLod(uReflection, clamp(uv, 0.0, 1.0), mipAcross);
-        vec3 sum = center.rgb;
-        float aSum = center.a;
-        // Additive vertical taps lengthen the streak without averaging the peak away.
-        for (int i = 1; i <= 4; ++i) {
-            float t = float(i);
-            float wt = 0.55 / t;
-            vec2 o = vec2(0.0, t * stepY);
-            vec4 a = textureLod(uReflection, clamp(uv + o, 0.0, 1.0), mipAcross);
-            vec4 b = textureLod(uReflection, clamp(uv - o, 0.0, 1.0), mipAcross);
+        vec3 sum = center.rgb * 1.15;
+        float wSum = 1.15;
+        for (int i = 1; i <= kTaps; ++i) {
+            float t = (float(i) - 0.35 + ign * 0.7) / float(kTaps);
+            float o = t * streakHalf;
+            float wt = exp(-5.0 * t * t);
+            vec2 d = axis * o;
+            // Tiny sideways jitter decorrelates horizontal ghost rows of point lights.
+            d.x += (ign - 0.5) * 0.0015 * float(i);
+            vec4 a = textureLod(uReflection, clamp(uv + d, 0.0, 1.0), mipAlong);
+            vec4 b = textureLod(uReflection, clamp(uv - d, 0.0, 1.0), mipAlong);
             sum += (a.rgb + b.rgb) * wt;
-            aSum += (a.a + b.a) * wt * 0.5;
+            wSum += 2.0 * wt;
         }
-        objects = sum * weight;
+        // Normalize for a smooth blur, then boost so peak brightness stays photo-like.
+        objects = (sum / max(wSum, 1e-3)) * weight * mix(1.5, 2.4, clamp(center.a, 0.0, 1.0));
         sky *= 1.0 - clamp(center.a, 0.0, 1.0);
     }
 

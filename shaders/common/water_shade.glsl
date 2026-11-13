@@ -70,14 +70,15 @@ vec3 shadeOceanSurface(vec3 worldPos, vec3 n, float filteredSigma2, float detail
 
     float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
     float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
-    float fresnel = mix(Fgeom, Fflat, 0.55);
-    float lookDown = smoothstep(0.04, 0.42, v.y);
-    fresnel *= mix(1.0, 0.06, lookDown);
+    float fresnel = mix(Fgeom, Fflat, 0.88);
+    // Mild continuous look-down bias (same as water.frag) — avoid sharp dark puddle patches.
+    float lookDown = smoothstep(0.14, 0.65, v.y);
+    fresnel *= mix(1.0, 0.42, lookDown);
     float distWarm = smoothstep(150.0, 550.0, dist) * 0.15;
     fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
-    float skySeed = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float skySeed = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sky = skyColorRough(normalize(r), discScale, sigma2, uSlopeVar.w, skySeed);
     float skyDim = mix(0.62, 1.0, smoothstep(180.0, 700.0, dist));
     sky *= mix(skyDim, 1.0, lookDown * 0.35);

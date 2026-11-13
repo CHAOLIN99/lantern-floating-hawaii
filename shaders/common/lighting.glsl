@@ -3,7 +3,7 @@
 #define SUN_SET_FADE 0.02    // sun light fades out while the sun direction's y goes from +this to -this
 #define AMBIENT_SKY_LIFT 0.3 // the sky ambient is looked up this much above a normal's horizontal direction
 #define PI 3.14159265358979323846
-#define SKY_ROUGH_SAMPLES 8
+#define SKY_ROUGH_SAMPLES 6
 #define SKY_ROUGH_GOLDEN 2.399963229728653 // Vogel spiral angle (radians)
 
 // Schlick's Fresnel approximation.
@@ -11,11 +11,12 @@ float fresnelSchlick(float f0, float cosTheta) {
     return f0 + (1.0 - f0) * pow(1.0 - clamp(cosTheta, 0.0, 1.0), 5.0);
 }
 
-// Water body Fresnel: steeper than classic Schlick so near/mid water stays dark navy until true
-// grazing (matches the photo / ocean_before; warm sky only near the horizon).
+// Water body Fresnel: slightly steeper than classic Schlick so near/mid water stays dark navy until
+// true grazing (photo / ocean_before). Kept softer than pow 6.5 so swell faces do not form sharp
+// dark "puddle" patches against warm sky reflections.
 float fresnelWater(float f0, float cosTheta) {
     float c = clamp(cosTheta, 0.0, 1.0);
-    return f0 + (1.0 - f0) * pow(1.0 - c, 6.5);
+    return f0 + (1.0 - f0) * pow(1.0 - c, 5.0);
 }
 
 // Roughness-aware Fresnel: high σ² averages the lobe so grazing water does not become a hard white band.
@@ -69,8 +70,9 @@ vec3 sunSpecularGGX(vec3 n, vec3 v, float f0, float sigma2, float intensity, flo
     vec2 sunXZ = length(l.xz) > 1e-4 ? normalize(l.xz) : vec2(0.0, -1.0);
     vec2 rXZ = length(rFlat.xz) > 1e-4 ? normalize(rFlat.xz) : sunXZ;
     float az = 1.0 - clamp(dot(rXZ, sunXZ), 0.0, 1.0);
-    float path = pow(sunHit, 4.0) * exp(-az * az / max(0.0015 + 4.0 * sigma2Sun, 1e-4));
-    path *= 0.35 + 0.65 * max(n.y, 0.0);
+    // Wider azimuth falloff so the glitter path edge is a soft glitter field, not a dark cell wall.
+    float path = pow(sunHit, 3.2) * exp(-az * az / max(0.0035 + 6.0 * sigma2Sun, 1e-4));
+    path *= 0.62 + 0.38 * smoothstep(0.05, 0.90, max(n.y, 0.0));
     path *= glow * 1.8;
 
     return uSunColor.rgb * ((intensity * D + wide + path) * F * max(nl, 0.15)) * sunVisibility();
@@ -96,33 +98,35 @@ vec3 skyColorRough(vec3 r0, float discScale, float sigma2, float skyRoughScale, 
     float lift = 0.14 * clamp(r.y * 2.0, 0.0, 1.0) + 0.04;
     vec3 rLift = normalize(vec3(r.x, max(r.y, 0.0) + lift * (1.0 - 0.7 * w), r.z));
     vec3 sharp = skyColor(rLift, discScale * (1.0 - 0.8 * w));
-    if (w < 0.08) {
-        // Nearly resolved: skip the Vogel disk (it reads as a tiled waffle in bright reflections).
-        vec3 cool = skyBase(normalize(vec3(r.x, max(r.y, 0.15), r.z)));
-        return mix(cool, sharp, 0.65);
+    vec3 coolNear = mix(skyBase(normalize(vec3(r.x, max(r.y, 0.15), r.z))), sharp, 0.65);
+    // Continuous blend into the Vogel average — a hard `w < 0.08` cut made sharp dark/warm
+    // cell edges (post-fix dark blob patches) wherever σ crossed the threshold.
+    float diskAmt = smoothstep(0.04, 0.16, w);
+    vec3 col = coolNear;
+    if (diskAmt > 0.02) {
+        float rot = seed * 6.2831853;
+        float cr = cos(rot);
+        float sr = sin(rot);
+        vec3 sum = sharp;
+        for (int i = 0; i < SKY_ROUGH_SAMPLES; ++i) {
+            float fi = float(i) + 0.5;
+            float rad = cone * sqrt(fi / float(SKY_ROUGH_SAMPLES));
+            float ang = fi * SKY_ROUGH_GOLDEN;
+            float ca = cos(ang);
+            float sa = sin(ang);
+            vec2 disk = vec2(cr * ca - sr * sa, sr * ca + cr * sa) * rad;
+            vec3 d = normalize(rLift + t * disk.x + b * disk.y);
+            d.y = abs(d.y);
+            sum += skyBase(d);
+        }
+        vec3 avg = sum / float(SKY_ROUGH_SAMPLES + 1);
+        // Mild pull toward a lifted (cooler) sky — only at high roughness (far water).
+        vec3 horiz = skyBase(normalize(vec3(r.x, 0.03, r.z)));
+        vec3 lifted = skyBase(normalize(vec3(r.x, max(r.y, 0.0) + 0.3 * cone + 0.18, r.z)));
+        vec3 soft = mix(horiz, lifted, 0.7);
+        vec3 rough = mix(avg, soft, 0.12 * w + 0.28 * w * w);
+        col = mix(coolNear, rough, diskAmt);
     }
-
-    float rot = seed * 6.2831853;
-    float cr = cos(rot);
-    float sr = sin(rot);
-    vec3 sum = sharp;
-    for (int i = 0; i < SKY_ROUGH_SAMPLES; ++i) {
-        float fi = float(i) + 0.5;
-        float rad = cone * sqrt(fi / float(SKY_ROUGH_SAMPLES));
-        float ang = fi * SKY_ROUGH_GOLDEN;
-        float ca = cos(ang);
-        float sa = sin(ang);
-        vec2 disk = vec2(cr * ca - sr * sa, sr * ca + cr * sa) * rad;
-        vec3 d = normalize(rLift + t * disk.x + b * disk.y);
-        d.y = abs(d.y);
-        sum += skyBase(d);
-    }
-    vec3 avg = sum / float(SKY_ROUGH_SAMPLES + 1);
-    // Mild pull toward a lifted (cooler) sky — only at high roughness (far water).
-    vec3 horiz = skyBase(normalize(vec3(r.x, 0.03, r.z)));
-    vec3 lifted = skyBase(normalize(vec3(r.x, max(r.y, 0.0) + 0.3 * cone + 0.18, r.z)));
-    vec3 soft = mix(horiz, lifted, 0.7);
-    vec3 col = mix(avg, soft, 0.12 * w + 0.28 * w * w);
     // Upward reflections: cool and darken so near water stays navy, not muddy mauve.
     float upAmt = clamp(r.y * 1.8, 0.0, 1.0);
     vec3 coolUp = skyBase(normalize(vec3(r.x, 0.55, r.z))) * vec3(0.55, 0.65, 0.85);

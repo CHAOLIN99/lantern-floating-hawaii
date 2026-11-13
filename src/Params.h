@@ -115,11 +115,11 @@ struct Params {
         // Scrolling detail normals (look only; baked RG16F, not used by CPU buoyancy).
         // Layers use non-integer scale ratios and large relative rotations so the 256² tile does not
         // line up into stripes/checks; strength stays low so large Gerstner waves dominate.
-        // Detail normals off by default: even at low strength the 256² bake read as a waffle /
-        // checkered grid on near/mid water (Step 2 regression). Gerstner spectrum + roughness
-        // carry the surface; re-enable in the UI if desired (rotated layers + mip/aniso are ready).
-        bool detailNormals = false;
-        float detailStrength = 0.012f;
+        // On at low strength (post-fix2): anti-tiling rotation/mip/aniso + procedural micro-ripples
+        // keep the surface gently rippled without the Step-2 waffle / contour regressions.
+        // On at low strength with anti-tiling; micro-ripples in water.frag carry most of the chop.
+        bool detailNormals = true;
+        float detailStrength = 0.011f;
         float detailScale0 = 0.11f; // world-space UV scale, 1/m (tile ~9.1 m)
         float detailScale1 = 0.31f; // ~2.82× layer 0 (non-integer)
         float detailScale2 = 0.89f; // ~2.87× layer 1 (non-integer)
@@ -360,16 +360,16 @@ struct Params {
         bool enabled = true;
         float resolutionScale = 0.5f; // of the framebuffer size (first cut if over budget, §13)
         float clipOffset = 0.3f;      // m: geometry above y = -this is kept (lanterns ride the wave troughs)
-        // Screen-uv offset per unit of horizontal normal tilt: across the view and along it. The
-        // larger vertical factor smears each light into the long vertical streaks of the photo.
-        float distortH = 0.028f;
-        float distortV = 0.58f; // long vertical lantern streaks (photo key look)
-        float blurH = 0.7f; // separable Gaussian radius in texels of the reflection target
-        float blurV = 8.0f; // extra vertical smear in the reflection FBO itself
-        float strength = 4.8f; // scales the reflected objects (the sky reflection is analytic)
+        // Screen-uv offset per unit of horizontal normal tilt: across the view and along it.
+        // Modest vertical distort wobbles streaks under lanterns (photo); large values detached them.
+        float distortH = 0.022f;
+        float distortV = 0.09f; // wave breakup of streaks (was 0.58 — ran columns to screen bottom)
+        float blurH = 0.9f; // separable Gaussian radius in texels of the reflection target
+        float blurV = 1.8f; // short vertical smear in the reflection FBO (~1.5–3 lantern heights)
+        float strength = 5.6f; // scales the reflected objects (the sky reflection is analytic)
         // Lower bound on the Fresnel weight of reflected objects. The photo's camera is lower than the
         // reference shot's, so its near water reflects at more grazing angles than ours does.
-        float minFresnel = 0.32f;
+        float minFresnel = 0.26f;
         bool showTexture = false; // shows the reflection target in the panel
     } reflection;
 
@@ -439,12 +439,12 @@ struct Params {
         // glitter, and mip-blurred planar streaks. Look only; not used by CPU buoyancy.
         // Keep the floor low enough that mid-distance water stays dark navy (not muddy mauve from a
         // huge sky-average cone), but still blur enough to kill thin horizon contour lines.
-        float slopeVarianceBase = 0.0025f;      // microfacet floor from wind
+        float slopeVarianceBase = 0.0035f;      // microfacet floor from wind (softens dark cells)
         float slopeVarianceScale = 0.9f;        // scales σ² from footprint-filtered waves
-        float slopeVarianceDistance = 0.000015f; // extra σ² per meter of view distance
+        float slopeVarianceDistance = 0.000018f; // extra σ² per meter of view distance
         float skyRoughScale = 2.8f;             // maps √σ² → reflection-cone radius / blend
-        float reflectionMipScale = 4.0f;        // planar textureLod across-streak; along uses aniso taps
-        float reflectionAniso = 6.0f;           // vertical multi-tap stretch for lantern streaks
+        float reflectionMipScale = 6.0f;        // planar textureLod across-streak; along uses denser mip
+        float reflectionAniso = 4.0f;           // scales capped vertical streak length (~2 lantern heights)
 
         // Ocean to the horizon (ocean realism Step 3): fullscreen far-water fill + mesh edge fade
         // + aerial fog that melts the sea into the sky's horizon color.

@@ -1490,3 +1490,52 @@ wave-equation rings with Tessendorf iWave so a click makes a train of thin conce
 | `--splat --ripple-check` (300 frames) | 10.19 ms | ~98 | **PASS** (0 visible error, 1257 pts) |
 
 Step 5 (FFT) not started.
+
+## Ocean realism — post-fix2 review polish (2026-11-13)
+
+Review of `ocean_fix.png` / `ocean_fix_high.png` vs `assets/reference/Lantern-floating-Hawaii.jpg`.
+Keep navy water, sun glitter path, and vertical lantern streaks from the prior polish; fix four
+remaining artifacts.
+
+### Causes and fixes
+1. **Ghost copies / horizontal bands:** anisotropic planar blur used 4 widely spaced taps
+   (`stepY ≈ aniso·0.011`), so shore lights resolved as separate rows. Fix: **6 denser taps** with
+   interleaved-gradient-noise jitter + slight axis rotation, higher along-streak mip
+   (`mipAlong` grows with σ and distance), shorter FBO `blurV` (8→1.8). City-light bright-pixel
+   ghosts in the high crop: **427 → ~0–3**.
+2. **Streaks too long / detached:** `distortV=0.58` and uncapped 1/dist streak reach let
+   bottom-of-frame water pull mid-frame lanterns downward. Fix: `distortV=0.09`, tilt clamp,
+   **hard-capped streak half-length** (~0.012 UV, ~1.5–3 lantern heights), Gaussian tap weights.
+   Detached lower-third columns: **3 → 0**. Bright ghost peaks far below lanterns removed.
+3. **Dark blob patches:** hard `w < 0.08` Vogel skip, steep Fresnel (`pow 6.5`), and strong
+   look-down crush (`×0.06`) made swell faces into sharp dark/warm cells. Fix: continuous Vogel
+   blend, `fresnelWater` pow 5.0, heavy Fflat bias (0.88), milder look-down (`×0.42`), softer sun
+   glitter-path edge. RGB profiles through the old blob region are continuous gradients.
+4. **Too glassy:** detail normals were off. Fix: re-enable at low strength (0.011) with the
+   existing rotation/mip/aniso anti-tiling, plus **look-only short Gerstner micro-ripples**
+   (4 diverse dirs) that feed faded variance into σ². Stripe energy stays ~1.7 (step 2 was ~28).
+
+Kept from prior polish: navy troughs, sun glitter column, horizon fill, iWave ripples.
+
+### Screenshots (honest)
+- `ocean_fix2.png` (reference): navy open water, glitter path, short wobbly lantern streaks under
+  near/mid lanterns (not columns to the screen bottom). Shore-light reflections no longer form
+  discrete horizontal rows. Micro-ripples break the old mirror faces; stripe/waffle look from
+  Step 2 has not returned. A soft dark→warm falloff still follows large swells beside the sun
+  path (much less “puddle-edged” than `ocean_fix`).
+- `ocean_fix2_high.png`: horizon in view; shore-light ghost rows gone (soft glow remains);
+  lantern streaks are short dotted/wobbly segments; near water shows micro-ripple breakup of the
+  glitter path edge.
+- `ocean_fix2_close.png`: hero lantern with a short local reflection smear; near water darker
+  navy with visible small-scale normal detail; no orphan full-height streak columns.
+- Finals: `ocean_after.png` / `ocean_after_high.png` (= fix2); `m9.png` refreshed.
+
+### Measurements (Apple M4, Release, hidden, vsync off, 1280×720, 200 lanterns)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--screenshot … --frames 600` (fix2 ref) | 11.05 ms | **~90** | warm |
+| `--screenshot … --frames 1200` | ~11–17 ms | **~90 / throttled ~57** | clock state varies; warm ≥60 |
+| `--wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU 3.6e-7 m, mesh max 2.5 mm) |
+| `--splat --ripple-check` (300 frames) | — | — | **PASS** (0 visible error, 1257 pts) |
+
+Step 5 (FFT) not started.
