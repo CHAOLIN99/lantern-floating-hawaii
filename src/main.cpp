@@ -10,6 +10,7 @@ namespace {
 void printUsage(const char* exe) {
     std::printf("Usage: %s [options]\n"
                 "  --screenshot <file.png>  render --frames frames, save the last one, and exit\n"
+                "  --demo <file.mp4>        record the scripted 75 s M9 demo (needs ffmpeg on PATH) and exit\n"
                 "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
                 "  --camera <reference|orbit|high|lantern>  start camera (default orbit; lantern follows one\n"
                 "                           lantern near the reference view up close)\n"
@@ -70,6 +71,8 @@ int main(int argc, char** argv) {
             return 0;
         } else if (arg == "--screenshot" && hasValue) {
             opts.screenshotPath = argv[++i];
+        } else if (arg == "--demo" && hasValue) {
+            opts.demoPath = argv[++i];
         } else if (arg == "--frames" && hasValue && parsePositiveInt(argv[i + 1], opts.frames)) {
             ++i;
         } else if (arg == "--camera" && hasValue) {

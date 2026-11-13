@@ -69,6 +69,7 @@ target_include_directories(stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
 add_executable(lanterns
     src/main.cpp
     src/App.cpp
+    src/DemoDirector.cpp
     src/fx/FireEmitter.cpp
     src/fx/LodManager.cpp
     src/fx/ParticleSystem.cpp

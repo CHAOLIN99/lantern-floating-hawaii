@@ -4,25 +4,20 @@ CS 655 final project: a sunset ocean with floating paper lanterns, built in C++1
 (particle fire and smoke, Gerstner waves, flow field, ripples). The full spec is in
 [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md); progress and decisions are logged in [`NOTES.md`](NOTES.md).
 
-**Current state: milestone M8 (smoke, LOD, polish).**
-- **LOD**: nearest 40 lanterns get a full particle flame and smoke; the next 80 get a reduced-rate
-  flame with bigger sprites; the rest use one flicker-scaled glow billboard inside the paper.
-  Tier changes blend over 0.5 s.
-- **Smoke**: thin world-space wisps from near-lantern tops (more when the flame dips), alpha-blended
-  and sorted back to front.
-- Default settings hold **~226 FPS at 1280×720** with 200 lanterns (Performance panel).
+**Current state: milestone M9 (deliverables) — project complete for the required scope.**
+- Report: [`docs/report.md`](docs/report.md)
+- Demo video: [`docs/demo.mp4`](docs/demo.mp4) (75 s; reference shot, fly-over, ripple clicks, UI
+  parameter sweeps, flow-arrow debug view)
+- Default settings hold **~200+ FPS at 1280×720** with 200 lanterns (see the report’s performance table)
 
-From M7: GPU ripple field with lantern/mouse splats. From M6: planar reflection streaks and 16
-point lights. From M5–M0: fire, flicker, curl-noise flow, floating lanterns, Gerstner ocean, sunset
-sky, HDR bloom / ACES.
+From M8–M0: smoke + LOD, GPU ripples, planar reflection streaks, 16 point lights, candle fire,
+flicker, curl-noise flow, floating lanterns, Gerstner ocean, sunset sky, HDR bloom / ACES.
 
-| M8 reference shot | Reference photo |
+| M9 reference shot | Reference photo |
 |---|---|
-| ![M8 reference shot](docs/screenshots/m8.png) | ![Reference photo](assets/reference/Lantern-floating-Hawaii.jpg) |
+| ![M9 reference shot](docs/screenshots/m9.png) | ![Reference photo](assets/reference/Lantern-floating-Hawaii.jpg) |
 
-![M8 with the Performance panel (LOD + FPS)](docs/screenshots/m8_ui.png)
-
-Earlier: [M8 close-up](docs/screenshots/m8_close.png), [M7 ripples](docs/screenshots/m7.png),
+Earlier: [M8](docs/screenshots/m8.png), [M7 ripples](docs/screenshots/m7.png),
 [M6 streaks](docs/screenshots/m6.png), [M5 fire](docs/screenshots/m5.png).
 
 ## Requirements
@@ -30,6 +25,7 @@ Earlier: [M8 close-up](docs/screenshots/m8_close.png), [M7 ripples](docs/screens
 - macOS on Apple Silicon (OpenGL 4.1 core), Apple clang, CMake ≥ 3.20 (tested with 4.2), Ninja.
 - Internet access on the first configure: GLFW 3.4, GLM 1.0.1, Dear ImGui 1.91.9b, and
   `stb_image_write.h` are downloaded with `FetchContent`. GLAD (GL 4.1 core) is checked in under `external/glad`.
+- Optional: `ffmpeg` on `PATH` to record the demo with `--demo` (Homebrew: `brew install ffmpeg`).
 
 ## Build
 
@@ -45,6 +41,7 @@ cmake --build build
 ./build/lanterns --camera reference   # start at the "Reference shot" camera
 ./build/lanterns --camera high --splat   # look down; screenshot mode can drop a ring at the target
 ./build/lanterns --camera lantern     # follow one lantern up close (flame + smoke)
+./build/lanterns --demo docs/demo.mp4 --window 640x360   # record the 75 s M9 demo (needs ffmpeg)
 ```
 
 Shaders are loaded at runtime from `shaders/` (absolute path baked in by CMake), so the binary can be
@@ -55,6 +52,7 @@ started from any directory and shaders can be edited live (press F5).
 | Option | Meaning |
 |---|---|
 | `--screenshot <file.png>` | Hidden window: render `--frames` frames, save the last one as PNG, exit with code 0 |
+| `--demo <file.mp4>` | Hidden window: record the scripted 75 s M9 demo via ffmpeg, then exit |
 | `--frames <N>` | Frames to render in screenshot mode (default 60) |
 | `--camera reference\|orbit\|high\|lantern` | Start camera (default `orbit`; `high` looks down on the water ahead; `lantern` follows a nearby lantern from 1.4 m) |
 | `--window <W>x<H>` | Window size in screen points (default `1280x720`; the framebuffer is 2× on Retina) |
@@ -75,15 +73,15 @@ started from any directory and shaders can be edited live (press F5).
 | `--help` | Usage |
 
 In screenshot mode each frame advances the simulation by exactly 1/60 s (so output is deterministic) and
-vsync is off. At exit the app prints average frame time, GPU times, draw calls, and summary lines for
-LOD, fire, smoke, reflection, lights, lanterns, flow, spacing, flicker, and ripples.
+vsync is off. Demo mode uses 1/30 s per frame. At exit the app prints average frame time, GPU times,
+draw calls, and summary lines for LOD, fire, smoke, reflection, lights, lanterns, flow, spacing,
+flicker, and ripples.
 
 Examples:
 
 ```sh
-./build/lanterns --screenshot docs/screenshots/m8.png --frames 600 --camera reference --window 640x360 --no-ui
-./build/lanterns --screenshot docs/screenshots/m8_ui.png --frames 600 --camera reference --window 640x360
-./build/lanterns --screenshot docs/screenshots/m8_close.png --frames 900 --camera lantern --window 640x360 --no-ui
+./build/lanterns --screenshot docs/screenshots/m9.png --frames 600 --camera reference --window 640x360 --no-ui
+./build/lanterns --demo docs/demo.mp4 --window 640x360
 ./build/lanterns --screenshot out.png --frames 600 --camera reference --window 640x360 --no-ui --no-smoke
 ```
 
@@ -132,6 +130,7 @@ Performance, LOD, Fire, and Smoke start open; the other sections start collapsed
 
 ```
 src/App.*            window, main loop, fixed timestep (1/120 s, ≤ 8 substeps), input, mouse ripples
+src/DemoDirector.*   scripted M9 demo camera / params / splats → ffmpeg
 src/Params.h         all tweakable values (one struct per UI section)
 src/gfx/             Shader, Mesh, Framebuffer, GpuTimer, Camera, Screenshot
 src/sim/WaveModel.*  Gerstner waves (CPU); twin of shaders/common/waves.glsl
@@ -144,6 +143,8 @@ src/render/          Renderer, Sky, Shoreline, Water, Lanterns, Particles, Plana
                      LightManager, WaveCheck, FlowDebug, PostProcess, …
 src/ui/DebugUI.*     ImGui panel
 shaders/             GLSL 410 core; common/ holds shared includes
+docs/report.md       final report
+docs/demo.mp4        75 s demo video
 docs/screenshots/    milestone screenshots
 ```
 

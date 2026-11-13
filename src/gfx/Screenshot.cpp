@@ -13,6 +13,23 @@
 
 namespace gfx {
 
+bool readFramebufferRgb(int width, int height, std::vector<unsigned char>& out) {
+    if (width <= 0 || height <= 0) return false;
+
+    const size_t rowBytes = static_cast<size_t>(width) * 3;
+    std::vector<unsigned char> pixels(rowBytes * static_cast<size_t>(height));
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    GL_CHECK(glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data()));
+
+    // GL rows start at the bottom; top-left origin is what PNG and ffmpeg rawvideo expect.
+    out.resize(pixels.size());
+    for (int y = 0; y < height; ++y) {
+        const unsigned char* src = pixels.data() + static_cast<size_t>(height - 1 - y) * rowBytes;
+        std::copy(src, src + rowBytes, out.data() + static_cast<size_t>(y) * rowBytes);
+    }
+    return true;
+}
+
 bool saveFramebufferPng(const std::string& path, int width, int height) {
     if (width <= 0 || height <= 0) return false;
 
@@ -22,18 +39,10 @@ bool saveFramebufferPng(const std::string& path, int width, int height) {
         std::filesystem::create_directories(p.parent_path(), ec);
     }
 
+    std::vector<unsigned char> flipped;
+    if (!readFramebufferRgb(width, height, flipped)) return false;
+
     const size_t rowBytes = static_cast<size_t>(width) * 3;
-    std::vector<unsigned char> pixels(rowBytes * static_cast<size_t>(height));
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    GL_CHECK(glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data()));
-
-    // GL rows start at the bottom; PNG rows start at the top.
-    std::vector<unsigned char> flipped(pixels.size());
-    for (int y = 0; y < height; ++y) {
-        const unsigned char* src = pixels.data() + static_cast<size_t>(height - 1 - y) * rowBytes;
-        std::copy(src, src + rowBytes, flipped.data() + static_cast<size_t>(y) * rowBytes);
-    }
-
     if (!stbi_write_png(path.c_str(), width, height, 3, flipped.data(), static_cast<int>(rowBytes))) {
         std::fprintf(stderr, "[Screenshot] failed to write %s\n", path.c_str());
         return false;

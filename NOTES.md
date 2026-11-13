@@ -1138,3 +1138,54 @@ Whole frame ~4.4 ms at the 1280×720 target — well under 16.6 ms / 60 FPS.
   counts, and particle breakdown — see `docs/screenshots/m8_ui.png`. ✔
 - Screenshots: `docs/screenshots/m8.png`, `m8_ui.png`, `m8_close.png`. ✔
 - `--screenshot ... --frames N` exits 0; `--camera reference` selects the reference shot. ✔
+
+## M9 — Deliverables (2026-11-13)
+
+### What was done
+- **`docs/report.md`**: the §12 report (overview, particles, fire/smoke, ocean/flow, rendering,
+  performance table, side-by-side with the photo, limits / future work). Links the demo video and
+  the milestone screenshots.
+- **Demo video** `docs/demo.mp4`: 75 s, 1280×720, 30 fps, H.264 (~57 MB). Scripted by
+  `DemoDirector` and recorded with `--demo <file.mp4>` (hidden window, RGB frames piped to
+  `ffmpeg` on PATH). Timeline:
+  - 0–12 s: reference shot, defaults, UI hidden
+  - 12–25 s: slow fly-over (rise and move toward the horizon)
+  - 25–35 s: four mouse-sized ripple splats ahead of the camera
+  - 35–50 s: UI on; flame size → 2.2, curl strength → 0.7, wave amplitude scale → 2.5
+  - 50–65 s: high camera with flow-arrow debug view (slow yaw)
+  - 65–75 s: return to the reference shot
+- **`docs/screenshots/m9.png`**: reference shot at 10 s, panel hidden, 1280×720.
+- **CLI**: `--demo <file.mp4>` (needs `ffmpeg`). Screenshot flags unchanged.
+- **`gfx::readFramebufferRgb`**: shared by PNG screenshots and the demo encoder (top-left RGB8).
+
+### Decisions
+- **Scripted `--demo` instead of a live screen recording.** Headless / CI-friendly and
+  deterministic. This is narrower than the stretch “continuous PNG frame dump”; it only records
+  the fixed M9 shot list. `ffmpeg` is a host tool, not a FetchContent dependency.
+- **30 fps / 75 s / `--window 640x360`.** Retina gives a 1280×720 bitstream; 2250 frames finish in
+  about 36 s wall time on this machine. CRF 20 keeps the file under ~60 MB.
+- **Report performance table** re-measured at M9 with LOD on (fire+smoke stay near the near/mid
+  budget even at 500 lanterns).
+
+### Deviations / known limits
+- `Params::demoUiFocus` is an ephemeral `--demo` hook so Fire / Flow / Waves stay on screen during
+  the short 640×360 panel; interactive runs leave it at 0.
+- Demo mode skips the particle-run stats block in the summary (those counters are screenshot-only).
+- Stretch goals (hero canoe, wind, embers, burn-out, FFT ocean, general frame dump) were not
+  started.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, 1280×720)
+| Run | Avg frame | FPS | Notes |
+|---|---|---|---|
+| `--screenshot m9.png --frames 600 --camera reference --no-ui` | 4.4 ms | ~226 | warm |
+| `--lanterns 50/100/200/500` warm (`--frames 600`) | 5.0 / 4.1 / 4.4 / 5.4 ms | ~201 / 246 / 229 / 184 | report table |
+| `--demo docs/demo.mp4` (75 s encode) | 15.0 ms | ~67 | includes `glReadPixels` + ffmpeg pipe |
+
+Demo summary: 4 mouse splats, 7 ripple recenters, 0 overlaps, spacing ratio min 0.91 (all lanterns).
+
+### Acceptance check (M9)
+- Clean Release (`--clean-first`): **0 warnings, 0 errors**. ✔
+- Demo video 60–90 s with reference shot, fly-over, ripple clicks, UI param changes, flow arrows:
+  `docs/demo.mp4` (75.0 s). Spot-checked frames at t ≈ 5 / 18 / 30 / 42 / 55 s. ✔
+- `docs/report.md` with screenshots and the performance table. ✔
+- `docs/screenshots/m9.png` saved; `--screenshot` / `--camera reference` still exit 0. ✔

@@ -531,7 +531,17 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     ImGui::SetNextWindowSize(ImVec2(380.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Lanterns");
 
-    if (ImGui::CollapsingHeader("Performance", ImGuiTreeNodeFlags_DefaultOpen)) {
+    // --demo can force one section open (and close the others) so the swept slider stays visible
+    // on a short 640×360 window where Performance would otherwise fill the panel.
+    const int demoFocus = params.demoUiFocus;
+    auto header = [demoFocus](const char* label, bool defaultOpen, int focusId) {
+        if (demoFocus != 0) ImGui::SetNextItemOpen(demoFocus == focusId, ImGuiCond_Always);
+        const ImGuiTreeNodeFlags flags =
+            (demoFocus == 0 && defaultOpen) ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
+        return ImGui::CollapsingHeader(label, flags);
+    };
+
+    if (header("Performance", true, 0)) {
         ImGui::Text("FPS: %.1f  (%.2f ms)", stats.fps, stats.frameMs);
         float maxMs = *std::max_element(stats.frameMsHistory.begin(), stats.frameMsHistory.end());
         ImGui::PlotLines("##frametime", stats.frameMsHistory.data(), FrameStats::kHistory, stats.historyOffset,
@@ -554,7 +564,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
                     stats.windowH);
     }
 
-    if (ImGui::CollapsingHeader("Scene")) {
+    if (header("Scene", false, -1)) {
         if (resetButton("scene")) {
             params.scene = Params::Scene{};
             params.lanterns.count = Params::Lanterns{}.count;
@@ -571,7 +581,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         ImGui::SliderFloat("Sun angle", &params.scene.sunAzimuthDeg, -180.0f, 180.0f, "%.1f deg");
     }
 
-    if (ImGui::CollapsingHeader("Camera")) {
+    if (header("Camera", false, -1)) {
         if (resetButton("camera")) params.camera = Params::Camera{};
         if (ImGui::Button("Reference shot (1)")) actions.referenceCamera = true;
         ImGui::SameLine();
@@ -595,39 +605,39 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         ImGui::Text("Yaw %.1f  Pitch %.1f deg", glm::degrees(camera.yaw()), glm::degrees(camera.pitch()));
     }
 
-    if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, in.waves, in.waveCheck, actions);
-    if (ImGui::CollapsingHeader("Ripples")) {
+    if (header("Waves", false, 3)) drawWaves(params.waves, in.waves, in.waveCheck, actions);
+    if (header("Ripples", false, -1)) {
         drawRipples(params.ripples, in.ripples, in.rippleCheck, in.rippleTexture, actions);
     }
-    if (ImGui::CollapsingHeader("Reflection")) {
+    if (header("Reflection", false, -1)) {
         drawReflection(params.reflection, stats, in.reflectionTexture);
     }
-    if (ImGui::CollapsingHeader("Lantern lights")) {
+    if (header("Lantern lights", false, -1)) {
         drawLights(params.lights, in.lights);
     }
-    if (ImGui::CollapsingHeader("LOD", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (header("LOD", true, -1)) {
         drawLod(params.lod, stats, in.lod);
     }
-    if (ImGui::CollapsingHeader("Fire", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (header("Fire", true, 1)) {
         drawFire(params.fire, stats, in.fire);
     }
-    if (ImGui::CollapsingHeader("Smoke", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (header("Smoke", true, -1)) {
         drawSmoke(params.smoke, stats, in.smoke);
     }
-    if (ImGui::CollapsingHeader("Flicker")) {
+    if (header("Flicker", false, -1)) {
         drawFlicker(params.flicker, lanterns, in.fire);
     }
-    if (ImGui::CollapsingHeader("Flow")) {
+    if (header("Flow", false, 2)) {
         drawFlow(params.flow, in.flow, lanterns, in.flowCheck, actions);
     }
-    if (ImGui::CollapsingHeader("Lantern physics")) {
+    if (header("Lantern physics", false, -1)) {
         drawLanternPhysics(params.lanternPhysics, params.lanterns, lanterns);
     }
-    if (ImGui::CollapsingHeader("Lantern look")) drawLanternLook(params.lanternLook);
-    if (ImGui::CollapsingHeader("Sky")) drawSky(params.sky);
-    if (ImGui::CollapsingHeader("Shoreline")) drawShore(params.shore);
+    if (header("Lantern look", false, -1)) drawLanternLook(params.lanternLook);
+    if (header("Sky", false, -1)) drawSky(params.sky);
+    if (header("Shoreline", false, -1)) drawShore(params.shore);
 
-    if (ImGui::CollapsingHeader("Rendering")) {
+    if (header("Rendering", false, -1)) {
         Params::Rendering& r = params.rendering;
         if (resetButton("rendering")) r = Params::Rendering{};
         ImGui::SliderFloat("Exposure", &r.exposure, 0.05f, 8.0f, "%.2f", ImGuiSliderFlags_Logarithmic);

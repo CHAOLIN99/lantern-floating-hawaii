@@ -5,6 +5,10 @@
 // Every tweakable value lives here, grouped by UI section. Each section's default
 // member initializers are the "Reset" values used by DebugUI.
 struct Params {
+    // Ephemeral (--demo only): forces one CollapsingHeader open so the parameter sweep is on screen.
+    // 0 = normal defaults; 1 = Fire; 2 = Flow; 3 = Waves.
+    int demoUiFocus = 0;
+
     struct Scene {
         float timeScale = 1.0f; // 0..3
         bool paused = false;

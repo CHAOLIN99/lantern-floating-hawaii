@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DemoDirector.h"
 #include "Params.h"
 #include "fx/FireEmitter.h"
 #include "fx/LodManager.h"
@@ -15,6 +16,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 struct GLFWwindow;
 
@@ -28,6 +30,7 @@ struct AppOptions {
     int windowWidth = 1280;
     int windowHeight = 720;
     std::string screenshotPath; // non-empty: render `frames` frames, save the last one, exit
+    std::string demoPath;       // non-empty: record the scripted M9 demo MP4 via ffmpeg, then exit
     int frames = 60;
     StartCamera camera = StartCamera::Orbit;
     bool hideUi = false;
@@ -143,4 +146,8 @@ private:
 
     void queueMouseSplat(float cursorX, float cursorY);
     void queueAutoSplat();
+    static void demoSplatThunk(void* user, float x, float z);
+
+    DemoDirector demo_;
+    std::vector<unsigned char> demoRgb_;
 };

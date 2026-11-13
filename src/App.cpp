@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <system_error>
 #include <utility>
 
 namespace {
@@ -23,6 +25,8 @@ constexpr double kFpsSmoothing = 0.5;          // time constant (s) of the FPS r
 constexpr int kPerfWarmupFrames = 10;          // frames ignored in the --screenshot timing summary
 constexpr int kParticleRampFrames = 120;       // --screenshot particle stats skip 2 s (lanterns fade in, flames ramp up)
 constexpr float kFollowPickAhead = 6.0f;       // m: the follow camera picks the lantern nearest this far ahead
+
+bool isCaptureMode(const AppOptions& o) { return !o.screenshotPath.empty() || !o.demoPath.empty(); }
 
 void glfwErrorCallback(int code, const char* description) {
     std::fprintf(stderr, "[GLFW] error %d: %s\n", code, description);
@@ -38,7 +42,7 @@ bool App::init() {
     glfwSetErrorCallback(glfwErrorCallback);
     if (!glfwInit()) return false;
 
-    const bool capture = !options_.screenshotPath.empty();
+    const bool capture = isCaptureMode(options_);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -98,14 +102,19 @@ bool App::init() {
     }
 
     showUi_ = !options_.hideUi;
-    switch (options_.camera) {
-    case StartCamera::Reference: applyReferenceCamera(); break;
-    case StartCamera::High: applyHighCamera(); break;
-    case StartCamera::Orbit: applyOrbitCamera(); break;
-    case StartCamera::Lantern:
+    if (!options_.demoPath.empty()) {
+        // The demo script owns the camera from the first frame.
         applyReferenceCamera();
-        applyFollowCamera();
-        break;
+    } else {
+        switch (options_.camera) {
+        case StartCamera::Reference: applyReferenceCamera(); break;
+        case StartCamera::High: applyHighCamera(); break;
+        case StartCamera::Orbit: applyOrbitCamera(); break;
+        case StartCamera::Lantern:
+            applyReferenceCamera();
+            applyFollowCamera();
+            break;
+        }
     }
 
     glfwGetCursorPos(window_, &lastCursorX_, &lastCursorY_);
@@ -190,14 +199,24 @@ void App::updateFollowCamera() {
     camera_.setTarget(glm::vec3(render::lanternModel(l) * center));
 }
 
+void App::demoSplatThunk(void* user, float x, float z) {
+    App* app = static_cast<App*>(user);
+    const Params::Ripples& p = app->params_.ripples;
+    app->ripples_.addSplat(glm::vec2(x, z), p.mouseSplatRadius, -std::max(p.mouseSplatDepth, 0.15f));
+}
+
 int App::run() {
     if (!init()) return 1;
 
-    const bool capture = !options_.screenshotPath.empty();
+    const bool demo = !options_.demoPath.empty();
+    const bool screenshot = !options_.screenshotPath.empty();
+    const bool capture = demo || screenshot;
     int exitCode = 0;
     double last = glfwGetTime();
     double perfStart = 0.0;
     int frame = 0;
+    bool demoStarted = false;
+    const double captureDt = demo ? (1.0 / DemoDirector::kFps) : kScreenshotFrameDt;
 
     while (!glfwWindowShouldClose(window_)) {
         const double now = glfwGetTime();
@@ -206,7 +225,15 @@ int App::run() {
         if (capture && frame == kPerfWarmupFrames) perfStart = now;
 
         glfwPollEvents();
-        processInput(static_cast<float>(realDt));
+        if (!demo) processInput(static_cast<float>(realDt));
+
+        if (demo) {
+            // Script camera / params / splats before the sim and ripple step so this frame sees them.
+            demo_.tick(static_cast<float>(stats_.simTime), camera_, params_, showUi_, &App::demoSplatThunk,
+                       this);
+            following_ = false;
+        }
+
         updateWaves();
         // §8: collect the previous frame's ripple readback (one frame late), then lanterns + LOD +
         // fire/smoke, then step the ripple field with this frame's lantern velocities and mouse splats.
@@ -217,20 +244,21 @@ int App::run() {
                        glm::vec2(cam.x, cam.z));
         lod_.sync(lanterns_, params_, cam);
         fire_.sync(particles_, params_);
-        if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
-        if (capture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
-        if ((options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ && frame >= kPerfWarmupFrames) {
+        if (screenshot && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
+        if (screenshot && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
+        if (!demo && (options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ &&
+            frame >= kPerfWarmupFrames) {
             queueAutoSplat();
             autoSplatDone_ = true;
         }
-        advanceSimulation(capture ? kScreenshotFrameDt : std::min(realDt, kMaxFrameDt));
+        advanceSimulation(capture ? captureDt : std::min(realDt, kMaxFrameDt));
         ripples_.update(params_.ripples, lanterns_, cam, camera_.forward(), stats_.substeps,
                         static_cast<float>(kFixedDt));
-        if (capture && options_.rippleCheck && frame == options_.frames - 1) {
+        if (screenshot && options_.rippleCheck && frame == options_.frames - 1) {
             // Force a whole-cell re-center through the same path a camera move uses.
             rippleCheck_ = ripples_.checkShift(glm::ivec2(48, 0));
         }
-        updateFollowCamera();
+        if (!demo) updateFollowCamera();
         updateFrameStats(realDt);
 
         if (params_.rendering.vsync != vsyncApplied_) {
@@ -240,7 +268,7 @@ int App::run() {
 
         render();
         drawUi();
-        if (capture && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
+        if (screenshot && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
             const sim::LanternStats& ls = lanterns_.stats();
             particleRun_.add(particles_.alive(), stats_.fireMs, stats_.smokeMs, stats_.particlePrepareMs,
                              fire_.stats(), smoke_.stats(), ls.flickerMin, ls.flickerMax);
@@ -254,7 +282,33 @@ int App::run() {
             glReadBuffer(GL_BACK);
             gfx::saveFramebufferPng(gfx::timestampedScreenshotPath(), fbW, fbH);
         }
-        if (capture && frame >= options_.frames) {
+
+        if (demo) {
+            if (!demoStarted) {
+                std::filesystem::path out(options_.demoPath);
+                if (out.has_parent_path()) {
+                    std::error_code ec;
+                    std::filesystem::create_directories(out.parent_path(), ec);
+                }
+                if (!demo_.begin(options_.demoPath, fbW, fbH)) {
+                    exitCode = 1;
+                    break;
+                }
+                demoStarted = true;
+            }
+            glReadBuffer(GL_BACK);
+            if (!gfx::readFramebufferRgb(fbW, fbH, demoRgb_) ||
+                !demo_.writeFrame(demoRgb_.data(), fbW, fbH)) {
+                exitCode = 1;
+                break;
+            }
+            // Stop after the last encoded frame (tick returns false once frameIndex == totalFrames).
+            if (demo_.frameIndex() >= demo_.totalFrames()) {
+                demo_.end();
+                exitCode = printSummary(perfStart, frame, fbW, fbH);
+                break;
+            }
+        } else if (screenshot && frame >= options_.frames) {
             exitCode = printSummary(perfStart, frame, fbW, fbH);
             glReadBuffer(GL_BACK);
             if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
@@ -263,6 +317,7 @@ int App::run() {
         glfwSwapBuffers(window_);
     }
 
+    demo_.end();
     shutdown();
     return exitCode;
 }
