@@ -2,6 +2,8 @@
 
 #include "gfx/Screenshot.h"
 #include "gfx/Shader.h"
+#include "render/LanternRenderer.h"
+#include "sim/LanternShape.h"
 
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -19,6 +21,8 @@ constexpr double kMaxFrameDt = 0.25;           // clamp long stalls (debugger, w
 constexpr double kScreenshotFrameDt = 1.0 / 60.0; // deterministic frame time in --screenshot runs
 constexpr double kFpsSmoothing = 0.5;          // time constant (s) of the FPS readout's moving average
 constexpr int kPerfWarmupFrames = 10;          // frames ignored in the --screenshot timing summary
+constexpr int kParticleRampFrames = 120;       // --screenshot particle stats skip 2 s (lanterns fade in, flames ramp up)
+constexpr float kFollowPickAhead = 6.0f;       // m: the follow camera picks the lantern nearest this far ahead
 
 void glfwErrorCallback(int code, const char* description) {
     std::fprintf(stderr, "[GLFW] error %d: %s\n", code, description);
@@ -60,6 +64,7 @@ bool App::init() {
     if (options_.lanternSeed > 0) params_.lanterns.seed = static_cast<unsigned>(options_.lanternSeed);
     if (options_.flowArrows) params_.flow.showArrows = true;
     if (options_.trails) params_.flow.showTrails = true;
+    if (options_.noFire) params_.fire.enabled = false;
     vsyncApplied_ = params_.rendering.vsync;
     glfwSwapInterval(vsyncApplied_ ? 1 : 0);
 
@@ -89,6 +94,10 @@ bool App::init() {
     case StartCamera::Reference: applyReferenceCamera(); break;
     case StartCamera::High: applyHighCamera(); break;
     case StartCamera::Orbit: applyOrbitCamera(); break;
+    case StartCamera::Lantern:
+        applyReferenceCamera();
+        applyFollowCamera();
+        break;
     }
 
     glfwGetCursorPos(window_, &lastCursorX_, &lastCursorY_);
@@ -112,19 +121,65 @@ void App::shutdown() {
 }
 
 void App::applyReferenceCamera() {
+    following_ = false;
     const Params::Camera& c = params_.camera;
     camera_.setFly(c.referencePos, glm::radians(c.referenceYawDeg), glm::radians(c.referencePitchDeg));
     params_.camera.fovDeg = c.referenceFovDeg;
 }
 
 void App::applyOrbitCamera() {
+    following_ = false;
     const Params::Camera& c = params_.camera;
     camera_.setOrbit(c.orbitTarget, glm::radians(c.orbitYawDeg), glm::radians(c.orbitPitchDeg), c.orbitDistance);
 }
 
 void App::applyHighCamera() {
+    following_ = false;
     const Params::Camera& c = params_.camera;
     camera_.setOrbit(c.highTarget, glm::radians(c.highYawDeg), glm::radians(c.highPitchDeg), c.highDistance);
+}
+
+// Starts following a lantern; the lantern is picked on the next updateFollowCamera().
+void App::applyFollowCamera() {
+    following_ = true;
+    followIndex_ = -1;
+    followSeed_ = 0;
+}
+
+// Orbit target on the followed lantern's body center. Picks a new lantern (fully faded in, nearest
+// to a point a few meters ahead of the camera) when there is none or the old one is recycling.
+void App::updateFollowCamera() {
+    if (!following_) return;
+    const std::vector<sim::Lantern>& ls = lanterns_.lanterns();
+    const bool valid = followIndex_ >= 0 && static_cast<size_t>(followIndex_) < ls.size() &&
+                       ls[static_cast<size_t>(followIndex_)].seed == followSeed_ &&
+                       !ls[static_cast<size_t>(followIndex_)].recycling;
+    if (!valid) {
+        const glm::vec3 eye = camera_.position();
+        glm::vec3 fwd = camera_.forward();
+        fwd.y = 0.0f;
+        fwd = glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
+        const glm::vec3 pick = eye + fwd * kFollowPickAhead;
+        followIndex_ = -1;
+        float best = 0.0f;
+        for (size_t i = 0; i < ls.size(); ++i) {
+            if (ls[i].recycling || ls[i].fade < 1.0f) continue;
+            const glm::vec2 d(ls[i].pos.x - pick.x, ls[i].pos.z - pick.z);
+            if (followIndex_ < 0 || glm::dot(d, d) < best) {
+                best = glm::dot(d, d);
+                followIndex_ = static_cast<int>(i);
+            }
+        }
+        if (followIndex_ < 0) return;
+        followSeed_ = ls[static_cast<size_t>(followIndex_)].seed;
+        const Params::Camera& c = params_.camera;
+        camera_.setOrbit(glm::vec3(0.0f), glm::radians(c.followYawDeg), glm::radians(c.followPitchDeg),
+                         c.followDistance);
+    }
+    namespace shape = sim::lantern_shape;
+    const sim::Lantern& l = ls[static_cast<size_t>(followIndex_)];
+    const glm::vec4 center(0.0f, shape::kFloatHeight + 0.5f * shape::kBodyHeight, 0.0f, 1.0f);
+    camera_.setTarget(glm::vec3(render::lanternModel(l) * center));
 }
 
 int App::run() {
@@ -147,9 +202,11 @@ int App::run() {
         updateWaves();
         const glm::vec3 cam = camera_.position();
         lanterns_.sync(params_, waves_, flow_, static_cast<float>(stats_.simTime), glm::vec2(cam.x, cam.z));
+        fire_.sync(particles_, lanterns_, params_, cam);
         if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
         if (capture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
         advanceSimulation(capture ? kScreenshotFrameDt : std::min(realDt, kMaxFrameDt));
+        updateFollowCamera();
         updateFrameStats(realDt);
 
         if (params_.rendering.vsync != vsyncApplied_) {
@@ -159,6 +216,11 @@ int App::run() {
 
         render();
         drawUi();
+        if (capture && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
+            const sim::LanternStats& ls = lanterns_.stats();
+            particleRun_.add(particles_.alive(), stats_.fireMs, stats_.particlePrepareMs, fire_.stats(),
+                             ls.flickerMin, ls.flickerMax);
+        }
 
         ++frame;
         int fbW = 0, fbH = 0;
@@ -218,6 +280,23 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
                 ls.nnMean, ls.nnStart, ls.nnStartTime, ls.nnStart > 0.0f ? ls.nnMean / ls.nnStart : 0.0f,
                 ls.nnRatioMin, ls.nnRatioMax, sim::LanternStats::kBandEdges[1], ls.nnMeanNear, ls.nnStartNear,
                 ls.nnNearRatioMin, ls.nnNearRatioMax);
+    const ParticleRunStats& pr = particleRun_;
+    const fx::FireStats& fs = fire_.stats();
+    const double runFrames = std::max(pr.frames, 1);
+    std::printf("[Fire] %s; %d particles alive (capacity %d), over %d frames after the first 2 s min %d, mean %.0f, max %d; "
+                "%d lanterns burning, %d sprites drawn; emitted %lld, dropped %lld, contained (culled) %lld; "
+                "fire sim %.3f ms/frame, sprite upload %.3f ms/frame\n",
+                params_.fire.enabled ? "on" : "off", particles_.alive(), particles_.capacity(), pr.frames,
+                pr.minAlive, pr.sumAlive / runFrames, pr.maxAlive, fs.burning, rs.particleInstances,
+                particles_.emitted(), particles_.dropped(), particles_.culled(), pr.sumFireStepMs / runFrames,
+                pr.sumPrepareMs / runFrames);
+    std::printf("[Fire] containment: max sprite reach over the run %.3f of the inner half-width, %.3f of the "
+                "paper top (<= 1 is inside)\n",
+                pr.maxReachSide, pr.maxReachTop);
+    std::printf("[Flicker] now mean %.3f, min %.3f, max %.3f; over the run min %.3f, max %.3f; %d lanterns in a "
+                "gust now, %lld gusts so far\n",
+                ls.flickerMean, ls.flickerMin, ls.flickerMax, pr.flickerMin, pr.flickerMax, ls.gustsActive,
+                ls.gustsEver);
     if (options_.waveCheck) {
         const render::WaveCheckResult& w = renderer_->waveCheckResult();
         std::printf("[WaveCheck] %s: %d points, CPU vs GPU max %.2e m; vs rendered mesh: %d covered, "
@@ -235,6 +314,20 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
         if (!f.passed()) exitCode = 4;
     }
     return exitCode;
+}
+
+void ParticleRunStats::add(int alive, double fireMs, double prepareMs, const fx::FireStats& fire, float fMin,
+                           float fMax) {
+    minAlive = frames == 0 ? alive : std::min(minAlive, alive);
+    maxAlive = std::max(maxAlive, alive);
+    sumAlive += alive;
+    sumFireStepMs += fireMs;
+    sumPrepareMs += prepareMs;
+    maxReachSide = std::max(maxReachSide, fire.maxReachSide);
+    maxReachTop = std::max(maxReachTop, fire.maxReachTop);
+    flickerMin = std::min(flickerMin, fMin);
+    flickerMax = std::max(flickerMax, fMax);
+    ++frames;
 }
 
 void App::processInput(float realDt) {
@@ -287,6 +380,7 @@ void App::updateWaves() {
 void App::advanceSimulation(double frameDt) {
     stats_.substeps = 0;
     stats_.simMs = 0.0f;
+    stats_.fireMs = 0.0f;
     if (params_.scene.paused) return;
 
     accumulator_ += frameDt * static_cast<double>(params_.scene.timeScale);
@@ -304,7 +398,10 @@ void App::advanceSimulation(double frameDt) {
 void App::stepSimulation(double dt) {
     stats_.simTime += dt;
     ++stats_.totalSteps;
-    lanterns_.step(params_, waves_, flow_, static_cast<float>(stats_.simTime), static_cast<float>(dt));
+    const auto t = static_cast<float>(stats_.simTime);
+    lanterns_.step(params_, waves_, flow_, t, static_cast<float>(dt));
+    fire_.step(particles_, lanterns_, params_, t, static_cast<float>(dt));
+    stats_.fireMs += fire_.stats().stepMs;
 }
 
 void App::updateFrameStats(double realDt) {
@@ -329,7 +426,7 @@ void App::render() {
     camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
     const glm::mat4 view = camera_.view();
     const glm::mat4 proj = camera_.projection();
-    const render::RenderContext ctx{params_, waves_, flow_, lanterns_, view, proj, proj * view, camera_.position(),
+    const render::RenderContext ctx{params_, waves_, flow_, lanterns_, particles_, view, proj, proj * view, camera_.position(),
                                     static_cast<float>(stats_.simTime), fbW, fbH};
     renderer_->render(ctx);
 
@@ -341,6 +438,10 @@ void App::render() {
     stats_.waterTriangles = rs.waterTriangles;
     stats_.lanternInstances = rs.lanternInstances;
     stats_.flowArrows = rs.flowArrows;
+    stats_.particleInstances = rs.particleInstances;
+    stats_.particlePrepareMs = rs.particlePrepareMs;
+    stats_.particlesAlive = particles_.alive();
+    stats_.particleCapacity = particles_.capacity();
 }
 
 void App::drawUi() {
@@ -350,7 +451,7 @@ void App::drawUi() {
 
     UiActions actions;
     if (showUi_) {
-        const UiInputs in{stats_, camera_, waves_, flow_, lanterns_.stats(), renderer_->waveCheckResult(),
+        const UiInputs in{stats_, camera_, waves_, flow_, lanterns_.stats(), fire_.stats(), renderer_->waveCheckResult(),
                           renderer_->flowCheckResult(), shaderStatus_};
         ui_.draw(params_, in, actions);
     }
@@ -368,7 +469,9 @@ void App::handleUiActions(const UiActions& a) {
     if (a.referenceCamera) applyReferenceCamera();
     if (a.resetOrbitCamera) applyOrbitCamera();
     if (a.highCamera) applyHighCamera();
+    if (a.followLantern) applyFollowCamera();
     if (a.toggleCameraMode) {
+        following_ = false;
         camera_.setMode(camera_.mode() == gfx::CameraMode::Orbit ? gfx::CameraMode::Fly : gfx::CameraMode::Orbit);
     }
     if (a.saveScreenshot) screenshotRequested_ = true;

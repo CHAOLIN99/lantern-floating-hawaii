@@ -1,0 +1,14 @@
+# Target labels
+ imgui-populate
+# Source files and their labels
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/CMakeFiles/imgui-populate
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/CMakeFiles/imgui-populate.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/CMakeFiles/imgui-populate-complete.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-build.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-configure.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-download.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-install.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-mkdir.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-patch.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-test.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-subbuild/imgui-populate-prefix/src/imgui-populate-stamp/imgui-populate-update.rule

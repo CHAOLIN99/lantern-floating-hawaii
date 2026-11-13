@@ -15,16 +15,27 @@ class Shader;
 class ShaderLibrary;
 } // namespace gfx
 
+namespace sim {
+struct Lantern;
+}
+
 namespace render {
 
 class DebugLines;
 
+// Unit lantern -> world: translation * tilt * yaw * uniform scale by the lantern size. Shared by the
+// lantern mesh and the lantern-local fire particles.
+glm::mat4 lanternModel(const sim::Lantern& l);
+
 // Procedural paper lanterns (§7.1), all drawn with instancing from one unit-size mesh: a flat
-// wooden float, a frame of 12 thin beams, and 4 paper side panels. Paper is drawn in a separate
-// alpha-blended pass, back to front; inside each instance the panels seen from the inside come
-// before the ones seen from the outside, so one draw keeps a lantern's own layers in order.
+// wooden float, a frame of 12 thin beams, and 4 paper side panels. Paper is alpha-blended, with the
+// lanterns sorted back to front, in two passes around the fire: first every lantern's far walls
+// (seen from inside; they write depth), then the candle flames, then the near walls. That way a
+// flame sits between its lantern's walls and shows through one layer of paper, not two.
 class LanternRenderer {
 public:
+    enum class PaperSide { Far, Near };
+
     LanternRenderer() = default;
     ~LanternRenderer();
     LanternRenderer(const LanternRenderer&) = delete;
@@ -35,8 +46,8 @@ public:
     void prepare(const RenderContext& ctx);
     // Floats and frames, opaque. Returns the draw-call count.
     int drawSolid(const RenderContext& ctx);
-    // Paper panels, alpha-blended, after the opaque scene. Returns the draw-call count.
-    int drawPaper(const RenderContext& ctx);
+    // Paper panels on one side, alpha-blended, after the opaque scene. Returns the draw-call count.
+    int drawPaper(const RenderContext& ctx, PaperSide side);
     // Collision circles on the water (green; red while overlapping another lantern).
     void addCollisionCircles(const RenderContext& ctx, DebugLines& lines) const;
 
@@ -50,7 +61,7 @@ private:
     };
 
     void buildMeshes();
-    void setUniforms(const RenderContext& ctx, bool paperPass);
+    void setUniforms(const RenderContext& ctx, bool ditherFade);
 
     gfx::Mesh solid_;
     gfx::Mesh paper_;

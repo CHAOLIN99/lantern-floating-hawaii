@@ -4,6 +4,9 @@
 
 #include <glm/glm.hpp>
 
+namespace fx {
+class ParticleSystem;
+}
 namespace sim {
 class FlowField;
 class LanternSim;
@@ -18,6 +21,7 @@ struct RenderContext {
     const sim::WaveModel& waves; // origin already set to this frame's camera XZ
     const sim::FlowField& flow;
     const sim::LanternSim& lanterns;
+    const fx::ParticleSystem& particles;
     glm::mat4 view;
     glm::mat4 proj;
     glm::mat4 viewProj;

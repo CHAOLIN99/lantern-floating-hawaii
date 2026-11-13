@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Params.h"
+#include "fx/FireEmitter.h"
+#include "fx/ParticleSystem.h"
 #include "gfx/Camera.h"
 #include "render/Renderer.h"
 #include "sim/FlowField.h"
@@ -17,7 +19,7 @@ namespace gfx {
 class ShaderLibrary;
 }
 
-enum class StartCamera { Orbit, Reference, High };
+enum class StartCamera { Orbit, Reference, High, Lantern };
 
 struct AppOptions {
     int windowWidth = 1280;
@@ -32,6 +34,20 @@ struct AppOptions {
     bool flowCheck = false; // screenshot mode: run the CPU-vs-GPU flow check on the last frame
     bool flowArrows = false; // start with the flow arrows shown
     bool trails = false;     // start with the lantern trails shown
+    bool noFire = false;     // start with the fire particles off
+};
+
+// Particle-count statistics over the timed frames of a --screenshot run.
+struct ParticleRunStats {
+    int frames = 0;
+    int minAlive = 0, maxAlive = 0;
+    double sumAlive = 0.0;
+    double sumFireStepMs = 0.0; // per frame: all fire steps of the frame
+    double sumPrepareMs = 0.0;
+    float maxReachSide = 0.0f, maxReachTop = 0.0f;
+    float flickerMin = 2.0f, flickerMax = 0.0f;
+
+    void add(int alive, double fireMs, double prepareMs, const fx::FireStats& fire, float fMin, float fMax);
 };
 
 class App {
@@ -55,6 +71,8 @@ private:
     void applyReferenceCamera();
     void applyOrbitCamera();
     void applyHighCamera();
+    void applyFollowCamera();
+    void updateFollowCamera();
 
     void processInput(float realDt);
     void updateWaves();
@@ -75,8 +93,16 @@ private:
     sim::WaveModel waves_;
     sim::FlowField flow_;
     sim::LanternSim lanterns_;
+    fx::ParticleSystem particles_;
+    fx::FireEmitter fire_;
     DebugUI ui_;
     FrameStats stats_;
+    ParticleRunStats particleRun_;
+
+    // Follow-lantern camera: the orbit target tracks lantern `followIndex_` while its seed matches.
+    bool following_ = false;
+    int followIndex_ = -1;
+    uint32_t followSeed_ = 0;
 
     GLFWwindow* window_ = nullptr;
     bool imguiReady_ = false;

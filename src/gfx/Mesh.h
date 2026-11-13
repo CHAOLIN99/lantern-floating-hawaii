@@ -31,6 +31,9 @@ public:
     // Adds per-instance attributes (divisor 1) sourced from `buffer`, which the caller owns and fills.
     void setInstanceAttribs(GLuint buffer, GLsizei stride, std::initializer_list<VertexAttrib> attribs);
     void drawInstanced(GLsizei instances) const;
+    // Indexed meshes only: draws `count` indices starting at index `first`.
+    void drawInstancedRange(GLsizei first, GLsizei count, GLsizei instances) const;
+    GLsizei count() const { return count_; }
     void destroy();
 
     GLuint vao() const { return vao_; }

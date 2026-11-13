@@ -649,3 +649,173 @@ Collisions: 0 overlapping pairs after every step in every run (e.g. 10,352 conta
 - **No clumping**: the panel shows the mean nearest-neighbour distance. Over 2 minutes it stays within
   0.88–1.15 of its start for seeds 1–3 (±20 % allowed), and within 0.85–1.15 even over 10 minutes. ✔
 - `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔
+
+## M5 — Fire particles (2026-11-13)
+
+### What was done
+- **`fx::ParticleSystem`** (`src/fx/ParticleSystem.*`): a generic CPU particle pool. It has a fixed
+  capacity, a free-list stack plus a dense alive list, and swap-remove on death, so nothing is allocated
+  per frame. Each particle stores position, velocity, age, life, start and peak size, a seed, a type, and
+  its owner (index and seed). `emit()` returns `nullptr` when the pool is full and counts the particle as
+  dropped. `update(dt, forces, keep)` is a template: the caller supplies the force callback (acceleration
+  and age rate) and the keep callback (containment). It integrates with semi-implicit Euler, then ages,
+  then culls. Counters: alive, emitted, dropped, culled.
+- **`fx::FireEmitter`** (`src/fx/FireEmitter.*`, §6.2) runs inside the fixed step, after the lantern step.
+  Particles live in each lantern's local space, measured in lantern sizes, so the flame follows the lantern
+  as it bobs, tilts, drifts, and spins, and scales with it.
+  - Emission at a wick disc (radius 0.012) above the candle, at `spawnRate · flicker · fade` per second
+    (default 60/s, life 0.35–0.6 s, initial upward speed 0.25–0.4 sizes/s).
+  - Forces:
+    - buoyancy along *world* up transformed into lantern space, so the flame stays upright when the lantern
+      tilts;
+    - curl turbulence from the M4 `simplex3` (normalized by `FlowField::kCurlRms`), ramping from 0.3 to 1
+      over each particle's life;
+    - a spring toward the axis plus sideways drag, which gives the teardrop shape;
+    - particles above 80 % of the inner height age 4× faster.
+  - Size grows to 1.6× its start value at half its life, then shrinks to 0.
+  - **Containment**: a particle is removed as soon as its sprite's bounding radius (half the diameter ×
+    max(stretch, 1)) leaves the inner box between the frame's inner faces (half-width 0.47, height
+    0.06–1.21). New particles are emitted before the update, so they are checked before they are ever
+    drawn. Particles whose lantern respawned are removed (owner seed mismatch).
+  - Owns the nearest-lantern flicker history (2 s) shown in the panel and records the maximum sprite
+    reach for the containment check.
+- **`sim::Flicker`** (`src/sim/Flicker.*`, §5.5): f(t) = 0.9 + amplitude · (0.12 · fbm(3.1 · speed · t + o₁)
+  + 0.06 · fbm(11.7 · speed · t + o₂)) + gust, clamped to [0.6, 1.2].
+  - Gusts are Poisson events, with each lantern's mean interval in 8–20 s (picked by its seed). A gust is a
+    0.3 s sine-shaped dip of depth 0.3.
+  - The paper glow follows f through a 50 ms smoother.
+  - f drives the spawn rate. The smoothed glow drives the paper's emissive term and the wood's candle
+    light, through the lantern instance data.
+  - Updated in `LanternSim::step` before the physics, and reset when a lantern respawns.
+- **Rendering** (`src/render/ParticleRenderer.*`, `shaders/particle.*`, `shaders/common/particles.glsl`):
+  - One instanced draw of camera-facing quads. Each instance carries the world position and diameter,
+    plus its life fraction, the lantern's fade, and the max diameter. The instance buffer is streamed with
+    orphaning (`GL_STREAM_DRAW`).
+  - Blending is additive (`GL_ONE, GL_ONE`), with the depth test on and depth write off.
+  - Sprite falloff is (1 − r²)², and quads are stretched 1.35× along the camera's up vector.
+  - The color over life comes from 4 HDR stops on the GPU (white-yellow → orange → red → dark red), and
+    alpha fades in at birth and out after the second stop.
+  - **Soft particles**: the scene depth is blitted into a depth-only FBO (`Framebuffer` gained a depth-only
+    mode) right before the fire pass. The fragment shader fades each sprite out within 2 cm (linear depth)
+    of the geometry behind it.
+  - **Small sprites**: a sprite smaller than `minPixels` (1.5 px at 720p, scaled with the framebuffer
+    height) is enlarged and dimmed by the same area ratio, so distant flames keep their brightness
+    without aliasing. The enlargement is capped at 0.5 × the lantern size.
+  - Fog attenuates the fire the same way as the paper.
+- **Paper drawn around the fire**: the paper draw is split in two.
+  - The far (inward-facing) panels draw before the fire. They use alpha blending, write depth, and fade
+    with a 4×4 ordered dither instead of alpha.
+  - The near (outward-facing) panels draw after the fire, with no depth write and an alpha fade, so the
+    flame glows through them.
+  - `gfx::Mesh` gained `drawInstancedRange`; the M3 index order (inward half first) made the split free.
+  - Pass order: solid → city lights → paper far → fire → paper near → debug lines.
+- **Follow camera** (`--camera lantern`, panel "Follow lantern"): an orbit camera 1.4 m from the
+  faded-in lantern nearest a point 6 m ahead (yaw 25°, pitch −10°). The camera follows the lantern's
+  body every frame and picks a new one when it recycles. Used to check the flame up close and that it
+  follows the lantern.
+- **UI**:
+  - New **Fire** section: on/off, burning-lantern limit, capacity, flame size, spawn rate, life,
+    turbulence, and buoyancy. It also has *Motion* (speeds, shape forces, sprite size and growth) and
+    *Color over life* (colors, stops, sprite look) subsections and a readout: alive /
+    capacity, burning, emitted, dropped, culled, sim and upload ms, and the max sprite reach (green while
+    inside).
+  - New **Flicker** section: every parameter, a readout (mean, min, max, gusts), and a plot of the nearest
+    lantern's f(t) over the last 2 s.
+  - Fire and Flicker are open by default; Flow now starts collapsed.
+  - Camera gained "Follow lantern". Performance shows particles and the fire's sim and upload times.
+- **CLI**: `--camera lantern` and `--no-fire`. Screenshot runs print two `[Fire]` lines and a `[Flicker]`
+  line.
+
+### Decisions
+- **Units.** The plan's fire speeds (0.25–0.4, buoyancy 1.5, …) only make sense in lantern sizes:
+  0.3 m/s would carry a particle out of a 0.3 m lantern in under a second. All fire parameters are in
+  sizes, sizes/s, and sizes/s², so the same values work for every lantern size.
+- **Splitting the paper around the fire was required.** The first version drew the fire after the whole
+  paper draw. The far inner panel was then blended over the flame too, so the flame sat behind two layers
+  of 0.85-alpha paper and only about 2 % of it showed. The far panels write depth so the soft-particle
+  fade sees them. They use a dithered fade because a depth-writing blended surface can't fade with alpha.
+- **Depth copy instead of sampling the bound depth attachment**: GL 4.1 has no texture barrier, and
+  sampling an attachment that is bound for depth testing is a feedback loop. A `glBlitFramebuffer` of
+  depth into a separate FBO costs one blit per frame.
+- **Sprite size 0.08, intensity 1.2** (the plan leaves them open). At 0.055 the flame read as a thin line,
+  and at 0.22 intensity it barely showed through the paper. The paper glow is now 5.5 (was 5.0), because
+  the flicker averages about 0.9.
+- **No sprite rotation and no texture**: the falloff is analytic and the sprites are radially symmetric, so
+  rotating them would change nothing.
+- **Burning-lantern limit defaults to 500** (every lantern burns). Distance-based LOD is M8. The emitter
+  already picks the nearest N with `nth_element`, and the per-lantern rate ramps over 0.5 s, so changing
+  the limit doesn't pop.
+- **Owner seed on each particle**: a respawned lantern reuses its slot index. Without the seed check, the
+  old flame would jump to the new position.
+- Constants that aren't parameters are `#define`s in `common/particles.glsl` (birth fade) or named
+  `constexpr`s: the 720p reference height for `minPixels` and the max sprite diameter in
+  `ParticleRenderer`, and the turbulence ramp and peak-size age in `FireEmitter`.
+
+### Deviations / known limits
+- **Particle count at the defaults is right at 5,000**: 200 lanterns × 60/s × ~0.43 s mean life gives a mean
+  of 5,021 (min 4,933, max 5,121, over 18–120 s runs). It is not reliably above 5,000. With
+  `--lanterns 500` it is 12,375–12,713 at 188 FPS. The 60 FPS part of the criterion holds well above the
+  5,000 mark either way. The spawn rate and lantern count are both in the panel.
+- The flow arrows (M4) are now hidden by the lanterns' far paper panels, which write depth. That is more
+  correct than before, when the arrows drew over the paper.
+- **Sprites are culled, not clipped**: a particle that drifts toward a wall disappears at once, as soon as
+  its sprite bound touches the wall. Its sprite is small and fading by then, and in the runs below the
+  maximum reach was only 25 % of the half-width, so culls are rare (76 in 18 s).
+- **2560×1440 timing is unreliable on this machine** (as in M3 and M4). Fire-on runs measured 7.3–19.5 ms.
+  To find out whether the fire caused this, I ran temporary tests:
+  - the depth copy without the fire draw: slow;
+  - the fire draw without the depth copy: slow;
+  - neither, with only the CPU simulation running: also slow (17.8–19.3 ms);
+  - the full pass: fast in one run (7.6 ms).
+  `--no-fire` also had a 16 ms run. Post-processing, which does the same work in every run, doubles
+  (1.1 → 2.5 ms) in the slow runs. This points to the GPU clock state, not to the fire's own cost. The
+  tests were removed afterwards.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, reference camera)
+1280×720 framebuffer (`--window 640x360 --no-ui`):
+
+| Run | Clock state | Avg frame time | FPS | GPU scene | GPU post | Fire sim / frame | Sprite upload | Particles alive |
+|---|---|---|---|---|---|---|---|---|
+| default (200 lanterns) | fast | 3.65 ms | ~274 | — | — | 0.42 ms | 0.05 ms | ~5,000 |
+| `--no-fire` | fast | 3.14 ms | ~318 | — | — | — | — | 0 |
+| `--lanterns 500` | fast | 5.32 ms | ~188 | 1.86 ms | 0.14 ms | 1.05 ms | 0.12 ms | 12,375–12,713 |
+| `--lanterns 500 --no-fire` | fast | 3.96 ms | ~253 | — | — | — | — | 0 |
+| default, `--frames 1200` | slow | 11.4–12.5 ms | 80–88 | 7.3 ms | 1.24 ms | 1.23–1.26 ms | 0.15 ms | 4,933–5,121 |
+| `--no-fire`, `--frames 1200` | slow | 11.1 ms | ~90 | 7.0 ms | 1.13 ms | — | — | 0 |
+
+In the fast state, the fire adds about 0.5 ms per frame at 200 lanterns (0.42 ms CPU simulation, 0.05 ms
+upload, and a small GPU cost), and about 1.4 ms at 500 lanterns. That fits the 3 ms simulation budget
+(§13), together with the 0.2–0.7 ms lantern step. Draw calls: 18, two more than M4's 16: the paper is now
+two ranged draws of the same mesh, and the fire is one instanced draw. The depth blit isn't a draw call.
+
+2560×1440: `--no-fire` 6.4 ms in the fast state; fire on 7.3–7.7 ms in the fast state and 17–19.5 ms in
+the slow state (see the limits above). Every run is above 50 FPS, and the target resolution is above
+80 FPS even in the slow state.
+
+Over 2 minutes (7,200 frames, 200 lanterns): alive min 4,874, mean 5,005, max 5,127, and 0 dropped.
+About 800 particles were culled by containment. The max sprite reach was 0.27 of the inner half-width
+and 0.54 of the paper top. Flicker: mean ≈ 0.89, range 0.60–1.05, 1,874 gusts. The wave check (6.4 mm)
+and flow check (9.2e-7 m/s) still pass.
+
+### Acceptance check (M5)
+- Clean Release and Debug builds: **0 warnings, 0 errors**. The Debug run, with `GL_CHECK` active,
+  reported no GL errors. ✔
+- Generic `ParticleSystem` (pool, instanced draw, soft sprites, soft-particle depth fade), `FireEmitter`
+  in lantern-local space with color over life, turbulence, and containment, and `Flicker` driving the
+  spawn rate and the paper glow, with the paper drawn after the fire. ✔
+- **Small teardrop flame in each nearby lantern that glows through the paper**: see
+  `docs/screenshots/m5.png` (reference shot at 10 s with the panel) and `docs/screenshots/m5_close.png`
+  (follow camera). The close-up shows a bright yellow-white core narrowing into an orange tip, behind
+  the paper. ✔
+- **Flickers**: f stays within 0.60–1.05 with gusts every 8–20 s per lantern. The panel plots the nearest
+  lantern's f; both the spawn rate and the paper glow follow it. ✔
+- **Follows the lantern**: particles are simulated in lantern space and transformed by the lantern's model
+  matrix at draw time. A respawned lantern's particles are removed. The follow camera keeps the flame
+  centered in its lantern while the lantern bobs and drifts. ✔
+- **Never outside the paper walls**: every particle's sprite bound is tested against the inner box after
+  every step, including the step it is born in. Measured max reach: 0.25–0.27 of the half-width and 0.54
+  of the top, so no sprite comes close to a wall or the open top. ✔
+- **≥ 5,000 live particles at 60+ FPS**: the defaults hold ~5,000 (mean 5,005–5,021, min 4,874). 500
+  lanterns hold 12.4–12.7k at 188 FPS (720p). Both are above 60 FPS, including the slow clock state. ✔
+  (see the count note under the limits)
+- `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔

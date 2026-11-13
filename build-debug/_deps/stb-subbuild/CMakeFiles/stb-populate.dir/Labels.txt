@@ -1,0 +1,15 @@
+# Target labels
+ stb-populate
+# Source files and their labels
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/CMakeFiles/stb-populate
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/CMakeFiles/stb-populate.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/CMakeFiles/stb-populate-complete.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-build.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-configure.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-copyfile.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-download.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-install.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-mkdir.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-patch.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-test.rule
+/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/stb-populate-update.rule

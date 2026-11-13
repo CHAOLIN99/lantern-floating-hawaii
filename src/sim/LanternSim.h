@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Params.h"
+#include "sim/Flicker.h"
 #include "sim/SpatialHash.h"
 #include "sim/WaveModel.h"
 
@@ -31,6 +32,7 @@ struct Lantern {
     float fade = 0.0f;      // 0..1 presence: ramps up after a spawn and down before a recycle
     bool recycling = false; // fading out; respawned once fade reaches 0
     float respawnDepth = -1.0f; // >= 0: left the strip over a side edge, respawn this far ahead (m)
+    FlickerState flicker;   // candle flicker (§5.5)
 };
 
 struct LanternStats {
@@ -59,6 +61,11 @@ struct LanternStats {
     float swirlRms = 0.0f;       // rms of |lantern velocity - uniform current (drift + Stokes)|, m/s
     float meanYawRateDeg = 0.0f; // mean |yaw rate|, deg/s
     float maxYawRateDeg = 0.0f;
+
+    // Flicker after the last step, over all lanterns.
+    float flickerMean = 0.0f, flickerMin = 0.0f, flickerMax = 0.0f;
+    int gustsActive = 0;          // lanterns inside a gust right now
+    long long gustsEver = 0;      // gusts started since the last respawn-all
 
     // Spacing (M4 clumping check), measured every kSpacingInterval steps: the mean distance from
     // each lantern to its nearest neighbour, over all lanterns and over those < kBandEdges[1] ahead
@@ -112,6 +119,7 @@ private:
     void resolveCollisions(const Params::LanternPhysics& phys, float cellSize);
     void measure(const Params& params, const FlowField& flow, float cellSize);
     void measureSpacing(glm::vec2 dir, float t);
+    void measureFlicker(const Params::Flicker& p, float t);
     void resetSpacingBaseline();
 
     std::vector<Lantern> lanterns_;

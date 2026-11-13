@@ -5,6 +5,7 @@
 namespace gfx {
 
 // An FBO with one color texture and an optional depth texture (both sampleable, linear/clamped color).
+// With colorFormat GL_NONE it is depth-only (e.g. a copy of another FBO's depth).
 class Framebuffer {
 public:
     Framebuffer() = default;
@@ -20,6 +21,7 @@ public:
     void bind() const;
 
     bool matches(int width, int height) const { return fbo_ != 0 && width == width_ && height == height_; }
+    GLuint id() const { return fbo_; }
     GLuint colorTexture() const { return color_; }
     GLuint depthTexture() const { return depth_; }
     int width() const { return width_; }

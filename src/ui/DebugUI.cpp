@@ -1,8 +1,10 @@
 #include "ui/DebugUI.h"
 
+#include "fx/FireEmitter.h"
 #include "gfx/Camera.h"
 #include "render/FlowDebug.h"
 #include "render/WaveCheck.h"
+#include "sim/Flicker.h"
 #include "sim/FlowField.h"
 #include "sim/LanternSim.h"
 #include "sim/WaveModel.h"
@@ -13,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace {
 
@@ -303,6 +306,84 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Candle on wood", &l.candleOnWood, 0.0f, 3.0f);
 }
 
+void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fire) {
+    if (resetButton("fire")) f = Params::Fire{};
+    ImGui::Checkbox("Enabled", &f.enabled);
+    ImGui::SliderInt("Burning lanterns", &f.maxLanterns, 0, 500);
+    ImGui::SliderFloat("Flame size", &f.flameSize, 0.25f, 2.0f);
+    ImGui::SliderFloat("Spawn rate", &f.spawnRate, 0.0f, 200.0f, "%.0f /s x flicker");
+    ImGui::SliderFloat("Life min", &f.lifeMin, 0.05f, 2.0f, "%.2f s");
+    ImGui::SliderFloat("Life max", &f.lifeMax, 0.05f, 2.0f, "%.2f s");
+    ImGui::SliderFloat("Turbulence", &f.turbulence, 0.0f, 5.0f, "%.2f sizes/s^2");
+    ImGui::SliderFloat("Buoyancy", &f.buoyancy, 0.0f, 6.0f, "%.2f sizes/s^2");
+    ImGui::SliderInt("Particle cap", &f.capacity, 1000, 100000);
+    if (ImGui::TreeNode("Motion")) {
+        ImGui::SliderFloat("Rise speed min", &f.upSpeedMin, 0.0f, 2.0f, "%.2f sizes/s");
+        ImGui::SliderFloat("Rise speed max", &f.upSpeedMax, 0.0f, 2.0f, "%.2f sizes/s");
+        ImGui::SliderFloat("Side speed", &f.sideSpeed, 0.0f, 0.5f, "%.3f sizes/s");
+        ImGui::SliderFloat("Wick radius", &f.wickRadius, 0.0f, 0.1f, "%.3f sizes");
+        ImGui::SliderFloat("Turbulence frequency", &f.turbulenceFrequency, 0.5f, 40.0f, "%.1f /size");
+        ImGui::SliderFloat("Turbulence speed", &f.turbulenceSpeed, 0.0f, 20.0f, "%.1f cells/s");
+        ImGui::SliderFloat("Center pull", &f.centerPull, 0.0f, 200.0f, "%.0f 1/s^2");
+        ImGui::SliderFloat("Side drag", &f.sideDrag, 0.0f, 20.0f, "%.1f 1/s");
+        ImGui::SliderFloat("Sprite size", &f.spriteSize, 0.01f, 0.2f, "%.3f sizes");
+        ImGui::SliderFloat("Growth", &f.growth, 1.0f, 3.0f, "%.2f x at mid-life");
+        ImGui::SliderFloat("Top fraction", &f.topFraction, 0.3f, 1.0f, "%.2f of inner height");
+        ImGui::SliderFloat("Top age rate", &f.topAgeRate, 1.0f, 10.0f);
+        ImGui::SliderFloat("Selection fade", &f.selectFade, 0.05f, 3.0f, "%.2f s");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Color over life")) {
+        hdrColor("Life 0", f.color0);
+        hdrColor("Stop 1", f.color1);
+        hdrColor("Stop 2", f.color2);
+        hdrColor("Life 1", f.color3);
+        ImGui::SliderFloat("Stop 1 at", &f.stop1, 0.01f, 0.98f, "%.2f of life");
+        ImGui::SliderFloat("Stop 2 at", &f.stop2, 0.02f, 0.99f, "%.2f of life");
+        ImGui::SliderFloat("Intensity", &f.intensity, 0.0f, 2.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+        ImGui::SliderFloat("Stretch", &f.stretch, 1.0f, 3.0f, "%.2f x tall");
+        ImGui::SliderFloat("Soft distance", &f.softDistance, 0.0f, 0.2f, "%.3f m");
+        ImGui::SliderFloat("Min sprite size", &f.minPixels, 0.0f, 4.0f, "%.1f px @720p");
+        ImGui::TreePop();
+    }
+    f.lifeMax = std::max(f.lifeMax, f.lifeMin);
+    f.upSpeedMax = std::max(f.upSpeedMax, f.upSpeedMin);
+    f.stop2 = std::max(f.stop2, f.stop1 + 0.01f);
+
+    ImGui::SeparatorText("Readout");
+    ImGui::Text("Particles: %d alive / %d, %d sprites drawn", stats.particlesAlive, stats.particleCapacity,
+                stats.particleInstances);
+    ImGui::Text("%d lanterns burning; fire sim %.3f ms/frame, upload %.3f ms", fire.burning, stats.fireMs,
+                stats.particlePrepareMs);
+    const bool inside = fire.maxReachSide <= 1.0f && fire.maxReachTop <= 1.0f;
+    ImGui::TextColored(inside ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+                       "Sprite reach: %.2f of inner half-width, %.2f of paper top", fire.maxReachSide,
+                       fire.maxReachTop);
+}
+
+void drawFlicker(Params::Flicker& f, const sim::LanternStats& s, const fx::FireStats& fire) {
+    if (resetButton("flicker")) f = Params::Flicker{};
+    ImGui::SliderFloat("Base", &f.base, sim::Flicker::kMin, sim::Flicker::kMax);
+    ImGui::SliderFloat("Amplitude", &f.amplitude, 0.0f, 3.0f);
+    ImGui::SliderFloat("Speed", &f.speed, 0.0f, 5.0f);
+    ImGui::SliderFloat("Gust interval min", &f.gustIntervalMin, 0.5f, 60.0f, "%.1f s");
+    ImGui::SliderFloat("Gust interval max", &f.gustIntervalMax, 0.5f, 120.0f, "%.1f s");
+    ImGui::SliderFloat("Gust duration", &f.gustDuration, 0.05f, 2.0f, "%.2f s");
+    ImGui::SliderFloat("Gust depth", &f.gustDepth, 0.0f, 0.6f);
+    ImGui::SliderFloat("Glow smoothing", &f.glowSmoothing, 0.0f, 0.5f, "%.3f s");
+    f.gustIntervalMax = std::max(f.gustIntervalMax, f.gustIntervalMin);
+    ImGui::Text("f now: mean %.3f, range %.3f .. %.3f; %d in a gust, %lld gusts so far", s.flickerMean,
+                s.flickerMin, s.flickerMax, s.gustsActive, s.gustsEver);
+    const int n = std::min(fire.historyCount, fx::FireStats::kHistory);
+    if (n > 1) {
+        const int offset = fire.historyCount > fx::FireStats::kHistory ? fire.historyOffset : 0;
+        char label[64];
+        std::snprintf(label, sizeof(label), "nearest lantern (%.1f m), 2 s", fire.nearestDistance);
+        ImGui::PlotLines("##flicker", fire.flickerHistory, n, offset, label, sim::Flicker::kMin, sim::Flicker::kMax,
+                         ImVec2(-1.0f, 50.0f));
+    }
+}
+
 } // namespace
 
 void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
@@ -323,7 +404,10 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
         ImGui::Text("Lanterns: %d simulated, %d drawn; flow arrows: %d", lanterns.count, stats.lanternInstances,
                     stats.flowArrows);
+        ImGui::Text("Particles: %d alive / %d, %d drawn", stats.particlesAlive, stats.particleCapacity,
+                    stats.particleInstances);
         ImGui::Text("Sim: %d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs, lanterns.stepMs);
+        ImGui::Text("Fire: sim %.3f ms/frame, sprite upload %.3f ms", stats.fireMs, stats.particlePrepareMs);
         ImGui::Text("Sim time: %.2f s  (%lld steps)", stats.simTime, stats.totalSteps);
         ImGui::Text("Framebuffer %dx%d  (window %dx%d)", stats.framebufferW, stats.framebufferH, stats.windowW,
                     stats.windowH);
@@ -353,6 +437,8 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         if (ImGui::Button("Orbit view")) actions.resetOrbitCamera = true;
         ImGui::SameLine();
         if (ImGui::Button("High view")) actions.highCamera = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Follow lantern")) actions.followLantern = true;
         int mode = camera.mode() == gfx::CameraMode::Orbit ? 0 : 1;
         int newMode = mode;
         ImGui::RadioButton("Orbit", &newMode, 0);
@@ -369,7 +455,11 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     }
 
     if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, in.waves, in.waveCheck, actions);
-    if (ImGui::CollapsingHeader("Flow", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Fire", ImGuiTreeNodeFlags_DefaultOpen)) drawFire(params.fire, stats, in.fire);
+    if (ImGui::CollapsingHeader("Flicker", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawFlicker(params.flicker, lanterns, in.fire);
+    }
+    if (ImGui::CollapsingHeader("Flow")) {
         drawFlow(params.flow, in.flow, lanterns, in.flowCheck, actions);
     }
     if (ImGui::CollapsingHeader("Lantern physics")) {

@@ -271,6 +271,7 @@ void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, c
     l.tilt = tiltTarget(fit.normal, l.size, phys);
     l.targetTilt = l.tilt;
     l.orientation = tiltQuat(l.tilt);
+    Flicker::reset(l.flicker, l.seed, t, params.flicker);
 }
 
 LanternSim::StripExit LanternSim::stripExit(const Lantern& l, const Params& params, glm::vec2 dir) const {
@@ -347,6 +348,11 @@ void LanternSim::step(const Params& params, const WaveModel& waves, const FlowFi
         l.age += dt;
         l.fade = l.recycling ? std::max(l.fade - fadeStep, 0.0f) : std::min(l.fade + fadeStep, 1.0f);
 
+        // 0. Candle flicker (drives the fire and the paper glow).
+        const uint32_t gustsBefore = l.flicker.gustCount;
+        Flicker::update(l.flicker, l.seed, t, dt, params.flicker);
+        stats_.gustsEver += l.flicker.gustCount - gustsBefore;
+
         const SurfaceFit fit = fitSurface(l, waves, ph);
 
         // 1. Buoyancy: spring-damper toward the mean corner height minus the draft (semi-implicit Euler).
@@ -412,8 +418,28 @@ void LanternSim::step(const Params& params, const WaveModel& waves, const FlowFi
     }
 
     measure(params, flow, cellSize);
+    measureFlicker(params.flicker, t);
     if (++stepsSinceSpacing_ >= LanternStats::kSpacingInterval) measureSpacing(dir, t);
     stats_.stepMs = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
+}
+
+void LanternSim::measureFlicker(const Params::Flicker& p, float t) {
+    LanternStats& s = stats_;
+    s.gustsActive = 0;
+    if (lanterns_.empty()) {
+        s.flickerMean = s.flickerMin = s.flickerMax = 0.0f;
+        return;
+    }
+    float sum = 0.0f;
+    s.flickerMin = Flicker::kMax;
+    s.flickerMax = Flicker::kMin;
+    for (const Lantern& l : lanterns_) {
+        sum += l.flicker.value;
+        s.flickerMin = std::min(s.flickerMin, l.flicker.value);
+        s.flickerMax = std::max(s.flickerMax, l.flicker.value);
+        if (Flicker::inGust(l.flicker, t, p)) ++s.gustsActive;
+    }
+    s.flickerMean = sum / static_cast<float>(lanterns_.size());
 }
 
 // Mean nearest-neighbour distance, brute force over all pairs (a few hundred lanterns, every 0.1 s).

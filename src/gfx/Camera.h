@@ -15,6 +15,8 @@ public:
 
     void setFly(const glm::vec3& position, float yawRad, float pitchRad);
     void setOrbit(const glm::vec3& target, float yawRad, float pitchRad, float distance);
+    // Orbit: moves the target, keeping yaw, pitch, and distance.
+    void setTarget(const glm::vec3& target) { target_ = target; }
 
     // Mouse look (both modes). Deltas are in radians.
     void rotate(float dYaw, float dPitch);

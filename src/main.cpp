@@ -11,7 +11,8 @@ void printUsage(const char* exe) {
     std::printf("Usage: %s [options]\n"
                 "  --screenshot <file.png>  render --frames frames, save the last one, and exit\n"
                 "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
-                "  --camera <reference|orbit|high>  start camera (default orbit)\n"
+                "  --camera <reference|orbit|high|lantern>  start camera (default orbit; lantern follows one\n"
+                "                           lantern near the reference view up close)\n"
                 "  --window <W>x<H>         window size in screen points (default 1280x720)\n"
                 "  --lanterns <N>           lantern count (default 200)\n"
                 "  --seed <N>               lantern seed (default 1)\n"
@@ -22,6 +23,7 @@ void printUsage(const char* exe) {
                 "                           frame, print it, and exit with code 4 if it fails\n"
                 "  --flow-arrows            start with the flow arrows shown\n"
                 "  --trails                 start with the lantern trails shown\n"
+                "  --no-fire                start with the fire particles off\n"
                 "  --help                   show this message\n",
                 exe);
 }
@@ -63,6 +65,8 @@ int main(int argc, char** argv) {
                 opts.camera = StartCamera::Orbit;
             } else if (cam == "high") {
                 opts.camera = StartCamera::High;
+            } else if (cam == "lantern") {
+                opts.camera = StartCamera::Lantern;
             } else {
                 std::fprintf(stderr, "Unknown camera '%s'\n", cam.c_str());
                 printUsage(argv[0]);
@@ -84,6 +88,8 @@ int main(int argc, char** argv) {
             opts.flowArrows = true;
         } else if (arg == "--trails") {
             opts.trails = true;
+        } else if (arg == "--no-fire") {
+            opts.noFire = true;
         } else {
             std::fprintf(stderr, "Invalid argument '%s'\n", arg.c_str());
             printUsage(argv[0]);

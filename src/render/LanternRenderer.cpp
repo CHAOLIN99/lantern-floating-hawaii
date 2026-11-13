@@ -89,6 +89,12 @@ void createMesh(gfx::Mesh& mesh, const MeshData& m) {
 
 } // namespace
 
+glm::mat4 lanternModel(const sim::Lantern& l) {
+    glm::mat4 model = glm::translate(glm::mat4(1.0f), l.pos) * glm::mat4_cast(l.orientation);
+    model = glm::rotate(model, l.yaw, glm::vec3(0.0f, 1.0f, 0.0f));
+    return glm::scale(model, glm::vec3(l.size));
+}
+
 LanternRenderer::~LanternRenderer() {
     if (instanceVbo_) glDeleteBuffers(1, &instanceVbo_);
 }
@@ -177,12 +183,12 @@ void LanternRenderer::prepare(const RenderContext& ctx) {
     instances_.clear();
     for (const auto& entry : order_) {
         const sim::Lantern& l = lanterns[entry.second];
-        glm::mat4 model = glm::translate(glm::mat4(1.0f), l.pos) * glm::mat4_cast(l.orientation);
-        model = glm::rotate(model, l.yaw, glm::vec3(0.0f, 1.0f, 0.0f));
-        model = glm::scale(model, glm::vec3(l.size));
         const glm::vec3 tint = glm::mix(look.paperCream, look.paperOrange, sim::hash01(l.seed ^ kTintSalt));
-        const float glow = 1.0f + look.glowVariation * (2.0f * sim::hash01(l.seed ^ kGlowSalt) - 1.0f);
-        instances_.push_back({model, glm::vec4(tint, glow), glm::vec4(l.fade, sim::hash01(l.seed ^ kPatternSalt), 0.0f, 0.0f)});
+        // §5.5: the paper glow follows the candle's flicker, smoothed over ~50 ms.
+        const float glow =
+            (1.0f + look.glowVariation * (2.0f * sim::hash01(l.seed ^ kGlowSalt) - 1.0f)) * l.flicker.glow;
+        instances_.push_back({lanternModel(l), glm::vec4(tint, glow),
+                              glm::vec4(l.fade, sim::hash01(l.seed ^ kPatternSalt), 0.0f, 0.0f)});
     }
 
     glBindBuffer(GL_ARRAY_BUFFER, instanceVbo_);
@@ -192,14 +198,14 @@ void LanternRenderer::prepare(const RenderContext& ctx) {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-void LanternRenderer::setUniforms(const RenderContext& ctx, bool paperPass) {
+void LanternRenderer::setUniforms(const RenderContext& ctx, bool ditherFade) {
     const Params::LanternLook& look = ctx.params.lanternLook;
     shader_->use();
     shader_->set("uViewProj", ctx.viewProj);
     shader_->set("uCameraPos", ctx.cameraPos);
     shader_->set("uFogDensity", ctx.params.rendering.fogDensity);
     shader_->set("uGroundColor", ctx.params.rendering.waterDeepColor);
-    shader_->set("uPaperPass", paperPass ? 1 : 0);
+    shader_->set("uDitherFade", ditherFade ? 1 : 0);
     shader_->set("uCandleHeight", shape::kCandleHeight);
     shader_->set("uCandleColor", look.candleColor * look.glow);
     shader_->set("uGlowRadius", look.glowRadius);
@@ -219,21 +225,25 @@ int LanternRenderer::drawSolid(const RenderContext& ctx) {
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glEnable(GL_CULL_FACE);
-    setUniforms(ctx, false);
+    setUniforms(ctx, true);
     solid_.drawInstanced(static_cast<GLsizei>(instances_.size()));
     glDisable(GL_CULL_FACE);
     return 1;
 }
 
-int LanternRenderer::drawPaper(const RenderContext& ctx) {
+// The paper index buffer holds the 4 inward-facing quads, then the 4 outward-facing ones; with back-face
+// culling the first half draws each lantern's far walls (seen from inside), the second its near walls.
+int LanternRenderer::drawPaper(const RenderContext& ctx, PaperSide side) {
     if (instances_.empty() || !shader_->valid()) return 0;
+    const bool far = side == PaperSide::Far;
+    const GLsizei half = paper_.count() / 2;
     glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
+    glDepthMask(far ? GL_TRUE : GL_FALSE);
     glEnable(GL_CULL_FACE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    setUniforms(ctx, true);
-    paper_.drawInstanced(static_cast<GLsizei>(instances_.size()));
+    setUniforms(ctx, far);
+    paper_.drawInstancedRange(far ? 0 : half, half, static_cast<GLsizei>(instances_.size()));
     glDisable(GL_BLEND);
     glDisable(GL_CULL_FACE);
     glDepthMask(GL_TRUE);

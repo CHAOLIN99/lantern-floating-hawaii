@@ -42,6 +42,12 @@ struct Params {
         float highYawDeg = 0.0f;
         float highPitchDeg = -65.0f;
         float highDistance = 75.0f;
+
+        // "Follow lantern" (orbit): keeps the orbit target on one lantern near the camera, to watch
+        // its flame up close while it bobs and drifts.
+        float followYawDeg = 25.0f;
+        float followPitchDeg = -10.0f;
+        float followDistance = 1.4f;
     } camera;
 
     // Procedural sunset sky (linear HDR colors). Uploaded as the SkyBlock UBO.
@@ -179,12 +185,12 @@ struct Params {
         bool showCollisionCircles = false;
     } lanternPhysics;
 
-    // Lantern materials (§7.1). Glow is constant until the flicker arrives in M5.
+    // Lantern materials (§7.1). The glow is scaled by each lantern's smoothed flicker (mean ~0.9).
     struct LanternLook {
         glm::vec3 paperCream{1.0f, 0.85f, 0.6f}; // per-lantern tint is picked between these two
         glm::vec3 paperOrange{1.0f, 0.6f, 0.3f};
         glm::vec3 candleColor{1.0f, 0.6f, 0.25f}; // warm candle light (the §7.5 light color)
-        float glow = 5.0f;          // HDR candle light transmitted through the paper
+        float glow = 5.5f;          // HDR candle light transmitted through the paper, at flicker 1
         float glowRadius = 0.45f;   // falloff distance from the candle, in lantern sizes
         float glowVariation = 0.15f; // +- per-lantern glow
         float paperAlpha = 0.85f;
@@ -197,6 +203,59 @@ struct Params {
         float sunDiffuse = 1.0f;
         float candleOnWood = 1.0f;  // candle light on the float and the frame's inner faces
     } lanternLook;
+
+    // Per-lantern candle flicker (§5.5): f = base + amplitude (0.12 fbm(t 3.1 speed) + 0.06 fbm(t 11.7 speed))
+    // + gust, clamped to [0.6, 1.2]. Drives the fire spawn rate and size and the paper glow.
+    struct Flicker {
+        float base = 0.9f;
+        float amplitude = 1.0f; // scales both fbm terms
+        float speed = 1.0f;     // scales both fbm frequencies
+        // Gusts: Poisson events; each lantern's mean interval lies between these (picked by its seed).
+        float gustIntervalMin = 8.0f;  // s
+        float gustIntervalMax = 20.0f; // s
+        float gustDuration = 0.3f;     // s
+        float gustDepth = 0.3f;        // f drops by up to this
+        float glowSmoothing = 0.05f;   // s, time constant of the paper-glow follower
+    } flicker;
+
+    // Candle fire (§6.2): CPU particles in lantern-local space, measured in lantern sizes (the paper
+    // body's edge), so a flame keeps its shape on every lantern. Speeds are sizes/s, accelerations sizes/s^2.
+    struct Fire {
+        bool enabled = true;
+        int maxLanterns = 500;   // the nearest this many lanterns burn a particle flame (M8 adds LOD tiers)
+        int capacity = 20000;    // particle pool size (changing it clears the pool)
+        float flameSize = 1.0f;  // scales emitter speeds, forces, and sprite sizes together
+        float spawnRate = 60.0f; // particles/s per lantern at flicker 1
+        float lifeMin = 0.35f;   // s
+        float lifeMax = 0.6f;
+        float upSpeedMin = 0.25f; // initial rise speed
+        float upSpeedMax = 0.4f;
+        float sideSpeed = 0.04f;  // random initial sideways speed (max)
+        float wickRadius = 0.012f; // particles start within this radius of the wick
+        float buoyancy = 1.5f;     // upward acceleration (along world up, so the flame stays upright)
+        float turbulence = 0.6f;   // sideways curl-noise acceleration (rms), grows toward the tip
+        float turbulenceFrequency = 8.0f; // noise cells per lantern size
+        float turbulenceSpeed = 3.0f;     // how fast the noise rises through the flame (cells/s)
+        float centerPull = 30.0f;  // spring toward the lantern's vertical axis (teardrop shape), 1/s^2
+        float sideDrag = 2.0f;     // damping of sideways velocity, 1/s
+        float spriteSize = 0.08f; // sprite diameter at birth (x flicker), lantern sizes
+        float growth = 1.6f;       // peak size at mid-life, multiple of the birth size; then shrinks to 0
+        float topFraction = 0.8f;  // above this fraction of the inner height particles age faster
+        float topAgeRate = 4.0f;
+        float selectFade = 0.5f;   // s to ramp a lantern's flame in or out when it enters or leaves the set
+
+        // Look.
+        glm::vec3 color0{4.0f, 3.4f, 1.6f};  // life 0: white-yellow
+        glm::vec3 color1{3.0f, 1.6f, 0.4f};  // stop1: yellow-orange
+        glm::vec3 color2{1.6f, 0.45f, 0.08f}; // stop2: orange-red
+        glm::vec3 color3{0.35f, 0.05f, 0.01f}; // life 1: dark red (alpha 0)
+        float stop1 = 0.3f;
+        float stop2 = 0.65f;      // alpha fades out from here to the end of life
+        float intensity = 1.2f;  // per-sprite brightness (sprites add up)
+        float stretch = 1.35f;    // sprites are this much taller than wide
+        float softDistance = 0.02f; // m, soft-particle fade against the scene depth
+        float minPixels = 1.5f;   // smaller sprites are enlarged to this diameter with their energy conserved
+    } fire;
 
     // Distant shoreline ridge on the right with city lights at its base.
     struct Shore {

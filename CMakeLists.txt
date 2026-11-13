@@ -69,6 +69,8 @@ target_include_directories(stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
 add_executable(lanterns
     src/main.cpp
     src/App.cpp
+    src/fx/FireEmitter.cpp
+    src/fx/ParticleSystem.cpp
     src/gfx/GLCheck.cpp
     src/gfx/Shader.cpp
     src/gfx/Mesh.cpp
@@ -81,12 +83,14 @@ add_executable(lanterns
     src/render/FlowDebug.cpp
     src/render/LanternRenderer.cpp
     src/render/LanternTrails.cpp
+    src/render/ParticleRenderer.cpp
     src/render/PostProcess.cpp
     src/render/Renderer.cpp
     src/render/ShorelineRenderer.cpp
     src/render/SkyRenderer.cpp
     src/render/WaterRenderer.cpp
     src/render/WaveCheck.cpp
+    src/sim/Flicker.cpp
     src/sim/FlowField.cpp
     src/sim/LanternSim.cpp
     src/sim/Noise.cpp

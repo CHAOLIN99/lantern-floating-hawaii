@@ -13,6 +13,9 @@ class FlowField;
 class WaveModel;
 struct LanternStats;
 } // namespace sim
+namespace fx {
+struct FireStats;
+}
 namespace render {
 struct FlowCheckResult;
 struct WaveCheckResult;
@@ -34,6 +37,11 @@ struct FrameStats {
     int waterTriangles = 0;
     int lanternInstances = 0;
     int flowArrows = 0;
+    float fireMs = 0.0f;           // CPU time of this frame's fire steps
+    int particlesAlive = 0;
+    int particleCapacity = 0;
+    int particleInstances = 0;     // sprites drawn
+    float particlePrepareMs = 0.0f; // CPU time to build and upload the sprites
     int framebufferW = 0, framebufferH = 0;
     int windowW = 0, windowH = 0;
     std::array<float, kHistory> frameMsHistory{};
@@ -51,6 +59,7 @@ struct UiActions {
     bool referenceCamera = false;
     bool resetOrbitCamera = false;
     bool highCamera = false;
+    bool followLantern = false;
     bool toggleCameraMode = false;
     bool saveScreenshot = false;
     bool runWaveCheck = false;
@@ -66,6 +75,7 @@ struct UiInputs {
     const sim::WaveModel& waves;
     const sim::FlowField& flow;
     const sim::LanternStats& lanterns;
+    const fx::FireStats& fire;
     const render::WaveCheckResult& waveCheck;
     const render::FlowCheckResult& flowCheck;
     const std::string& shaderStatus;

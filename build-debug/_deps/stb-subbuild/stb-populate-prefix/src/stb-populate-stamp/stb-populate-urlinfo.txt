@@ -1,0 +1,12 @@
+# This is a generated file and its contents are an internal implementation detail.
+# The download step will be re-executed if anything in this file changes.
+# No other meaning or use of this file is supported.
+
+method=url
+command=/opt/homebrew/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/download-stb-populate.cmake;COMMAND;/opt/homebrew/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/Users/weichao/Desktop/Final project/build-debug/_deps/stb-subbuild/stb-populate-prefix/src/stb-populate-stamp/verify-stb-populate.cmake
+source_dir=/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src
+work_dir=/Users/weichao/Desktop/Final project/build-debug/_deps
+url(s)=https://raw.githubusercontent.com/nothings/stb/9600522de53973336fa033a289858a4354cbb04c/stb_image_write.h
+hash=
+      no_extract=YES
+

@@ -16,6 +16,7 @@ bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
     ok = shore_.init(shaders, params.shore) && ok;
     ok = water_.init(shaders, params.rendering) && ok;
     ok = lanterns_.init(shaders) && ok;
+    ok = particles_.init(shaders) && ok;
     ok = grid_.init(shaders, params.rendering) && ok;
     ok = lines_.init(shaders) && ok;
     ok = waveCheck_.init(shaders) && ok;
@@ -55,7 +56,16 @@ void Renderer::render(const RenderContext& ctx) {
     lanterns_.prepare(ctx);
     draws += lanterns_.drawSolid(ctx);
     draws += shore_.drawLights(ctx);
-    draws += lanterns_.drawPaper(ctx);
+    // Fire (§8 step 5e) goes between the lanterns' far and near paper walls, so each flame shows
+    // softly through the paper in front of it. The soft-particle fade samples a copy of the depth so
+    // far (the scene FBO's own depth texture is still attached for the depth test).
+    draws += lanterns_.drawPaper(ctx, LanternRenderer::PaperSide::Far);
+    particles_.prepare(ctx);
+    if (particles_.instanceCount() > 0) {
+        copyDepth(ctx);
+        draws += particles_.drawFire(ctx, depthCopy_.depthTexture());
+    }
+    draws += lanterns_.drawPaper(ctx, LanternRenderer::PaperSide::Near);
     if (ctx.params.rendering.showGrid) draws += grid_.draw(ctx);
 
     lines_.clear();
@@ -82,6 +92,20 @@ void Renderer::render(const RenderContext& ctx) {
     stats_.waterVertices = water_.vertexCount();
     stats_.waterTriangles = water_.triangleCount();
     stats_.lanternInstances = lanterns_.instanceCount();
+    stats_.particleInstances = particles_.instanceCount();
+    stats_.particlePrepareMs = particles_.prepareMs();
+}
+
+void Renderer::copyDepth(const RenderContext& ctx) {
+    if (!depthCopy_.matches(ctx.fbWidth, ctx.fbHeight) &&
+        !depthCopy_.create(ctx.fbWidth, ctx.fbHeight, GL_NONE, true)) {
+        return;
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, hdr_.id());
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthCopy_.id());
+    GL_CHECK(glBlitFramebuffer(0, 0, ctx.fbWidth, ctx.fbHeight, 0, 0, ctx.fbWidth, ctx.fbHeight, GL_DEPTH_BUFFER_BIT,
+                               GL_NEAREST));
+    hdr_.bind();
 }
 
 } // namespace render

@@ -17,7 +17,7 @@ flat in vec2 vFadeSeed; // x: fade (presence), y: random value
 uniform vec3 uCameraPos;
 uniform float uFogDensity;
 uniform vec3 uGroundColor;  // hemisphere ambient from below (the water)
-uniform int uPaperPass;     // 0: opaque wood (dithered fade), 1: alpha-blended paper
+uniform int uDitherFade;    // 1: fade by ordered dither (passes that write depth), 0: fade through alpha
 uniform float uCandleHeight; // lantern-local
 uniform vec3 uCandleColor;  // HDR candle light (color * glow) transmitted through the paper
 uniform float uGlowRadius;
@@ -44,8 +44,9 @@ void main() {
     vec2 uvWidth = fwidth(vUV);
     float inkResolved = 1.0 - smoothstep(INK_AA_START, INK_AA_END, max(uvWidth.x, uvWidth.y));
 
-    // Opaque parts fade in and out with an ordered dither (they keep writing depth).
-    if (uPaperPass == 0 && fade < bayer4x4(gl_FragCoord.xy)) discard;
+    // Passes that write depth fade in and out with an ordered dither, so a nearly invisible lantern
+    // doesn't hide what is behind it.
+    if (uDitherFade == 1 && fade < bayer4x4(gl_FragCoord.xy)) discard;
 
     vec3 n = normalize(vNormal);
     vec3 light = hemisphereAmbient(n, uGroundColor) * uAmbient + sunDiffuse(n) * uSunDiffuse;
@@ -62,7 +63,7 @@ void main() {
         vec3 emissive = candle * fibre * mix(1.0, INK_TRANSMISSION, ink) * (inner ? PAPER_INNER_BOOST : 1.0);
         vec3 diffuse = vTintGlow.rgb * uPaperAlbedo * mix(1.0, INK_ALBEDO, ink) * light;
         color = diffuse + emissive;
-        alpha = uPaperAlpha * fade;
+        alpha = uPaperAlpha * (uDitherFade == 1 ? 1.0 : fade);
     } else {
         vec3 albedo = material == LANTERN_MAT_FLOAT ? uFloatColor : uFrameColor;
         vec3 toCandle = normalize(vec3(0.0, uCandleHeight, 0.0) - vLocalPos);

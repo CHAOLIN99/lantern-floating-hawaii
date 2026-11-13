@@ -73,6 +73,15 @@ void Mesh::drawInstanced(GLsizei instances) const {
     glBindVertexArray(0);
 }
 
+void Mesh::drawInstancedRange(GLsizei first, GLsizei count, GLsizei instances) const {
+    if (!vao_ || !ebo_ || instances <= 0 || count <= 0) return;
+    glBindVertexArray(vao_);
+    const auto offset = static_cast<uintptr_t>(first) * sizeof(uint32_t);
+    GL_CHECK(glDrawElementsInstanced(primitive_, count, GL_UNSIGNED_INT, reinterpret_cast<const void*>(offset),
+                                     instances));
+    glBindVertexArray(0);
+}
+
 void Mesh::destroy() {
     if (ebo_) glDeleteBuffers(1, &ebo_);
     if (vbo_) glDeleteBuffers(1, &vbo_);

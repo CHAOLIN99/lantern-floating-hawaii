@@ -9,6 +9,7 @@
 #include "render/FlowDebug.h"
 #include "render/LanternRenderer.h"
 #include "render/LanternTrails.h"
+#include "render/ParticleRenderer.h"
 #include "render/PostProcess.h"
 #include "render/RenderContext.h"
 #include "render/ShorelineRenderer.h"
@@ -30,6 +31,8 @@ struct RenderStats {
     int waterTriangles = 0;
     int lanternInstances = 0; // lanterns drawn this frame
     int flowArrows = 0;       // flow debug arrows drawn this frame
+    int particleInstances = 0;     // particle sprites drawn this frame
+    float particlePrepareMs = 0.0f; // CPU time to build and upload the sprite instances
 };
 
 // Runs the frame's passes (§8 of the plan) into an RGBA16F scene FBO, then post-processes to the
@@ -48,12 +51,16 @@ public:
     const FlowCheckResult& flowCheckResult() const { return flowDebug_.checkResult(); }
 
 private:
+    void copyDepth(const RenderContext& ctx);
+
     gfx::Framebuffer hdr_;
+    gfx::Framebuffer depthCopy_; // depth-only copy of hdr_ for the soft particles
     gfx::FullscreenTriangle fullscreen_;
     SkyRenderer sky_;
     ShorelineRenderer shore_;
     WaterRenderer water_;
     LanternRenderer lanterns_;
+    ParticleRenderer particles_;
     DebugGridRenderer grid_;
     DebugLines lines_;
     WaveCheck waveCheck_;

@@ -1,0 +1,21 @@
+# ninja log v7
+0	11	1794555419906869828	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-mkdir	af455234b50efced
+0	11	1794555419906869828	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-mkdir	af455234b50efced
+11	498	1794555420393225234	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-download	8446bb3100f748a7
+11	498	1794555420393225234	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-download	8446bb3100f748a7
+498	509	1794555420404862015	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-update	e40d915a6e3c2578
+498	509	1794555420404862015	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-update	e40d915a6e3c2578
+509	520	1794555420415789206	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-patch	2b97178fcf913e65
+509	520	1794555420415789206	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-patch	2b97178fcf913e65
+520	531	1794555420426418185	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-configure	5db1bb33efb0ed5a
+520	531	1794555420426418185	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-configure	5db1bb33efb0ed5a
+531	541	1794555420436541618	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-build	7cec9a24dcd9994b
+531	541	1794555420436541618	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-build	7cec9a24dcd9994b
+541	552	1794555420447163556	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-install	d21b361d433495df
+541	552	1794555420447163556	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-install	d21b361d433495df
+552	562	1794555420457367615	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-test	1f98627005428e3
+552	562	1794555420457367615	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-test	1f98627005428e3
+562	576	1794555420471494795	CMakeFiles/glfw-populate-complete	d7d51d23f250ef34
+562	576	1794555420471494795	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-done	d7d51d23f250ef34
+562	576	1794555420471494795	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/CMakeFiles/glfw-populate-complete	d7d51d23f250ef34
+562	576	1794555420471494795	/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-done	d7d51d23f250ef34
