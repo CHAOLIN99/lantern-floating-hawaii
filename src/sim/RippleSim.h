@@ -1,8 +1,8 @@
 #pragma once
 
-// Interactive ripple height field (§5.3). The field itself lives on the GPU; the CPU keeps a
-// block-averaged copy for buoyancy. GLSL twin of RippleFrame::weight and RippleHeights::height:
-// shaders/common/ripple.glsl (rippleWeight, rippleHeight); change both together.
+// Interactive ripple height field (Tessendorf iWave / ocean realism Step 6). The field itself lives
+// on the GPU; the CPU keeps a block-averaged copy for buoyancy. GLSL twin of RippleFrame::weight and
+// RippleHeights::height: shaders/common/ripple.glsl (rippleWeight, rippleHeight); change both together.
 
 #include "Params.h"
 #include "gfx/Framebuffer.h"
@@ -12,6 +12,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cmath>
 #include <vector>
 
 namespace gfx {
@@ -58,9 +59,9 @@ private:
 };
 
 struct RippleStats {
-    float courant = 0.0f;       // c dt / dx with the requested wave speed
-    float speed = 0.0f;         // c actually used (lowered if the CFL check failed)
-    bool limited = false;       // the requested c violated the CFL limit
+    float courant = 0.0f;       // ω_max · dt (Nyquist gravity wave); should stay well below ~2
+    float speed = 0.0f;         // phase speed √(g/k) at λ = 4·dx, m/s (reference, not a hard limit)
+    bool limited = false;       // ω_max · dt exceeded the soft stability threshold
     int steps = 0;              // fixed steps run this frame
     long long stepsEver = 0;
     int lanternSplats = 0;      // splats drawn this frame
@@ -89,16 +90,19 @@ struct RippleShiftCheck {
     }
 };
 
-// GPU ripple simulation (§5.3): h_new = (2h - h_prev + C^2 (h_N + h_S + h_E + h_W - 4h)) * damping, with
-// C = c dt / dx, on a ping-pong pair of RG32F textures (R = h, G = h_prev). Splats (lanterns, mouse)
-// are accumulated additively into an R16F texture and added by the first step of a frame.
+// GPU iWave ripple simulation: h_new = (h·(2−αΔt) − h_prev − gΔt²·(G∗h)) / (1+αΔt) on a ping-pong
+// pair of RG32F textures (R = h, G = h_prev). Splats (lanterns, mouse) are velocity impulses
+// accumulated into an R16F texture and added as δv·Δt on the first few steps of a frame.
 class RippleSim {
 public:
     static constexpr int kResolution = 512;
-    static constexpr float kFieldSize = 64.0f; // m
+    static constexpr float kFieldSize = 32.0f; // m (6.25 cm texels)
     static constexpr float kCellSize = kFieldSize / static_cast<float>(kResolution);
     static constexpr int kEdgeTexels = 16;     // absorbing border
-    static constexpr float kMaxCourant = 0.5f; // CFL limit used by the plan (stricter than 1/sqrt(2))
+    static constexpr int kKernelRadius = 6;    // Tessendorf P = 6 → 13×13
+    static constexpr int kKernelWidth = 2 * kKernelRadius + 1;
+    static constexpr int kKernelTaps = kKernelWidth * kKernelWidth;
+    static constexpr float kMaxOmegaDt = 1.5f; // soft stability ceiling on ω_max · dt
     static constexpr int kMaxQueuedSplats = 64;
 
     RippleSim() = default;
@@ -108,7 +112,8 @@ public:
 
     bool init(gfx::ShaderLibrary& shaders);
 
-    // Queues a splat (peak height `amount`, m; negative = depression) for the next update.
+    // Queues a splat (peak integrated depth `amount`, m; negative = depression) for the next update.
+    // Converted to a velocity impulse when drawn.
     void addSplat(glm::vec2 xz, float sigma, float amount);
     // Takes the oldest finished readback as the CPU copy (one frame late). With `wait`, blocks until
     // it is ready (deterministic --screenshot runs); otherwise it keeps the old copy if not.
@@ -126,8 +131,10 @@ public:
     // Binds the field to texture `unit` and sets the uniforms of common/ripple.glsl on the bound
     // `shader`. With `enabled` false (or the field inactive) the shader ignores the ripples.
     void setUniforms(gfx::Shader& shader, int unit, bool enabled) const;
-    // CFL check: the wave speed that keeps c dt / dx <= kMaxCourant.
-    static float maxStableSpeed(float dt) { return kMaxCourant * kCellSize / dt; }
+    // Nyquist gravity-wave angular frequency √(g · π / dx); used for the soft stability readout.
+    static float maxOmega(float gravity) {
+        return std::sqrt(std::max(gravity, 0.0f) * static_cast<float>(3.14159265358979323846) / kCellSize);
+    }
 
     // Moves the field content by `shift` texels through the same path as a camera re-center and
     // compares the full-resolution field before and after (stalls; for checks only).
@@ -147,11 +154,12 @@ private:
     static constexpr int kReadbackSlots = 3;
     static constexpr int kBlock = kResolution / RippleHeights::kSize;
 
+    void rebuildKernel(float capillaryLength);
     void place(const Params::Ripples& p, glm::vec3 cameraPos, glm::vec3 cameraForward);
     void recenter(glm::ivec2 newCenterCells);
     void clearState();
-    int drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt);
-    void step(float courant2, float damping, bool addSplats);
+    int drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt, float stepDt);
+    void step(float dt, float alpha, float gDt2, bool addSplats);
     void startReadback();
     void readFull(std::vector<glm::vec2>& out); // RG: current and previous height
     float visibleHeight(const std::vector<glm::vec2>& field, const RippleFrame& f, glm::vec2 xz) const;
@@ -171,6 +179,9 @@ private:
     gfx::Shader* viewShader_ = nullptr;
     gfx::GpuTimer timer_;
 
+    std::array<float, kKernelTaps> kernel_{};
+    float kernelCapillary_ = -1.0f; // last capillary length baked into kernel_
+
     glm::ivec2 centerCells_{0};    // field center in texels from the world origin
     bool placed_ = false;
     bool active_ = false;
@@ -178,8 +189,8 @@ private:
     RippleHeights heights_;
     std::array<Readback, kReadbackSlots> readbacks_{};
     int nextSlot_ = 0;
-    std::vector<glm::vec4> splatInstances_; // xz, sigma, amount
-    std::vector<glm::vec4> queued_;
+    std::vector<glm::vec4> splatInstances_; // xz, sigma, velocity (m/s)
+    std::vector<glm::vec4> queued_;         // xz, sigma, depth (m)
     RippleStats stats_;
 };
 

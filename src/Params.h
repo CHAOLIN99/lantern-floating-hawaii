@@ -373,25 +373,30 @@ struct Params {
         bool showTexture = false; // shows the reflection target in the panel
     } reflection;
 
-    // Interactive ripple height field (§5.3): a damped 2D wave equation on a GPU texture that follows
-    // the camera. Lanterns and mouse clicks disturb it; the water and the lanterns' buoyancy read it.
+    // Interactive ripple height field (ocean realism Step 6 / Tessendorf iWave): a dispersive deep-water
+    // convolution on a GPU texture that follows the camera. Lanterns and mouse clicks disturb it; the
+    // water and the lanterns' buoyancy read it.
     struct Ripples {
         bool enabled = true;
-        float waveSpeed = 1.2f; // c, m/s (lowered automatically if c dt / dx would exceed the CFL limit)
-        float damping = 0.995f; // per fixed step
-        // Lanterns push the water by their vertical motion: a Gaussian of peak -strength * vy * dt
-        // (a float moving down raises the water it displaces) and radius `lanternSplatRadius` * size.
+        float gravity = 9.81f; // m/s²: restoring strength in the iWave update (scaled by 1/cell)
+        float alpha = 0.35f;   // 1/s: velocity damping (Tessendorf α); low enough that rings last ~2–4 s
+        // Capillary length (m) added to the vertical-derivative kernel (ω² = gk + (σ/ρ)k³). 0 = gravity
+        // only. A few centimeters makes the shortest rings race ahead of the swell.
+        float capillaryLength = 0.08f;
+        // Lanterns push the water by their vertical velocity: a narrow Gaussian velocity impulse of peak
+        // -strength * vy (a float moving down raises the water) and radius `lanternSplatRadius` * size.
         float lanternSplat = 0.25f;
-        float lanternSplatRadius = 0.65f;
-        // A left click on the water drops a Gaussian depression (a stone falling in).
-        float mouseSplatRadius = 0.6f; // m, Gaussian sigma
-        float mouseSplatDepth = 0.1f;  // m
+        float lanternSplatRadius = 0.30f;
+        // A left click drops a narrow, shallow downward velocity impulse (not a height jump).
+        float mouseSplatRadius = 0.09f; // m, Gaussian sigma (~1.5 texels)
+        float mouseSplatDepth = 0.03f;  // m: integrated dip depth of the impulse
+        int impulseSteps = 2;           // spread the velocity impulse over this many fixed steps
         bool feedLanterns = true; // lanterns add the read-back ripple height to their buoyancy target
         // Placement: the field's center follows a point this far ahead of the camera, jumping by whole
         // texels once that point is more than `recenterDistance` away.
-        float aheadDistance = 16.0f;   // m
-        float recenterDistance = 8.0f; // m
-        float fadeWidth = 4.0f;        // m: ripples fade out over this width at the visible region's rim
+        float aheadDistance = 8.0f;    // m (field is 32 m)
+        float recenterDistance = 4.0f; // m
+        float fadeWidth = 2.0f;        // m: ripples fade out over this width at the visible region's rim
         bool showTexture = false;      // preview of the field in the panel
     } ripples;
 

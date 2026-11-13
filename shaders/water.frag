@@ -62,12 +62,17 @@ void main() {
     float footprint = max(fw.x, fw.y);
     vec4 nv = gerstnerNormalVariance(vRest, footprint, 0.0);
     vec3 n = nv.xyz;
+    float rippleSigma2 = 0.0;
     {
         float cell = max(uRippleField.z, 1e-4);
         float aa = 1.0 - smoothstep(RIPPLE_AA_START, RIPPLE_AA_END,
                                     max(fwidth(vWorldPos.x), fwidth(vWorldPos.z)) / cell);
-        vec2 rg = rippleGradient(vWorldPos.xz) * aa;
+        vec2 rgFull = rippleGradient(vWorldPos.xz);
+        vec2 rg = rgFull * aa;
         n = normalize(n - vec3(rg.x, 0.0, rg.y));
+        // Lost ripple slope detail becomes BRDF roughness (Bruneton / Step 1 σ² path).
+        float lost = 1.0 - aa;
+        rippleSigma2 = 0.5 * dot(rgFull, rgFull) * lost;
     }
 
     float detailSigma2 = 0.0;
@@ -94,7 +99,7 @@ void main() {
         detailSigma2 *= uDetailFade.z;
     }
 
-    float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + uSlopeVar.z * dist, 0.0);
+    float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + rippleSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = applySpecularAa(n, min(sigma2, 0.12));
 
     // Blend geometric Fresnel toward the flat-water Fresnel so a swell face cannot paint a hard

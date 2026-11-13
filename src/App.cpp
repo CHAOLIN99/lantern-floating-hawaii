@@ -202,7 +202,7 @@ void App::updateFollowCamera() {
 void App::demoSplatThunk(void* user, float x, float z) {
     App* app = static_cast<App*>(user);
     const Params::Ripples& p = app->params_.ripples;
-    app->ripples_.addSplat(glm::vec2(x, z), p.mouseSplatRadius, -std::max(p.mouseSplatDepth, 0.15f));
+    app->ripples_.addSplat(glm::vec2(x, z), p.mouseSplatRadius, -std::max(p.mouseSplatDepth, 0.03f));
 }
 
 int App::run() {
@@ -398,14 +398,15 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
                 ls.flickerMean, ls.flickerMin, ls.flickerMax, pr.flickerMin, pr.flickerMax, ls.gustsActive,
                 ls.gustsEver);
     const sim::RippleStats& rsRipple = ripples_.stats();
-    const float maxStable = sim::RippleSim::maxStableSpeed(static_cast<float>(kFixedDt));
-    std::printf("[Ripples] %s; c = %.3f m/s (requested %.3f, CFL max %.3f, Courant %.3f%s); damping %.3f; "
-                "GPU %.3f ms; %lld steps; lantern splats this frame %d; mouse splats %lld; recenters %d; "
+    std::printf("[Ripples] %s; iWave g = %.2f m/s^2, α = %.2f /s, capillary = %.3f m; "
+                "ω_max·dt = %.3f%s; c_ref = %.2f m/s; GPU %.3f ms; %lld steps; "
+                "lantern splats this frame %d; mouse splats %lld; recenters %d; "
                 "readback max |h| %.4f m (full-res %.4f m); feed lanterns %s\n",
-                params_.ripples.enabled ? "on" : "off", rsRipple.speed, params_.ripples.waveSpeed, maxStable,
-                rsRipple.courant, rsRipple.limited ? ", limited" : "", params_.ripples.damping, rsRipple.gpuMs,
-                rsRipple.stepsEver, rsRipple.lanternSplats, rsRipple.mouseSplatsEver, rsRipple.recenters,
-                rsRipple.maxAbs, ripples_.readMaxAbs(), params_.ripples.feedLanterns ? "on" : "off");
+                params_.ripples.enabled ? "on" : "off", params_.ripples.gravity, params_.ripples.alpha,
+                params_.ripples.capillaryLength, rsRipple.courant, rsRipple.limited ? " (soft limit)" : "",
+                rsRipple.speed, rsRipple.gpuMs, rsRipple.stepsEver, rsRipple.lanternSplats, rsRipple.mouseSplatsEver,
+                rsRipple.recenters, rsRipple.maxAbs, ripples_.readMaxAbs(),
+                params_.ripples.feedLanterns ? "on" : "off");
     if (options_.rippleCheck) {
         const sim::RippleShiftCheck& c = rippleCheck_;
         std::printf("[RippleCheck] %s: shift (%d, %d) texels; copy error %.2e m, exposed %.2e m, "
@@ -517,23 +518,18 @@ void App::queueMouseSplat(float cursorX, float cursorY) {
 }
 
 void App::queueAutoSplat() {
-    // Drop a mouse-sized splat where the ripple field is centered so rings show in both the
-    // reference (fly) and high (orbit) views: at the orbit target, or ahead of a fly camera.
-    glm::vec2 xz;
-    if (camera_.mode() == gfx::CameraMode::Orbit) {
-        const glm::vec3 t = camera_.target();
-        xz = glm::vec2(t.x, t.z);
-    } else {
-        glm::vec3 fwd = camera_.forward();
-        fwd.y = 0.0f;
-        fwd = glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
-        const glm::vec3 eye = camera_.position();
-        const float ahead = std::max(params_.ripples.aheadDistance, 4.0f);
-        xz = glm::vec2(eye.x, eye.z) + glm::vec2(fwd.x, fwd.z) * ahead;
-    }
+    // Drop a mouse-sized splat at the same point the ripple field centers on (ahead of the camera
+    // along the ground heading). The high orbit target is tens of meters away and sits outside the
+    // 32 m field, so aiming at the target would silently skip the splat.
+    glm::vec3 fwd = camera_.forward();
+    fwd.y = 0.0f;
+    fwd = glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
+    const glm::vec3 eye = camera_.position();
+    const float ahead = std::max(params_.ripples.aheadDistance, 4.0f);
+    const glm::vec2 xz = glm::vec2(eye.x, eye.z) + glm::vec2(fwd.x, fwd.z) * ahead;
     const Params::Ripples& p = params_.ripples;
     // Slightly deeper than a live click so rings stay readable after a couple of seconds of damping.
-    ripples_.addSplat(xz, p.mouseSplatRadius, -std::max(p.mouseSplatDepth, 0.15f));
+    ripples_.addSplat(xz, p.mouseSplatRadius, -std::max(p.mouseSplatDepth, 0.04f));
 }
 
 // Regenerates the waves if their parameters changed and centers the fade on the current camera,

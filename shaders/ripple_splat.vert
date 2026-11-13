@@ -3,7 +3,7 @@
 #include "common/ripple.glsl"
 
 // One instanced quad per splat, drawn into the ripple field's splat accumulator (additive).
-layout(location = 0) in vec4 aSplat; // xy: world XZ, z: Gaussian sigma (m), w: peak height (m)
+layout(location = 0) in vec4 aSplat; // xy: world XZ, z: Gaussian sigma (m), w: peak velocity (m/s)
 
 uniform vec2 uFieldOrigin; // world XZ of the field's min corner
 uniform float uFieldSize;  // m

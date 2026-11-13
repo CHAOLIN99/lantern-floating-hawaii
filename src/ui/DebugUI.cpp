@@ -488,25 +488,30 @@ void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::Rippl
     ImGui::Checkbox("Feed lanterns", &r.feedLanterns);
     ImGui::SameLine();
     ImGui::Checkbox("Show texture", &r.showTexture);
-    ImGui::SliderFloat("Wave speed c", &r.waveSpeed, 0.0f, 3.0f, "%.2f m/s");
-    ImGui::SliderFloat("Damping", &r.damping, 0.9f, 1.0f, "%.4f / step");
+    ImGui::SliderFloat("Gravity g", &r.gravity, 1.0f, 20.0f, "%.2f m/s^2");
+    ImGui::SliderFloat("Velocity damping α", &r.alpha, 0.0f, 3.0f, "%.2f /s");
+    ImGui::SliderFloat("Capillary length", &r.capillaryLength, 0.0f, 0.2f, "%.3f m");
     ImGui::SliderFloat("Lantern splat", &r.lanternSplat, 0.0f, 2.0f, "%.2f");
-    ImGui::SliderFloat("Lantern splat radius", &r.lanternSplatRadius, 0.1f, 2.0f, "%.2f x size");
-    ImGui::SliderFloat("Mouse splat radius", &r.mouseSplatRadius, 0.1f, 3.0f, "%.2f m");
-    ImGui::SliderFloat("Mouse splat depth", &r.mouseSplatDepth, 0.0f, 0.5f, "%.3f m");
-    ImGui::SliderFloat("Ahead distance", &r.aheadDistance, 0.0f, 40.0f, "%.1f m");
-    ImGui::SliderFloat("Re-center distance", &r.recenterDistance, 1.0f, 20.0f, "%.1f m");
-    ImGui::SliderFloat("Fade width", &r.fadeWidth, 0.0f, 16.0f, "%.1f m");
+    ImGui::SliderFloat("Lantern splat radius", &r.lanternSplatRadius, 0.05f, 2.0f, "%.2f x size");
+    ImGui::SliderFloat("Mouse splat radius", &r.mouseSplatRadius, 0.05f, 1.0f, "%.2f m");
+    ImGui::SliderFloat("Mouse splat depth", &r.mouseSplatDepth, 0.0f, 0.1f, "%.3f m");
+    ImGui::SliderInt("Impulse steps", &r.impulseSteps, 1, 4);
+    ImGui::SliderFloat("Ahead distance", &r.aheadDistance, 0.0f, 20.0f, "%.1f m");
+    ImGui::SliderFloat("Re-center distance", &r.recenterDistance, 1.0f, 12.0f, "%.1f m");
+    ImGui::SliderFloat("Fade width", &r.fadeWidth, 0.0f, 8.0f, "%.1f m");
 
-    const float maxC = sim::RippleSim::maxStableSpeed(1.0f / 120.0f);
-    ImGui::SeparatorText("CFL");
+    ImGui::SeparatorText("iWave");
+    const float omega = sim::RippleSim::maxOmega(r.gravity);
     if (s.limited) {
         ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f),
-                           "Courant %.3f > 0.5: using c = %.3f m/s (max stable %.3f)", s.courant, s.speed, maxC);
+                           "ω_max·dt %.3f > %.2f (ω_max %.1f /s); raise α or lower g", s.courant,
+                           sim::RippleSim::kMaxOmegaDt, omega);
     } else {
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "Courant %.3f (c = %.3f m/s, max stable %.3f)",
-                           s.courant, s.speed, maxC);
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "ω_max·dt %.3f (ω_max %.1f /s, c_ref %.2f m/s)",
+                           s.courant, omega, s.speed);
     }
+    ImGui::Text("Field %.0f m / %d^2 (%.1f cm/texel)", sim::RippleSim::kFieldSize, sim::RippleSim::kResolution,
+                sim::RippleSim::kCellSize * 100.0f);
     ImGui::Text("GPU %.3f ms, %d steps this frame, %lld ever; readback %.3f ms", s.gpuMs, s.steps, s.stepsEver,
                 s.readbackMs);
     ImGui::Text("Lantern splats %d, mouse this frame %d (%lld ever), recenters %d", s.lanternSplats, s.mouseSplats,

@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstring>
 
 namespace sim {
@@ -15,10 +14,11 @@ namespace {
 
 constexpr int kPreviewSize = 256;          // texels of the panel preview
 constexpr float kPreviewGain = 40.0f;      // preview color per meter of height (full color at 2.5 cm)
-constexpr float kMinSplat = 1e-6f;         // m: smaller lantern splats are skipped
+constexpr float kMinSplat = 1e-6f;         // m/s: smaller lantern velocity impulses are skipped
 constexpr float kSplatExtent = 3.0f;       // RIPPLE_SPLAT_EXTENT in common/ripple.glsl
 constexpr int kCheckGrid = 41;             // visible-surface sample points per axis in the shift check
 constexpr GLuint64 kWaitTimeoutNs = 1000000000ull;
+constexpr double kPi = 3.14159265358979323846;
 
 constexpr int kUnitState = 0;
 constexpr int kUnitSplats = 1;
@@ -71,6 +71,36 @@ RippleSim::~RippleSim() {
     if (emptyVao_) glDeleteVertexArrays(1, &emptyVao_);
 }
 
+void RippleSim::rebuildKernel(float capillaryLength) {
+    // Tessendorf Interactive Water Surfaces: G(k,l) via ∫ q²(1+q²L²) e^{-σq²} J0(q r) dq, normalized
+    // so G(0,0) = 1. L is capillary length in grid cells. P = 6 → 13×13.
+    const double L = std::max(static_cast<double>(capillaryLength), 0.0) / static_cast<double>(kCellSize);
+    const double L2 = L * L;
+    constexpr double dq = 0.001;
+    constexpr double sigma = 1.0;
+    constexpr int samples = 10000;
+    double norm = 0.0;
+    for (int n = 1; n <= samples; ++n) {
+        const double q2 = (static_cast<double>(n) * dq) * (static_cast<double>(n) * dq);
+        norm += q2 * (1.0 + L2 * q2) * std::exp(-sigma * q2);
+    }
+    const double invNorm = norm > 0.0 ? 1.0 / norm : 0.0;
+    for (int j = -kKernelRadius; j <= kKernelRadius; ++j) {
+        for (int i = -kKernelRadius; i <= kKernelRadius; ++i) {
+            const double r = std::sqrt(static_cast<double>(i * i + j * j));
+            double kern = 0.0;
+            for (int n = 1; n <= samples; ++n) {
+                const double q = static_cast<double>(n) * dq;
+                const double q2 = q * q;
+                kern += q2 * (1.0 + L2 * q2) * std::exp(-sigma * q2) * ::j0(r * q);
+            }
+            kernel_[static_cast<size_t>((j + kKernelRadius) * kKernelWidth + (i + kKernelRadius))] =
+                static_cast<float>(kern * invNorm);
+        }
+    }
+    kernelCapillary_ = capillaryLength;
+}
+
 bool RippleSim::init(gfx::ShaderLibrary& shaders) {
     bool ok = true;
     for (gfx::Framebuffer& s : state_) ok = s.create(kResolution, kResolution, GL_RG32F, false) && ok;
@@ -85,6 +115,7 @@ bool RippleSim::init(gfx::ShaderLibrary& shaders) {
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     clearState();
+    rebuildKernel(0.04f);
 
     glGenVertexArrays(1, &emptyVao_);
     glGenVertexArrays(1, &splatVao_);
@@ -188,7 +219,7 @@ void RippleSim::recenter(glm::ivec2 newCenterCells) {
     cur_ = 1 - cur_;
 }
 
-int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt) {
+int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt, float stepDt) {
     splatInstances_.clear();
     const glm::vec2 center = glm::vec2(centerCells_) * kCellSize;
     const float interior = 0.5f * kFieldSize - static_cast<float>(kEdgeTexels) * kCellSize;
@@ -197,22 +228,29 @@ int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, 
         return std::max(d.x, d.y) + kSplatExtent * sigma < interior;
     };
 
+    const int impulseSteps = std::max(p.impulseSteps, 1);
+    const float stepDtSafe = std::max(stepDt, 1e-6f);
+
     if (p.lanternSplat > 0.0f) {
         for (const Lantern& l : lanterns.lanterns()) {
             if (l.fade <= 0.0f) continue;
             const glm::vec2 xz(l.pos.x, l.pos.z);
             const float sigma = std::max(p.lanternSplatRadius * l.size, kCellSize);
-            // A float moving down pushes the water it displaces up around it.
-            const float amount = -p.lanternSplat * l.velY * frameDt * l.fade;
-            if (std::fabs(amount) < kMinSplat || !inside(xz, sigma)) continue;
-            splatInstances_.emplace_back(xz, sigma, amount);
+            // Downward lantern velocity → upward water impulse (displacement of water).
+            const float vel = -p.lanternSplat * l.velY * l.fade;
+            if (std::fabs(vel) < kMinSplat || !inside(xz, sigma)) continue;
+            splatInstances_.emplace_back(xz, sigma, vel);
         }
     }
     stats_.lanternSplats = static_cast<int>(splatInstances_.size());
     for (const glm::vec4& s : queued_) {
         if (!inside(glm::vec2(s), s.z)) continue;
-        splatInstances_.push_back(s);
+        // Depth (m) → velocity impulse (m/s) spread over impulseSteps: Σ δv·dt = depth.
+        const float depth = s.w;
+        const float vel = depth / (static_cast<float>(impulseSteps) * stepDtSafe);
+        splatInstances_.emplace_back(s.x, s.y, s.z, vel);
         ++stats_.mouseSplats;
+        (void)frameDt;
     }
     stats_.mouseSplatsEver += stats_.mouseSplats;
     queued_.clear();
@@ -237,15 +275,17 @@ int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, 
     return static_cast<int>(splatInstances_.size());
 }
 
-void RippleSim::step(float courant2, float damping, bool addSplats) {
+void RippleSim::step(float dt, float alpha, float gDt2, bool addSplats) {
     state_[1 - cur_].bind();
     stepShader_->use();
     stepShader_->set("uState", kUnitState);
     stepShader_->set("uSplats", kUnitSplats);
     stepShader_->set("uAddSplats", addSplats ? 1 : 0);
-    stepShader_->set("uCourant2", courant2);
-    stepShader_->set("uDamping", damping);
+    stepShader_->set("uDt", dt);
+    stepShader_->set("uAlpha", alpha);
+    stepShader_->set("uGdt2", gDt2);
     stepShader_->set("uEdgeTexels", kEdgeTexels);
+    stepShader_->set("uKernel", kernel_.data(), kKernelTaps);
     glActiveTexture(GL_TEXTURE0 + kUnitState);
     glBindTexture(GL_TEXTURE_2D, state_[cur_].colorTexture());
     glActiveTexture(GL_TEXTURE0 + kUnitSplats);
@@ -263,10 +303,13 @@ void RippleSim::update(const Params::Ripples& p, const LanternSim& lanterns, glm
     stats_.steps = 0;
     stats_.lanternSplats = 0;
     stats_.mouseSplats = 0;
-    const float maxSpeed = maxStableSpeed(dt);
-    stats_.courant = p.waveSpeed * dt / kCellSize;
-    stats_.limited = p.waveSpeed > maxSpeed;
-    stats_.speed = std::clamp(p.waveSpeed, 0.0f, maxSpeed);
+    const float gravity = std::max(p.gravity, 0.0f);
+    const float omega = maxOmega(gravity);
+    stats_.courant = omega * dt;
+    stats_.limited = stats_.courant > kMaxOmegaDt;
+    // Reference phase speed at λ = 4 cells (a short visible ripple).
+    const float kRef = static_cast<float>(2.0 * kPi) / (4.0f * kCellSize);
+    stats_.speed = kRef > 0.0f ? std::sqrt(gravity * kRef) : 0.0f;
     active_ = p.enabled && stepShader_->valid();
     if (!active_) {
         queued_.clear();
@@ -274,15 +317,19 @@ void RippleSim::update(const Params::Ripples& p, const LanternSim& lanterns, glm
         return;
     }
 
+    if (std::fabs(p.capillaryLength - kernelCapillary_) > 1e-6f) rebuildKernel(std::max(p.capillaryLength, 0.0f));
+
     timer_.begin();
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
     place(p, cameraPos, cameraForward);
     if (steps > 0) {
-        const bool splatted = drawSplats(p, lanterns, static_cast<float>(steps) * dt) > 0;
-        const float courant = stats_.speed * dt / kCellSize;
-        const float damping = std::clamp(p.damping, 0.0f, 1.0f);
-        for (int s = 0; s < steps; ++s) step(courant * courant, damping, splatted && s == 0);
+        const int impulseSteps = std::max(p.impulseSteps, 1);
+        const bool splatted = drawSplats(p, lanterns, static_cast<float>(steps) * dt, dt) > 0;
+        const float alpha = std::max(p.alpha, 0.0f);
+        // Kernel is in grid units (G00=1); divide by cell size so g has SI units.
+        const float gDt2 = (gravity / kCellSize) * dt * dt;
+        for (int s = 0; s < steps; ++s) step(dt, alpha, gDt2, splatted && s < impulseSteps);
         stats_.steps = steps;
         stats_.stepsEver += steps;
     }

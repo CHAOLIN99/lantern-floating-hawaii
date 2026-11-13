@@ -34,6 +34,7 @@ public:
     void set(const char* name, int v);
     void set(const char* name, const glm::ivec2& v);
     void set(const char* name, float v);
+    void set(const char* name, const float* values, int count);
     void set(const char* name, const glm::vec2& v);
     void set(const char* name, const glm::vec3& v);
     void set(const char* name, const glm::vec4& v);

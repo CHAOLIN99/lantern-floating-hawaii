@@ -60,7 +60,7 @@ Color over life is four HDR stops evaluated on the GPU. Blending is additive (`G
 
 **Flow** (`sim::FlowField`): steady drift + Stokes drift from the wave set + curl of 3D simplex noise (divergence-free). The same noise runs on the CPU (lanterns) and in GLSL (flow-arrow debug view). Yaw rate relaxes toward local vorticity. Soft collisions use a 1 m spatial hash; overlapping pairs are separated with low restitution. Mean nearest-neighbour spacing stays within about ±20 % of its start over minutes.
 
-**Ripples** (`sim::RippleSim`): a 512×512 RG32F ping-pong texture over a 64 m field, stepped with the 2D damped wave equation in a fragment shader (OpenGL 4.1 has no compute). Lantern vertical motion and mouse clicks splat Gaussians; edges absorb. The water shader adds ripple height and normals; lanterns read a one-frame-late 64×64 PBO copy for buoyancy. CFL is checked at startup and shown in the panel (default Courant ≈ 0.08).
+**Ripples** (`sim::RippleSim`, ocean realism Step 6): a 512×512 RG32F ping-pong texture over a **32 m** field (6.25 cm texels), stepped with **Tessendorf iWave** in a fragment shader (OpenGL 4.1 has no compute): a 13×13 deep-water vertical-derivative kernel (optional capillary term) with velocity damping α. Mouse clicks and lantern bob apply **narrow velocity impulses**, not height jumps, so a click makes a spreading train of thin concentric rings. Edges absorb; the water shader adds ripple height/normals and folds lost ripple slope into σ²; lanterns read a one-frame-late 64×64 PBO copy for buoyancy. Soft stability (`ω_max·dt`) is shown in the panel.
 
 ---
 
@@ -78,6 +78,8 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 **Water lighting polish (ocean realism Step 4).** Crest subsurface adds a warm/teal body glow on backlit steep faces (weighted by \(1 - F\)); deep color shifts slightly when looking down near the camera; specular AA folds screen-space normal variance into σ² and caps GGX / lantern Blinn-Phong peaks so single-pixel glitter does not flicker. Controls live under Rendering → Water lighting.
 
+**Dispersive click ripples (ocean realism Step 6).** Replaces the non-dispersive 2D wave equation (same phase speed for every wavelength → one jelly-like ring) with iWave. Tunables: gravity, α, capillary length, mouse/lantern splat size and impulse depth, impulse step count; field placement still recenters with the camera. Controls live under Ripples.
+
 **LightManager** picks the 16 nearest lit lanterns each frame into a UBO. Intensity follows smoothed flicker; a distance band fades lights in and out of the set. Water gets roughness-aware Blinn-Phong specular from those lights (sun on water is GGX); lantern wood and paper get Lambert from neighbours.
 
 **Paper** is cream-to-orange tinted, with transmitted candle glow brightest on the lower middle of each panel, a faint fibre pattern, and optional glyph bands. A local near-flame window thins the paper and boosts emissive only around the wick. Bloom (5-level dual-filter style chain) and ACES tone mapping keep the HDR candle and sun from clipping to chalk.
@@ -86,13 +88,13 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 ## 6. Performance
 
-Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–4 plus the review polish (navy water, anisotropic streaks, calm swell, horizon haze):
+Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–4, review polish, and Step 6 (iWave ripples):
 
 | Lanterns | Fire + smoke (alive) | Far glow | Avg frame | FPS |
 |---:|---:|---:|---:|---:|
-| 200 (default, warm, `--screenshot … --frames 1200`) | ~2,400 | 80 | 9.9 ms | **~101** |
+| 200 (default, warm, `--screenshot … --frames 1200`) | ~2,400 | 80 | 10.4 ms | **~97** |
 
-With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~101 FPS** at the target resolution. Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720. `--wave-check` / `--ripple-check` PASS.
+With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~97 FPS** at the target resolution (ripple GPU ≈ 1.0 ms). Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720. `--wave-check` / `--ripple-check` PASS.
 
 CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms per frame (two fixed steps), inside the 3 ms sim budget. Containment culls are ~0–3 particles over a 10 s run at defaults (≪ 1 % of emitted).
 

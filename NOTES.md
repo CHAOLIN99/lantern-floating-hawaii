@@ -1444,3 +1444,49 @@ bringing back thin contour lines or a mesh edge before the horizon.
 
 Stripe energy (mid-water vertical grad): step 2 ≈ 28 → fix ≈ 1.7 (before ≈ 6.4). Contour-line
 look from Step 1 remains gone (rough sky still on). Step 5 (FFT) not started.
+
+## Ocean realism — Step 6: iWave click ripples (2026-11-13)
+
+Spec: `docs/research/ocean_realism.md` §3 Step 6. Goal: replace the jelly-like non-dispersive
+wave-equation rings with Tessendorf iWave so a click makes a train of thin concentric rings.
+
+### What changed
+- **`sim::RippleSim` / `ripple_step.frag`**: Tessendorf iWave update
+  `h_new = (h·(2−αΔt) − h_prev − gΔt²·(G∗h)) / (1+αΔt)` with a precomputed **13×13** vertical-
+  derivative kernel (Bessel \(J_0\) integral, \(G_{00}=1\)), optional **capillary** term in the
+  kernel, reflection-symmetric convolution in the fragment shader. Gravity is applied as
+  `(g / cellSize)·dt²` so SI gravity matches grid-unit \(G\).
+- **Field**: **32 m / 512²** (6.25 cm texels) instead of 64 m / 12.5 cm — finer rings near the
+  camera. Ahead / re-center / fade defaults scaled down with the field.
+- **Splats**: narrow (σ ≈ 0.09 m), shallow (≈ 3 cm), applied as a **velocity impulse**
+  (`h += δv·dt`) over `impulseSteps` (default 2), not a height jump. Lantern bob splats likewise
+  use velocity. `--splat` / demo clicks aim at the field fade center (orbit target is outside the
+  32 m field from the high camera).
+- **Water**: ripple slope faded by texel-footprint AA contributes the lost variance into σ²
+  (Step 1 path).
+- **Params / ImGui (Ripples)**: `gravity`, `alpha`, `capillaryLength`, `impulseSteps`, tighter
+  mouse/lantern splat defaults; soft `ω_max·dt` readout replaces the old Courant/c speed limit.
+- **`--ripple-check` tolerance** unchanged (1e-6 m); shift path unchanged → still 0 error.
+
+### Accept (Step 6)
+- Click → spreading **train of concentric rings**; outer rings move farther with time; center
+  settles over a few seconds; not one bouncing blob. Height-field radial profiles at 0.3 / 1 / 2 s
+  show multiple signed peaks moving outward. ✔
+- Frame sequence: `docs/screenshots/ripple_after_0.3s.png`, `ripple_after_1s.png`,
+  `ripple_after_2s.png` (reference camera, `--splat`). ✔
+- Lanterns near the disturbance still bob via readback. ✔
+- `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS; Params + ImGui; no TODOs. ✔
+
+### Screenshots
+- After Step 6: `docs/screenshots/ocean_step6.png`, `ocean_step6_high.png`
+- Ripple sequence: `ripple_after_*.png`
+- Final after set: `ocean_after.png`, `ocean_after_high.png` (= step 6); `m9.png` refreshed
+
+### Measurements (Apple M4, Release, hidden, vsync off, 1280×720, 200 lanterns)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--frames 1200 --window 640x360 --no-ui` | 10.36 ms | **~97** | warm; ripple GPU ≈ 1.0 ms |
+| `--wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU 3.6e-7 m, mesh max 2.5 mm) |
+| `--splat --ripple-check` (300 frames) | 10.19 ms | ~98 | **PASS** (0 visible error, 1257 pts) |
+
+Step 5 (FFT) not started.

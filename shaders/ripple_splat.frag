@@ -1,6 +1,7 @@
 #version 410 core
 
-// Gaussian bump (or dip, for a negative amount) added to the ripple field (§5.3 splats).
+// Gaussian velocity impulse for the iWave ripple field (ocean realism Step 6).
+// Peak amount is δv in m/s (negative = downward). The step shader adds amount·Δt to height.
 in vec2 vLocal;
 in float vAmount;
 

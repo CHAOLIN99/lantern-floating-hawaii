@@ -1,6 +1,7 @@
-// Ripple height field (§5.3). CPU twin: src/sim/RippleSim.cpp (rippleWeight = RippleFrame::weight,
-// rippleHeight = RippleHeights::height). The CPU reads a block-averaged copy for buoyancy; here
-// the full-resolution field is read. Uniforms are set by sim::RippleSim::setUniforms.
+// Ripple height field (Tessendorf iWave / §5.3). CPU twin: src/sim/RippleSim.cpp
+// (rippleWeight = RippleFrame::weight, rippleHeight = RippleHeights::height). The CPU reads a
+// block-averaged copy for buoyancy; here the full-resolution field is read. Uniforms are set by
+// sim::RippleSim::setUniforms.
 
 #define RIPPLE_SPLAT_EXTENT 3.0 // splat quads reach this many sigmas (RippleSim.cpp: kSplatExtent)
 #define RIPPLE_EDGE_ABSORB 0.1  // per-step height loss at the field's outermost texels
