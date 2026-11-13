@@ -15,9 +15,17 @@ bool Framebuffer::create(int width, int height, GLenum colorFormat, bool withDep
     height_ = height;
 
     if (colorFormat != GL_NONE) {
+        // External format must match the component count of the sized internal format (RG32F / R16F
+        // for the ripple field, RGBA16F for the scene, …).
+        GLenum format = GL_RGBA;
+        if (colorFormat == GL_R8 || colorFormat == GL_R16F || colorFormat == GL_R32F) {
+            format = GL_RED;
+        } else if (colorFormat == GL_RG8 || colorFormat == GL_RG16F || colorFormat == GL_RG32F) {
+            format = GL_RG;
+        }
         glGenTextures(1, &color_);
         glBindTexture(GL_TEXTURE_2D, color_);
-        GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(colorFormat), width, height, 0, GL_RGBA, GL_FLOAT,
+        GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(colorFormat), width, height, 0, format, GL_FLOAT,
                               nullptr));
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

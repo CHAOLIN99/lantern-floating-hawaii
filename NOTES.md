@@ -992,3 +992,85 @@ farther than the last chosen one.
   was checked). ✔
 - 60+ FPS kept: ~230 FPS at 1280×720. ✔
 - `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔
+
+## M7 — Ripple simulation (2026-11-13)
+
+### What was done
+A previous run had already written `src/sim/RippleSim.*` and the ripple shaders (`ripple_step`,
+`ripple_splat`, `ripple_shift`, `ripple_downsample`, `ripple_view`, `common/ripple.glsl`) plus
+`Params::Ripples` and the `rippleHeight` call in `water.vert`, but none of it was in the build or
+the frame loop. This milestone kept that code, fixed what was wrong, and finished the wiring.
+
+- **`sim::RippleSim`** (GPU 2D damped wave equation, §5.3):
+  - 512×512 RG32F ping-pong (R = h, G = h_prev) over a 64 m × 64 m field.
+  - Fixed-step update with CFL clamp: if `c·dt/dx > 0.5`, c is lowered (shown in the panel).
+  - Absorbing border over the outer 16 texels.
+  - Lantern splats: Gaussian bumps from vertical float motion (`−strength · vy · dt`).
+  - Mouse / `--splat` splats: ray vs. y = 0, or a scripted drop at the field center.
+  - Re-centering by whole texels when the point ahead of the camera drifts more than 8 m; content
+    is shifted with `ripple_shift.frag`. A visible disc (fade center follows the camera continuously)
+    stays inside the interior so a jump never changes the rendered surface.
+  - One-frame-late 64×64 block-average readback via PBO + fence (waits in `--screenshot` mode).
+  - Panel preview and `--ripple-check` / "Check re-center" (shift by 48 texels, compare full-res
+    field and visible heights; exit code 5 on failure).
+- **Water**: vertex height from `rippleHeight`; fragment normal from Gerstner + `rippleGradient`
+  with texel-footprint AA. Wave-check probes force `uRippleEnabled = 0` so the M2 mesh check is
+  unchanged.
+- **Lantern buoyancy / tilt**: corner heights are wave + `RippleHeights::height` (0 when feed is off
+  or the copy is not ready yet).
+- **UI**: new **Ripples** section (open by default) with every parameter, the CFL readout, splat /
+  recenter / readback stats, re-center check, and optional field preview. Performance shows ripple
+  GPU time.
+- **CLI**: `--no-ripples`, `--splat`, `--ripple-check`. Screenshot runs print a `[Ripples]` line
+  (and `[RippleCheck]` when requested).
+- **`Framebuffer`**: `glTexImage2D` external format now matches R / RG / RGBA sized formats (needed
+  for RG32F / R16F / R32F). Full-field readback uses `GL_RG`.
+
+### Decisions
+- **Visible disc vs. square field.** The plan's "smooth fade at the field's edge" is a disc around a
+  point that tracks the camera continuously. The square texture only jumps by whole cells. The disc
+  radius leaves room for the largest jump plus the absorbing border, so a re-center never changes
+  what you see (verified by `--ripple-check`: 0 error on 1257 visible points).
+- **Splat polarity.** A float moving *down* raises the water (`amount = −strength · vy · dt`), like
+  displaced volume. A mouse click is a depression (stone falling in).
+- **Auto-splat for screenshots.** Interactive clicks need a window; `--splat` / `--ripple-check`
+  drop a 0.15 m-deep Gaussian at the orbit target (high view) or `aheadDistance` ahead of a fly
+  camera so rings land in frame. Capture ~2.5 s of sim time after the drop so rings have spread but
+  not damped out.
+- **Ripple GPU budget.** §13 allows 0.5 ms. At 1280×720 the smoothed timer is typically 0.4–0.6 ms
+  (fast clock) and can read ~1 ms in the slow clock state noted since M3. No resolution cut was made;
+  the field stays 512². The cost is mostly the step + downsample + PBO setup (independent of the
+  framebuffer size).
+
+### Deviations / known limits
+- From high above, mouse rings are harder to see than at the reference grazing view (low Fresnel,
+  dark water). The high-view screenshot still shows lantern wakes; the reference and UI shots show
+  the mouse rings clearly.
+- §7.2's scrolling noise detail normals are still not added (same as M2–M6).
+- F5 reload of the new ripple shaders was not exercised interactively; they use the same
+  `Shader::reload()` path as the others.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, reference camera)
+| Run | Framebuffer | Avg frame time | FPS | GPU ripples | GPU scene | Notes |
+|---|---|---|---|---|---|---|
+| `--frames 150 --no-ui --splat` | 2560×1440 | 9.7 ms | ~103 | 0.42 ms | 6.1 ms | rings visible; max \|h\| ~0.69 m |
+| `--frames 600 --window 640x360 --no-ui --splat` | 1280×720 | 4.9 ms | ~206 | 0.60 ms | 2.3 ms | target resolution |
+| `--frames 300 --window 640x360 --no-ui --splat --ripple-check` | 1280×720 | 6.4 ms | ~156 | 0.72 ms | 2.3 ms | check frame included |
+| `--frames 60 --window 640x360 --no-ui --no-ripples` | 1280×720 | 4.1 ms | ~245 | 0 | — | baseline |
+
+Ripple check: **PASS** (Release and Debug), copy/exposed/visible error 0, 1257 points.
+Wave check with ripples on: **PASS** (mesh max 7.1 mm). Lantern splats ~65–70 per frame near the
+camera; mouse splat count 1 when `--splat` is used. Courant 0.080 (c = 1.2 m/s, max stable 7.5).
+
+### Acceptance check (M7)
+- Clean Release (`--clean-first`) and Debug builds: **0 warnings, 0 errors**. Debug run with
+  `GL_CHECK` reported no GL errors. ✔
+- GPU wave-equation field, lantern splats, mouse / `--splat` splats, absorbing edges, camera
+  re-centering. ✔
+- Water uses ripple height + normals; lanterns read the PBO copy for buoyancy (`feedLanterns`). ✔
+- **Clicking / `--splat` makes rings that spread and fade**: see `docs/screenshots/m7.png` and
+  `m7_ui.png` (~2.5 s after the drop). Bobbing lanterns leave wakes (69 lantern splats/frame). ✔
+- **CFL shown in the panel**: Courant 0.080, green when under 0.5; c would be lowered if not. ✔
+- **No seams on re-center**: `--ripple-check` PASS (0 error). ✔
+- 60+ FPS kept: ~206 FPS at 1280×720. ✔
+- `--screenshot ... --frames N` exits 0; `--camera reference` selects the reference shot. ✔

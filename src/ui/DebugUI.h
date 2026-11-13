@@ -12,6 +12,8 @@ namespace sim {
 class FlowField;
 class WaveModel;
 struct LanternStats;
+struct RippleStats;
+struct RippleShiftCheck;
 } // namespace sim
 namespace fx {
 struct FireStats;
@@ -35,6 +37,7 @@ struct FrameStats {
     int reflectionW = 0, reflectionH = 0;
     float sceneGpuMs = 0.0f; // smoothed GPU time of the HDR scene pass
     float postGpuMs = 0.0f;  // smoothed GPU time of bloom + tone mapping
+    float rippleGpuMs = 0.0f; // smoothed GPU time of the ripple passes
     int drawCalls = 0;
     int waterVertices = 0;
     int waterTriangles = 0;
@@ -68,6 +71,7 @@ struct UiActions {
     bool runWaveCheck = false;
     bool clearWaveCheck = false;
     bool runFlowCheck = false;
+    bool runRippleCheck = false;
     bool respawnLanterns = false;
 };
 
@@ -79,10 +83,13 @@ struct UiInputs {
     const sim::FlowField& flow;
     const sim::LanternStats& lanterns;
     const fx::FireStats& fire;
+    const sim::RippleStats& ripples;
+    const sim::RippleShiftCheck& rippleCheck;
     const render::WaveCheckResult& waveCheck;
     const render::FlowCheckResult& flowCheck;
     const render::LightStats& lights;
     unsigned reflectionTexture; // GL texture name of the planar reflection (0: none)
+    unsigned rippleTexture;     // GL texture name of the ripple field preview (0: none)
     const std::string& shaderStatus;
 };
 

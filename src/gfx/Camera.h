@@ -28,6 +28,7 @@ public:
     void setPerspective(float fovYDeg, float aspect, float nearZ, float farZ);
 
     glm::vec3 position() const;
+    glm::vec3 target() const { return target_; }
     glm::vec3 forward() const;
     glm::vec3 right() const;
     glm::mat4 view() const;

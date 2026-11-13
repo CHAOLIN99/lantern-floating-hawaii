@@ -8,6 +8,7 @@
 #include "sim/Flicker.h"
 #include "sim/FlowField.h"
 #include "sim/LanternSim.h"
+#include "sim/RippleSim.h"
 #include "sim/WaveModel.h"
 
 #include <imgui.h>
@@ -407,6 +408,51 @@ void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned tex
     }
 }
 
+void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::RippleShiftCheck& check,
+                 unsigned preview, UiActions& actions) {
+    if (resetButton("ripples")) r = Params::Ripples{};
+    ImGui::Checkbox("Enabled", &r.enabled);
+    ImGui::SameLine();
+    ImGui::Checkbox("Feed lanterns", &r.feedLanterns);
+    ImGui::SameLine();
+    ImGui::Checkbox("Show texture", &r.showTexture);
+    ImGui::SliderFloat("Wave speed c", &r.waveSpeed, 0.0f, 3.0f, "%.2f m/s");
+    ImGui::SliderFloat("Damping", &r.damping, 0.9f, 1.0f, "%.4f / step");
+    ImGui::SliderFloat("Lantern splat", &r.lanternSplat, 0.0f, 2.0f, "%.2f");
+    ImGui::SliderFloat("Lantern splat radius", &r.lanternSplatRadius, 0.1f, 2.0f, "%.2f x size");
+    ImGui::SliderFloat("Mouse splat radius", &r.mouseSplatRadius, 0.1f, 3.0f, "%.2f m");
+    ImGui::SliderFloat("Mouse splat depth", &r.mouseSplatDepth, 0.0f, 0.5f, "%.3f m");
+    ImGui::SliderFloat("Ahead distance", &r.aheadDistance, 0.0f, 40.0f, "%.1f m");
+    ImGui::SliderFloat("Re-center distance", &r.recenterDistance, 1.0f, 20.0f, "%.1f m");
+    ImGui::SliderFloat("Fade width", &r.fadeWidth, 0.0f, 16.0f, "%.1f m");
+
+    const float maxC = sim::RippleSim::maxStableSpeed(1.0f / 120.0f);
+    ImGui::SeparatorText("CFL");
+    if (s.limited) {
+        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f),
+                           "Courant %.3f > 0.5: using c = %.3f m/s (max stable %.3f)", s.courant, s.speed, maxC);
+    } else {
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "Courant %.3f (c = %.3f m/s, max stable %.3f)",
+                           s.courant, s.speed, maxC);
+    }
+    ImGui::Text("GPU %.3f ms, %d steps this frame, %lld ever; readback %.3f ms", s.gpuMs, s.steps, s.stepsEver,
+                s.readbackMs);
+    ImGui::Text("Lantern splats %d, mouse this frame %d (%lld ever), recenters %d", s.lanternSplats, s.mouseSplats,
+                s.mouseSplatsEver, s.recenters);
+    ImGui::Text("Readback max |h| %.4f m; readbacks %lld (skipped %lld)", s.maxAbs, s.readbacks, s.readbackSkips);
+    if (ImGui::Button("Check re-center")) actions.runRippleCheck = true;
+    if (check.valid) {
+        const ImVec4 col = check.passed() ? ImVec4(0.4f, 0.9f, 0.4f, 1.0f) : ImVec4(1.0f, 0.35f, 0.35f, 1.0f);
+        ImGui::TextColored(col, "%s shift (%d, %d): copy %.2e, exposed %.2e, visible %.2e m (%d pts)",
+                           check.passed() ? "PASS" : "FAIL", check.shift.x, check.shift.y, check.maxCopyError,
+                           check.maxExposed, check.maxVisibleError, check.visiblePoints);
+    }
+    if (r.enabled && r.showTexture && preview != 0) {
+        const float w = ImGui::GetContentRegionAvail().x;
+        ImGui::Image(static_cast<ImTextureID>(preview), ImVec2(w, w), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+    }
+}
+
 void drawLights(Params::Lights& l, const render::LightStats& s) {
     if (resetButton("lights")) l = Params::Lights{};
     ImGui::SliderInt("Active lights", &l.count, 0, render::LightBlock::kMaxLights);
@@ -443,8 +489,8 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         float maxMs = *std::max_element(stats.frameMsHistory.begin(), stats.frameMsHistory.end());
         ImGui::PlotLines("##frametime", stats.frameMsHistory.data(), FrameStats::kHistory, stats.historyOffset,
                          "frame time (ms)", 0.0f, std::max(maxMs, 20.0f), ImVec2(-1.0f, 50.0f));
-        ImGui::Text("GPU: reflection %.3f, scene %.3f, post %.3f ms", stats.reflectionGpuMs, stats.sceneGpuMs,
-                    stats.postGpuMs);
+        ImGui::Text("GPU: reflection %.3f, scene %.3f, post %.3f, ripples %.3f ms", stats.reflectionGpuMs,
+                    stats.sceneGpuMs, stats.postGpuMs, stats.rippleGpuMs);
         ImGui::Text("Lantern lights: %d active", in.lights.active);
         ImGui::Text("Draw calls: %d (+ ImGui)", stats.drawCalls);
         ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
@@ -501,14 +547,17 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     }
 
     if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, in.waves, in.waveCheck, actions);
-    if (ImGui::CollapsingHeader("Reflection", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Ripples", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawRipples(params.ripples, in.ripples, in.rippleCheck, in.rippleTexture, actions);
+    }
+    if (ImGui::CollapsingHeader("Reflection")) {
         drawReflection(params.reflection, stats, in.reflectionTexture);
     }
-    if (ImGui::CollapsingHeader("Lantern lights", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Lantern lights")) {
         drawLights(params.lights, in.lights);
     }
     if (ImGui::CollapsingHeader("Fire")) drawFire(params.fire, stats, in.fire);
-    if (ImGui::CollapsingHeader("Flicker", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Flicker")) {
         drawFlicker(params.flicker, lanterns, in.fire);
     }
     if (ImGui::CollapsingHeader("Flow")) {

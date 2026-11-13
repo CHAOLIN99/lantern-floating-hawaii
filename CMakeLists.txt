@@ -96,6 +96,7 @@ add_executable(lanterns
     src/sim/FlowField.cpp
     src/sim/LanternSim.cpp
     src/sim/Noise.cpp
+    src/sim/RippleSim.cpp
     src/sim/SpatialHash.cpp
     src/sim/WaveModel.cpp
     src/ui/DebugUI.cpp)

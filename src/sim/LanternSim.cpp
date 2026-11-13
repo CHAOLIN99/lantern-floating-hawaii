@@ -3,6 +3,7 @@
 #include "sim/FlowField.h"
 #include "sim/Hash.h"
 #include "sim/LanternShape.h"
+#include "sim/RippleSim.h"
 
 #include <algorithm>
 #include <chrono>
@@ -124,8 +125,8 @@ glm::vec2 wander(uint32_t seed, float t, const Params::LanternPhysics& phys) {
 
 } // namespace
 
-void LanternSim::sync(const Params& params, const WaveModel& waves, const FlowField& flow, float t,
-                      glm::vec2 anchorXZ) {
+void LanternSim::sync(const Params& params, const WaveModel& waves, const FlowField& flow,
+                      const RippleHeights& ripples, float t, glm::vec2 anchorXZ) {
     anchor_ = anchorXZ;
     bool initialFill = false;
     if (respawnAll_ || !initialized_) {
@@ -145,7 +146,7 @@ void LanternSim::sync(const Params& params, const WaveModel& waves, const FlowFi
         lanterns_.reserve(want);
         while (lanterns_.size() < want) {
             lanterns_.emplace_back();
-            spawn(lanterns_.size() - 1, params, waves, flow, ph, t, initialFill);
+            spawn(lanterns_.size() - 1, params, waves, flow, ripples, ph, t, initialFill);
         }
     }
     stats_.count = static_cast<int>(lanterns_.size());
@@ -161,7 +162,8 @@ void LanternSim::resetSpacingBaseline() {
 }
 
 LanternSim::SurfaceFit LanternSim::fitSurface(const Lantern& l, const WaveModel& waves,
-                                              const WaveModel::Phases& ph) const {
+                                              const WaveModel::Phases& ph,
+                                              const RippleHeights& ripples) const {
     // The float's local axes after the yaw rotation about +Y.
     const glm::vec2 ex(std::cos(l.yaw), -std::sin(l.yaw));
     const glm::vec2 ez(std::sin(l.yaw), std::cos(l.yaw));
@@ -173,7 +175,9 @@ LanternSim::SurfaceFit LanternSim::fitSurface(const Lantern& l, const WaveModel&
         for (int b = 0; b < 2; ++b) {
             const float sx = a ? half : -half;
             const float sz = b ? half : -half;
-            h[a][b] = waves.height(c + ex * sx + ez * sz, ph);
+            const glm::vec2 xz = c + ex * sx + ez * sz;
+            // Wave + one-frame-late ripple (§5.3); RippleHeights::height is 0 when the copy is off.
+            h[a][b] = waves.height(xz, ph) + ripples.height(xz);
         }
     }
     // Least-squares plane through 4 symmetric corners: the slopes are the edge-averaged differences.
@@ -199,7 +203,7 @@ bool LanternSim::isFree(glm::vec2 xz, float radius, size_t self, float radiusSca
 }
 
 void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, const FlowField& flow,
-                       const WaveModel::Phases& ph, float t, bool initial) {
+                       const RippleHeights& ripples, const WaveModel::Phases& ph, float t, bool initial) {
     const Params::Lanterns& lp = params.lanterns;
     const Params::LanternPhysics& phys = params.lanternPhysics;
     std::uniform_real_distribution<float> u01(0.0f, 1.0f);
@@ -265,7 +269,7 @@ void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, c
     l.yawRate = phys.yawSpin * fs.vorticity;
 
     // Start at rest on the surface so a new lantern does not bounce.
-    const SurfaceFit fit = fitSurface(l, waves, ph);
+    const SurfaceFit fit = fitSurface(l, waves, ph, ripples);
     l.targetY = fit.height - draftOf(l, phys);
     l.pos.y = l.targetY;
     l.tilt = tiltTarget(fit.normal, l.size, phys);
@@ -330,7 +334,8 @@ void LanternSim::resolveCollisions(const Params::LanternPhysics& phys, float cel
     }
 }
 
-void LanternSim::step(const Params& params, const WaveModel& waves, const FlowField& flow, float t, float dt) {
+void LanternSim::step(const Params& params, const WaveModel& waves, const FlowField& flow,
+                      const RippleHeights& ripples, float t, float dt) {
     const Clock::time_point start = Clock::now();
     const Params::LanternPhysics& phys = params.lanternPhysics;
     const WaveModel::Phases ph = waves.phasesAt(t);
@@ -353,7 +358,7 @@ void LanternSim::step(const Params& params, const WaveModel& waves, const FlowFi
         Flicker::update(l.flicker, l.seed, t, dt, params.flicker);
         stats_.gustsEver += l.flicker.gustCount - gustsBefore;
 
-        const SurfaceFit fit = fitSurface(l, waves, ph);
+        const SurfaceFit fit = fitSurface(l, waves, ph, ripples);
 
         // 1. Buoyancy: spring-damper toward the mean corner height minus the draft (semi-implicit Euler).
         // The damper acts on the velocity relative to the surface, like water drag, so the float
@@ -412,7 +417,7 @@ void LanternSim::step(const Params& params, const WaveModel& waves, const FlowFi
             l.recycling = exit != StripExit::None || l.age >= l.life;
         }
         if (l.recycling && l.fade <= 0.0f) {
-            spawn(i, params, waves, flow, ph, t, false);
+            spawn(i, params, waves, flow, ripples, ph, t, false);
             ++stats_.respawns;
         }
     }

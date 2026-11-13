@@ -25,6 +25,10 @@ void printUsage(const char* exe) {
                 "  --trails                 start with the lantern trails shown\n"
                 "  --no-fire                start with the fire particles off\n"
                 "  --no-reflection          start with the planar reflection off (water reflects the sky only)\n"
+                "  --no-ripples             start with the ripple height field off\n"
+                "  --splat                  screenshot mode: drop a mouse-sized ripple ahead of the camera once\n"
+                "  --ripple-check           screenshot mode: re-center the ripple field and check for seams\n"
+                "                           (also drops a splat); exit with code 5 if it fails\n"
                 "  --lights <N>             active lantern point lights, 0..16 (default 16)\n"
                 "  --help                   show this message\n",
                 exe);
@@ -102,6 +106,12 @@ int main(int argc, char** argv) {
             opts.noFire = true;
         } else if (arg == "--no-reflection") {
             opts.noReflection = true;
+        } else if (arg == "--no-ripples") {
+            opts.noRipples = true;
+        } else if (arg == "--splat") {
+            opts.autoSplat = true;
+        } else if (arg == "--ripple-check") {
+            opts.rippleCheck = true;
         } else if (arg == "--lights" && hasValue && parseNonNegativeInt(argv[i + 1], opts.lightCount)) {
             ++i;
         } else {

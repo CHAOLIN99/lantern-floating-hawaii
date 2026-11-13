@@ -351,16 +351,16 @@ void RippleSim::collectReadback(const Params::Ripples& p, bool wait) {
     heights_.valid_ = p.enabled && p.feedLanterns && stats_.readbacks > 0;
 }
 
-void RippleSim::readFull(std::vector<glm::vec4>& out) {
+void RippleSim::readFull(std::vector<glm::vec2>& out) {
     out.resize(static_cast<size_t>(kResolution) * kResolution);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, state_[cur_].id());
-    GL_CHECK(glReadPixels(0, 0, kResolution, kResolution, GL_RGBA, GL_FLOAT, out.data()));
+    GL_CHECK(glReadPixels(0, 0, kResolution, kResolution, GL_RG, GL_FLOAT, out.data()));
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 // CPU replica of rippleHeight (common/ripple.glsl) on a full-resolution read-back field.
-float RippleSim::visibleHeight(const std::vector<glm::vec4>& field, const RippleFrame& f, glm::vec2 xz) const {
+float RippleSim::visibleHeight(const std::vector<glm::vec2>& field, const RippleFrame& f, glm::vec2 xz) const {
     const float w = f.weight(xz);
     if (w <= 0.0f) return 0.0f;
     const glm::vec2 g = (xz - f.origin) / f.cellSize - 0.5f;
@@ -370,7 +370,7 @@ float RippleSim::visibleHeight(const std::vector<glm::vec4>& field, const Ripple
 RippleShiftCheck RippleSim::checkShift(glm::ivec2 shift) {
     RippleShiftCheck c;
     if (!active_ || !placed_) return c;
-    std::vector<glm::vec4> before, after;
+    std::vector<glm::vec2> before, after;
     readFull(before);
     const RippleFrame f0 = frame_;
     recenter(centerCells_ + shift);
@@ -379,16 +379,16 @@ RippleShiftCheck RippleSim::checkShift(glm::ivec2 shift) {
 
     c.valid = true;
     c.shift = shift;
-    for (const glm::vec4& v : before) c.maxAbsBefore = std::max(c.maxAbsBefore, std::fabs(v.x));
+    for (const glm::vec2& v : before) c.maxAbsBefore = std::max(c.maxAbsBefore, std::fabs(v.x));
     for (int j = 0; j < kResolution; ++j) {
         for (int i = 0; i < kResolution; ++i) {
-            const glm::vec4& a = after[static_cast<size_t>(j * kResolution + i)];
+            const glm::vec2& a = after[static_cast<size_t>(j * kResolution + i)];
             const int si = i + shift.x, sj = j + shift.y;
             if (si < 0 || sj < 0 || si >= kResolution || sj >= kResolution) {
                 c.maxExposed = std::max({c.maxExposed, std::fabs(a.x), std::fabs(a.y)});
                 continue;
             }
-            const glm::vec4& b = before[static_cast<size_t>(sj * kResolution + si)];
+            const glm::vec2& b = before[static_cast<size_t>(sj * kResolution + si)];
             c.maxCopyError = std::max({c.maxCopyError, std::fabs(a.x - b.x), std::fabs(a.y - b.y)});
         }
     }
@@ -410,10 +410,10 @@ RippleShiftCheck RippleSim::checkShift(glm::ivec2 shift) {
 
 float RippleSim::readMaxAbs() {
     if (!active_) return 0.0f;
-    std::vector<glm::vec4> field;
+    std::vector<glm::vec2> field;
     readFull(field);
     float m = 0.0f;
-    for (const glm::vec4& v : field) m = std::max(m, std::fabs(v.x));
+    for (const glm::vec2& v : field) m = std::max(m, std::fabs(v.x));
     return m;
 }
 

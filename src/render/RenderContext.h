@@ -10,6 +10,7 @@ class ParticleSystem;
 namespace sim {
 class FlowField;
 class LanternSim;
+class RippleSim;
 class WaveModel;
 } // namespace sim
 
@@ -22,6 +23,7 @@ struct RenderContext {
     const sim::FlowField& flow;
     const sim::LanternSim& lanterns;
     const fx::ParticleSystem& particles;
+    const sim::RippleSim& ripples;
     glm::mat4 view;
     glm::mat4 proj;
     glm::mat4 viewProj;

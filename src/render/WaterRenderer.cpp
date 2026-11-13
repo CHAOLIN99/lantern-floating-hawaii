@@ -4,6 +4,7 @@
 #include "gfx/Shader.h"
 #include "render/LightManager.h"
 #include "render/SkyRenderer.h"
+#include "sim/RippleSim.h"
 
 #include <algorithm>
 #include <cmath>
@@ -166,15 +167,22 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uLightSpec", glm::vec2(lights.waterSpecular, lights.waterShininess));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, reflection != 0 ? reflection : noReflection_);
+    // Unit 1: ripple height field (extra height in the vertex shader, normal tilt in the fragment).
+    ctx.ripples.setUniforms(*shader_, 1, ctx.params.ripples.enabled);
 
     grid_.draw();
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     if (r.wireframeWater) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     return 1;
 }
 
 void WaterRenderer::drawSurface(gfx::Shader& shader, const RenderContext& ctx) const {
+    // Wave-check probes must see only the Gerstner surface (no ripple contribution).
     shader.set("uCenter", gridCenter(ctx));
+    shader.set("uRippleEnabled", 0);
     grid_.draw();
 }
 

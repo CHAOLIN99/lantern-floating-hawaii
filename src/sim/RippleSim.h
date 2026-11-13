@@ -153,8 +153,8 @@ private:
     int drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt);
     void step(float courant2, float damping, bool addSplats);
     void startReadback();
-    void readFull(std::vector<glm::vec4>& out);
-    float visibleHeight(const std::vector<glm::vec4>& field, const RippleFrame& f, glm::vec2 xz) const;
+    void readFull(std::vector<glm::vec2>& out); // RG: current and previous height
+    float visibleHeight(const std::vector<glm::vec2>& field, const RippleFrame& f, glm::vec2 xz) const;
 
     gfx::Framebuffer state_[2]; // ping-pong RG32F
     gfx::Framebuffer splats_;   // R16F accumulator

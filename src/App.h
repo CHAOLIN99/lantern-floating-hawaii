@@ -7,6 +7,7 @@
 #include "render/Renderer.h"
 #include "sim/FlowField.h"
 #include "sim/LanternSim.h"
+#include "sim/RippleSim.h"
 #include "sim/WaveModel.h"
 #include "ui/DebugUI.h"
 
@@ -36,6 +37,9 @@ struct AppOptions {
     bool trails = false;     // start with the lantern trails shown
     bool noFire = false;     // start with the fire particles off
     bool noReflection = false; // start with the planar reflection off
+    bool noRipples = false;    // start with the ripple field off
+    bool rippleCheck = false;  // screenshot mode: force a field re-center and check for seams
+    bool autoSplat = false;    // screenshot mode: drop a mouse-sized splat ahead of the camera once
     int lightCount = -1;       // >= 0 overrides Params::Lights::count
 };
 
@@ -95,11 +99,13 @@ private:
     sim::WaveModel waves_;
     sim::FlowField flow_;
     sim::LanternSim lanterns_;
+    sim::RippleSim ripples_;
     fx::ParticleSystem particles_;
     fx::FireEmitter fire_;
     DebugUI ui_;
     FrameStats stats_;
     ParticleRunStats particleRun_;
+    sim::RippleShiftCheck rippleCheck_;
 
     // Follow-lantern camera: the orbit target tracks lantern `followIndex_` while its seed matches.
     bool following_ = false;
@@ -116,10 +122,15 @@ private:
     bool showUi_ = true;
     bool vsyncApplied_ = true;
     bool screenshotRequested_ = false;
+    bool autoSplatDone_ = false;
+    bool leftWasDown_ = false;
 
     bool dragging_ = false;
     double lastCursorX_ = 0.0, lastCursorY_ = 0.0;
     float pendingScroll_ = 0.0f;
 
     double smoothedFrameDt_ = 0.0;
+
+    void queueMouseSplat(float cursorX, float cursorY);
+    void queueAutoSplat();
 };

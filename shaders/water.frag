@@ -37,9 +37,17 @@ void main() {
     vec3 v = toEye / dist;
 
     // Analytic normal at this pixel's rest position. Distant waves stay in the shading (they are
-    // only faded out of the geometry); waves smaller than the pixel are dropped.
+    // only faded out of the geometry); waves smaller than the pixel are dropped. Ripple slopes from
+    // the height field are added on top and faded out once a texel covers more than a few pixels.
     vec2 fw = fwidth(vRest);
     vec3 n = gerstnerNormal(vRest, max(fw.x, fw.y), 0.0);
+    {
+        float cell = max(uRippleField.z, 1e-4);
+        float aa = 1.0 - smoothstep(RIPPLE_AA_START, RIPPLE_AA_END,
+                                    max(fwidth(vWorldPos.x), fwidth(vWorldPos.z)) / cell);
+        vec2 rg = rippleGradient(vWorldPos.xz) * aa;
+        n = normalize(n - vec3(rg.x, 0.0, rg.y));
+    }
 
     float fresnel = fresnelSchlick(uF0, dot(n, v));
     vec3 r = reflect(-v, n);

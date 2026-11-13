@@ -66,6 +66,7 @@ bool App::init() {
     if (options_.trails) params_.flow.showTrails = true;
     if (options_.noFire) params_.fire.enabled = false;
     if (options_.noReflection) params_.reflection.enabled = false;
+    if (options_.noRipples) params_.ripples.enabled = false;
     if (options_.lightCount >= 0) params_.lights.count = options_.lightCount;
     vsyncApplied_ = params_.rendering.vsync;
     glfwSwapInterval(vsyncApplied_ ? 1 : 0);
@@ -85,6 +86,10 @@ bool App::init() {
     imguiReady_ = true;
 
     shaders_ = std::make_unique<gfx::ShaderLibrary>();
+    if (!ripples_.init(*shaders_)) {
+        std::fprintf(stderr, "Failed to initialize the ripple simulation (see shader errors above)\n");
+        return false;
+    }
     renderer_ = std::make_unique<render::Renderer>();
     if (!renderer_->init(*shaders_, params_)) {
         std::fprintf(stderr, "Failed to initialize the renderer (see shader errors above)\n");
@@ -202,12 +207,27 @@ int App::run() {
         glfwPollEvents();
         processInput(static_cast<float>(realDt));
         updateWaves();
+        // §8: collect the previous frame's ripple readback (one frame late), then lanterns + fire,
+        // then step the ripple field with this frame's lantern velocities and mouse splats.
+        const bool waitReadback = capture;
+        ripples_.collectReadback(params_.ripples, waitReadback);
         const glm::vec3 cam = camera_.position();
-        lanterns_.sync(params_, waves_, flow_, static_cast<float>(stats_.simTime), glm::vec2(cam.x, cam.z));
+        lanterns_.sync(params_, waves_, flow_, ripples_.heights(), static_cast<float>(stats_.simTime),
+                       glm::vec2(cam.x, cam.z));
         fire_.sync(particles_, lanterns_, params_, cam);
         if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
         if (capture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
+        if ((options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ && frame >= kPerfWarmupFrames) {
+            queueAutoSplat();
+            autoSplatDone_ = true;
+        }
         advanceSimulation(capture ? kScreenshotFrameDt : std::min(realDt, kMaxFrameDt));
+        ripples_.update(params_.ripples, lanterns_, cam, camera_.forward(), stats_.substeps,
+                        static_cast<float>(kFixedDt));
+        if (capture && options_.rippleCheck && frame == options_.frames - 1) {
+            // Force a whole-cell re-center through the same path a camera move uses.
+            rippleCheck_ = ripples_.checkShift(glm::ivec2(48, 0));
+        }
         updateFollowCamera();
         updateFrameStats(realDt);
 
@@ -256,8 +276,8 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
                     1000.0 / ms, fbW, fbH);
     }
     const render::RenderStats& rs = renderer_->stats();
-    std::printf("[GPU] reflection %.3f ms, scene %.3f ms, post %.3f ms, %d draw calls\n", rs.reflectionGpuMs,
-                rs.sceneGpuMs, rs.postGpuMs, rs.drawCalls);
+    std::printf("[GPU] reflection %.3f ms, scene %.3f ms, post %.3f ms, ripples %.3f ms, %d draw calls\n",
+                rs.reflectionGpuMs, rs.sceneGpuMs, rs.postGpuMs, ripples_.stats().gpuMs, rs.drawCalls);
     const Params::Reflection& refl = params_.reflection;
     std::printf("[Reflection] %s; target %dx%d, clip at y = -%.2f m, distortion (%.3f, %.3f), blur (%.1f, %.1f) "
                 "texels, strength %.2f\n",
@@ -310,6 +330,23 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
                 "gust now, %lld gusts so far\n",
                 ls.flickerMean, ls.flickerMin, ls.flickerMax, pr.flickerMin, pr.flickerMax, ls.gustsActive,
                 ls.gustsEver);
+    const sim::RippleStats& rsRipple = ripples_.stats();
+    const float maxStable = sim::RippleSim::maxStableSpeed(static_cast<float>(kFixedDt));
+    std::printf("[Ripples] %s; c = %.3f m/s (requested %.3f, CFL max %.3f, Courant %.3f%s); damping %.3f; "
+                "GPU %.3f ms; %lld steps; lantern splats this frame %d; mouse splats %lld; recenters %d; "
+                "readback max |h| %.4f m (full-res %.4f m); feed lanterns %s\n",
+                params_.ripples.enabled ? "on" : "off", rsRipple.speed, params_.ripples.waveSpeed, maxStable,
+                rsRipple.courant, rsRipple.limited ? ", limited" : "", params_.ripples.damping, rsRipple.gpuMs,
+                rsRipple.stepsEver, rsRipple.lanternSplats, rsRipple.mouseSplatsEver, rsRipple.recenters,
+                rsRipple.maxAbs, ripples_.readMaxAbs(), params_.ripples.feedLanterns ? "on" : "off");
+    if (options_.rippleCheck) {
+        const sim::RippleShiftCheck& c = rippleCheck_;
+        std::printf("[RippleCheck] %s: shift (%d, %d) texels; copy error %.2e m, exposed %.2e m, "
+                    "visible surface error %.2e m over %d points (tolerance %.0e); max |h| before %.4f m\n",
+                    c.passed() ? "PASS" : "FAIL", c.shift.x, c.shift.y, c.maxCopyError, c.maxExposed,
+                    c.maxVisibleError, c.visiblePoints, sim::RippleShiftCheck::kTolerance, c.maxAbsBefore);
+        if (!c.passed()) exitCode = 5;
+    }
     if (options_.waveCheck) {
         const render::WaveCheckResult& w = renderer_->waveCheckResult();
         std::printf("[WaveCheck] %s: %d points, CPU vs GPU max %.2e m; vs rendered mesh: %d covered, "
@@ -379,6 +416,53 @@ void App::processInput(float realDt) {
             camera_.moveLocal(glm::normalize(move) * speed * realDt);
         }
     }
+
+    // Left click on the water (y = 0 plane) drops a ripple splat (§5.3 / §10).
+    const bool leftDown = glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+    if (leftDown && !leftWasDown_ && !io.WantCaptureMouse && params_.ripples.enabled) {
+        queueMouseSplat(static_cast<float>(x), static_cast<float>(y));
+    }
+    leftWasDown_ = leftDown;
+}
+
+void App::queueMouseSplat(float cursorX, float cursorY) {
+    int winW = 0, winH = 0;
+    glfwGetWindowSize(window_, &winW, &winH);
+    if (winW <= 0 || winH <= 0) return;
+    const float ndcX = 2.0f * cursorX / static_cast<float>(winW) - 1.0f;
+    const float ndcY = 1.0f - 2.0f * cursorY / static_cast<float>(winH);
+    const glm::mat4 inv = glm::inverse(camera_.projection() * camera_.view());
+    const glm::vec4 nearH = inv * glm::vec4(ndcX, ndcY, -1.0f, 1.0f);
+    const glm::vec4 farH = inv * glm::vec4(ndcX, ndcY, 1.0f, 1.0f);
+    const glm::vec3 nearP = glm::vec3(nearH) / nearH.w;
+    const glm::vec3 farP = glm::vec3(farH) / farH.w;
+    const glm::vec3 dir = farP - nearP;
+    if (std::fabs(dir.y) < 1e-6f) return;
+    const float t = -nearP.y / dir.y;
+    if (t < 0.0f || t > 1.0f) return;
+    const glm::vec3 hit = nearP + dir * t;
+    const Params::Ripples& p = params_.ripples;
+    ripples_.addSplat(glm::vec2(hit.x, hit.z), p.mouseSplatRadius, -p.mouseSplatDepth);
+}
+
+void App::queueAutoSplat() {
+    // Drop a mouse-sized splat where the ripple field is centered so rings show in both the
+    // reference (fly) and high (orbit) views: at the orbit target, or ahead of a fly camera.
+    glm::vec2 xz;
+    if (camera_.mode() == gfx::CameraMode::Orbit) {
+        const glm::vec3 t = camera_.target();
+        xz = glm::vec2(t.x, t.z);
+    } else {
+        glm::vec3 fwd = camera_.forward();
+        fwd.y = 0.0f;
+        fwd = glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
+        const glm::vec3 eye = camera_.position();
+        const float ahead = std::max(params_.ripples.aheadDistance, 4.0f);
+        xz = glm::vec2(eye.x, eye.z) + glm::vec2(fwd.x, fwd.z) * ahead;
+    }
+    const Params::Ripples& p = params_.ripples;
+    // Slightly deeper than a live click so rings stay readable after a couple of seconds of damping.
+    ripples_.addSplat(xz, p.mouseSplatRadius, -std::max(p.mouseSplatDepth, 0.15f));
 }
 
 // Regenerates the waves if their parameters changed and centers the fade on the current camera,
@@ -412,7 +496,7 @@ void App::stepSimulation(double dt) {
     stats_.simTime += dt;
     ++stats_.totalSteps;
     const auto t = static_cast<float>(stats_.simTime);
-    lanterns_.step(params_, waves_, flow_, t, static_cast<float>(dt));
+    lanterns_.step(params_, waves_, flow_, ripples_.heights(), t, static_cast<float>(dt));
     fire_.step(particles_, lanterns_, params_, t, static_cast<float>(dt));
     stats_.fireMs += fire_.stats().stepMs;
 }
@@ -439,8 +523,8 @@ void App::render() {
     camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
     const glm::mat4 view = camera_.view();
     const glm::mat4 proj = camera_.projection();
-    const render::RenderContext ctx{params_, waves_, flow_, lanterns_, particles_, view, proj, proj * view, camera_.position(),
-                                    static_cast<float>(stats_.simTime), fbW, fbH};
+    const render::RenderContext ctx{params_, waves_, flow_, lanterns_, particles_, ripples_, view, proj, proj * view,
+                                    camera_.position(), static_cast<float>(stats_.simTime), fbW, fbH};
     renderer_->render(ctx);
 
     const render::RenderStats& rs = renderer_->stats();
@@ -449,6 +533,7 @@ void App::render() {
     stats_.reflectionH = rs.reflectionHeight;
     stats_.sceneGpuMs = rs.sceneGpuMs;
     stats_.postGpuMs = rs.postGpuMs;
+    stats_.rippleGpuMs = ripples_.stats().gpuMs;
     stats_.drawCalls = rs.drawCalls;
     stats_.waterVertices = rs.waterVertices;
     stats_.waterTriangles = rs.waterTriangles;
@@ -467,8 +552,20 @@ void App::drawUi() {
 
     UiActions actions;
     if (showUi_) {
-        const UiInputs in{stats_, camera_, waves_, flow_, lanterns_.stats(), fire_.stats(), renderer_->waveCheckResult(),
-                          renderer_->flowCheckResult(), renderer_->lightStats(), renderer_->reflectionTexture(),
+        const GLuint preview = params_.ripples.showTexture ? ripples_.renderPreview(params_.ripples) : 0;
+        const UiInputs in{stats_,
+                          camera_,
+                          waves_,
+                          flow_,
+                          lanterns_.stats(),
+                          fire_.stats(),
+                          ripples_.stats(),
+                          rippleCheck_,
+                          renderer_->waveCheckResult(),
+                          renderer_->flowCheckResult(),
+                          renderer_->lightStats(),
+                          renderer_->reflectionTexture(),
+                          preview,
                           shaderStatus_};
         ui_.draw(params_, in, actions);
     }
@@ -495,6 +592,7 @@ void App::handleUiActions(const UiActions& a) {
     if (a.runWaveCheck) renderer_->requestWaveCheck();
     if (a.clearWaveCheck) renderer_->clearWaveCheck();
     if (a.runFlowCheck) renderer_->requestFlowCheck();
+    if (a.runRippleCheck) rippleCheck_ = ripples_.checkShift(glm::ivec2(48, 0));
     if (a.respawnLanterns) lanterns_.requestRespawnAll();
 }
 

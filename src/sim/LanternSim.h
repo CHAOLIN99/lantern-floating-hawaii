@@ -14,6 +14,8 @@
 
 namespace sim {
 
+class RippleHeights;
+
 struct Lantern {
     glm::vec3 pos{0.0f};    // world position of the float's bottom center, m
     glm::vec2 velXZ{0.0f};  // m/s
@@ -93,10 +95,12 @@ class LanternSim {
 public:
     // Matches the lantern count to the params (spawning or dropping lanterns) and carries out a
     // requested respawn. Call once per frame before the fixed steps; `anchorXZ` is the camera XZ.
-    void sync(const Params& params, const WaveModel& waves, const FlowField& flow, float t, glm::vec2 anchorXZ);
+    void sync(const Params& params, const WaveModel& waves, const FlowField& flow, const RippleHeights& ripples,
+              float t, glm::vec2 anchorXZ);
     void requestRespawnAll() { respawnAll_ = true; }
-    // One fixed step ending at time `t`.
-    void step(const Params& params, const WaveModel& waves, const FlowField& flow, float t, float dt);
+    // One fixed step ending at time `t`. `ripples` is the one-frame-late CPU copy (empty when off).
+    void step(const Params& params, const WaveModel& waves, const FlowField& flow, const RippleHeights& ripples,
+              float t, float dt);
 
     const std::vector<Lantern>& lanterns() const { return lanterns_; }
     // Whether lantern i overlapped another one after the last step (for the collision-circle view).
@@ -109,9 +113,10 @@ private:
         glm::vec3 normal; // normal of the least-squares plane through the corners
     };
 
-    SurfaceFit fitSurface(const Lantern& l, const WaveModel& waves, const WaveModel::Phases& ph) const;
+    SurfaceFit fitSurface(const Lantern& l, const WaveModel& waves, const WaveModel::Phases& ph,
+                          const RippleHeights& ripples) const;
     void spawn(size_t i, const Params& params, const WaveModel& waves, const FlowField& flow,
-               const WaveModel::Phases& ph, float t, bool initial);
+               const RippleHeights& ripples, const WaveModel::Phases& ph, float t, bool initial);
     bool isFree(glm::vec2 xz, float radius, size_t self, float radiusScale) const;
     enum class StripExit { None, End, Side };
     StripExit stripExit(const Lantern& l, const Params& params, glm::vec2 dir) const;
