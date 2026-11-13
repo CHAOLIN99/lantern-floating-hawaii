@@ -73,7 +73,15 @@ add_executable(lanterns
     src/gfx/Shader.cpp
     src/gfx/Mesh.cpp
     src/gfx/Camera.cpp
+    src/gfx/Framebuffer.cpp
+    src/gfx/GpuTimer.cpp
     src/gfx/Screenshot.cpp
+    src/render/DebugGridRenderer.cpp
+    src/render/PostProcess.cpp
+    src/render/Renderer.cpp
+    src/render/ShorelineRenderer.cpp
+    src/render/SkyRenderer.cpp
+    src/render/WaterRenderer.cpp
     src/ui/DebugUI.cpp)
 
 target_include_directories(lanterns PRIVATE src)

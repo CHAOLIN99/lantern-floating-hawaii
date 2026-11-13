@@ -78,3 +78,101 @@ With vsync on (interactive default), the app runs at the display refresh rate (�
 - Fixed timestep: 300 frames × 1/60 s → exactly 600 steps of 1/120 s (5.000 s sim time). ✔
 - Shader `#include` and reload: include resolution and error mapping verified; F5 reload uses the same
   `Shader::reload()` path as the initial load.
+
+## M1 — Sky, shoreline, flat water, HDR pipeline (2026-11-12)
+
+### What was done
+- **Renderer** (`src/render/Renderer.*`): owns the passes and runs them in §8 order (the parts that exist so
+  far): sky → shoreline ridge → water → city lights → optional debug grid, all into an **RGBA16F scene FBO
+  with a 24-bit depth texture**, then bloom + tone mapping into the default framebuffer, then ImGui (App).
+  The FBO and bloom chain are recreated when the framebuffer size changes (Retina-correct, resize-safe).
+  Per-frame inputs go through `render::RenderContext`.
+- **Sky** (`SkyRenderer`, `shaders/sky.*`, `shaders/common/sky.glsl`): fullscreen triangle at depth 1; the view
+  ray comes from the inverse projection and inverse view matrices. All sky parameters are in a std140
+  **`SkyBlock` UBO** (binding 0, uploaded once per frame) that every shader including `common/sky.glsl` reads,
+  so the sky, the water reflection, and the fog/haze colors always agree. The sky has a
+  horizon → peach → dusky blue-grey gradient (dimmer on the side away from the sun), a sun disc with a
+  tight halo and a wide glow, and an FBM cloud band (value noise, 5 octaves, projected on a flat layer) with
+  dark grey-brown undersides, sun-lit thin edges, and a horizon-lit lower edge. Clouds drift slowly with sim time.
+- **Shoreline** (`ShorelineRenderer`, `shaders/shoreline.*`, `shaders/city_lights.*`): a low-poly ridge
+  (192 segments × 3 rows: submerged front base, crest, submerged back base) along an arc from azimuth 4° at
+  1.7 km to 72° at 0.75 km, on the right side of the reference view. Its height profile is 3 octaves of CPU 1D
+  value noise in *angular* height (max 2.4°), with a tapered headland tip on the left. 150 additive point-sprite
+  city lights (clusters plus scattered ones, some up the slope, warm with a few white tints) sit just in front
+  of the water-facing slope and flicker slightly (`valueNoise1` in the vertex shader). Sprite size scales with
+  framebuffer height. Changing any layout value in the UI rebuilds both meshes.
+- **Flat water** (`WaterRenderer`, `shaders/water.*`): a camera-centered quad (4 km half-size) at y = 0.
+  Schlick Fresnel (F0 = 0.02) blends the deep color (0.01, 0.03, 0.06) with the sky in the mirrored direction,
+  and exponential fog (0.00025 /m) blends toward the horizon sky color in the view azimuth, so the water
+  fades into the horizon without a seam.
+- **Post-processing** (`PostProcess`, `bright_pass.frag`, `blur.frag`, `composite.frag`, `common/bloom.glsl`,
+  `common/tonemap.glsl`): 13-tap downsample + soft-knee threshold (threshold 1.0, knee 0.5, input clamp 64) into
+  a half-res level, 4 more 13-tap downsamples (5 levels down to 1/32), then 3×3 tent upsamples added back up
+  the chain with additive blending. The composite adds bloom × strength / 5 (default 0.6), applies exposure
+  and a subtle vignette, then **ACES (Hill's fit)** → sRGB, plus ±0.5 LSB dither against gradient banding.
+- **GPU timing** (`gfx/GpuTimer.*`): non-blocking `GL_TIME_ELAPSED` queries (4-deep ring) for the scene and
+  post passes. Shown in the Performance panel and printed by `--screenshot` runs together with the draw-call count.
+- **Other gfx**: `gfx::Framebuffer` (color + optional depth texture), `gfx::FullscreenTriangle` (attribute-less
+  draw with an empty VAO). `Shader::bindUniformBlock` now remembers bindings and re-applies them after a hot
+  reload, because relinking resets uniform-block bindings.
+- **UI**: Scene gained sun height/angle. New **Sky** and **Shoreline** sections (collapsed by default) expose
+  every sky/shore parameter. Rendering has exposure, bloom (strength/threshold/knee/radius), vignette,
+  deep-water color, Fresnel F0, fog density, and sun-in-reflection. Performance shows GPU ms and draw calls.
+  Every section has a Reset button.
+- **CLI**: new `--no-ui` flag starts with the panel hidden, for clean screenshots (F1 still toggles it).
+- The M0 debug grid moved from `App` into `render/DebugGridRenderer` and now draws linear color into the HDR
+  buffer. It is off by default (Rendering → Show grid).
+
+### Decisions
+- **Reference shot retuned to the photo**: camera at (0, 3, 6), pitch −14.5°, FOV 45°. The horizon sits about
+  15–19% from the top of the frame, as in the photo, where the water fills most of the image.
+- **Sky colors deviate from the plan's example values.** Run through the ACES fit, the plan's horizon color
+  (1.6, 0.7, 0.25) at exposure 0.8 comes out pale cream, about sRGB (222, 175, 116). The photo's horizon band is
+  about (243, 160, 83). I solved the tone curve backwards (Newton iteration on the same ACES fit) and picked
+  horizon (1.9, 0.46, 0.1), sun color (1.0, 0.42, 0.12), cloud underside (0.12, 0.1, 0.1), and exposure 0.8.
+  The rendered horizon band now measures about (242, 174, 98).
+- **Sun just above the horizon** (elevation 0.8°, azimuth −14°, left of center like the bright area in the
+  photo). It stays visible so bloom can be checked on it. Disc intensity is 12, and the mirrored disc in the
+  flat water is scaled by 0.5 (`reflectionSunScale`) so the calm mirror doesn't show a second full sun.
+- **Cloud band** spans 2°–40° elevation with a 25° upper fade. A short upper fade showed up as a hard arc
+  reflected in the near water.
+- **Shoreline lights** are point sprites (`GL_PROGRAM_POINT_SIZE`), not instanced quads: at ≥ 700 m they are a
+  few pixels wide, and points are the cheapest way to draw them.
+- Separate `city_lights.vert/.frag` and `common/bloom.glsl` were added next to the files listed in §4.
+  `blur.frag` handles both the bloom downsample and upsample (`uMode`).
+- Shader constants that aren't uniforms are `#define`s in `common/*.glsl` (fbm octaves, dither amplitude,
+  vignette radii, cloud edge ranges). Filter weights and the ACES-fit coefficients are part of their algorithms.
+- No `Texture` class yet: `Framebuffer` owns its textures, and nothing loads image files. It will be added
+  when a milestone needs standalone textures.
+
+### Deviations / known limits
+- With a perfectly flat mirror, the band of water just below the horizon reflects the bright low sky, so the
+  sea's horizon line is softer than in the photo, where waves tilt facets toward the upper, darker sky. This is
+  expected for M1's flat plane. Gerstner normals (M2) and the distorted planar reflection (M6) will break it up.
+- The shoreline and city lights are not yet reflected in the water (the planar reflection pass comes in M6).
+- F5 hot reload with the new UBO-bound shaders was not exercised interactively from the command line. It
+  goes through the same `Shader::reload()` path as startup, which now re-applies the block bindings.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, 2560×1440 framebuffer)
+| Run | Avg frame time | FPS | GPU scene | GPU post | Draw calls |
+|---|---|---|---|---|---|
+| `--frames 300 --camera reference --no-ui` | 4.21 ms | ~238 | 1.37 ms | 1.14 ms | 14 |
+| `--frames 300 --camera reference` (with ImGui) | 3.90 ms | ~257 | 1.38 ms | 1.13 ms | 14 (+ ImGui) |
+| `--frames 300 --no-ui` (orbit view) | 4.04 ms | ~248 | 1.40 ms | 1.14 ms | 14 |
+| `--frames 20 --camera reference --window 800x500` (Debug build, 1600×1000) | 2.21 ms | ~452 | 1.46 ms | 1.02 ms | 14 |
+
+These numbers are at Retina resolution, about 4× the pixels of the 1280×720 target. Post-processing
+(1.14 ms) is within its 1.5 ms budget (§13).
+
+### Acceptance check (M1)
+- Clean Release build (`--clean-first`) and Debug build: **0 warnings, 0 errors**. The Debug run (where
+  `GL_CHECK` is active) reported no GL errors. ✔
+- Sunset sky, shoreline silhouette with city lights, flat water reflecting the sky color: see
+  `docs/screenshots/m1.png` (panel hidden) and `docs/screenshots/m1_ui.png` (with panel). ✔
+- HDR FBO → ACES → screen, with bloom on the sun and city lights: the full-resolution crops show soft bloom
+  halos around the 3 px light sprites and the sun disc. ✔
+- Reference-shot color layout compared with the photo by sampling a 5×11 grid of pixel averages from both
+  images. Horizon band: photo (243, 160, 83) vs. render (242, 174, 98). Cloud deck above: photo
+  (80, 67, 65) vs. render (≈ 55, 45, 43) at the corners. Lower water: dark blue in both. Dark shore on the right
+  above the horizon line in both. ✔
+- `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔

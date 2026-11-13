@@ -56,4 +56,15 @@ void Mesh::destroy() {
     count_ = 0;
 }
 
+FullscreenTriangle::~FullscreenTriangle() {
+    if (vao_) glDeleteVertexArrays(1, &vao_);
+}
+
+void FullscreenTriangle::draw() {
+    if (!vao_) glGenVertexArrays(1, &vao_);
+    glBindVertexArray(vao_);
+    GL_CHECK(glDrawArrays(GL_TRIANGLES, 0, 3));
+    glBindVertexArray(0);
+}
+
 } // namespace gfx

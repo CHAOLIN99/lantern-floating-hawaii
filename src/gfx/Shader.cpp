@@ -154,6 +154,7 @@ bool Shader::reload() {
     if (program_) glDeleteProgram(program_);
     program_ = prog;
     uniformCache_.clear();
+    applyBlockBindings();
     return true;
 }
 
@@ -175,8 +176,16 @@ void Shader::set(const char* name, const glm::mat4& v) {
 }
 
 void Shader::bindUniformBlock(const char* blockName, GLuint bindingPoint) {
-    GLuint idx = glGetUniformBlockIndex(program_, blockName);
-    if (idx != GL_INVALID_INDEX) glUniformBlockBinding(program_, idx, bindingPoint);
+    blockBindings_[blockName] = bindingPoint;
+    applyBlockBindings();
+}
+
+void Shader::applyBlockBindings() {
+    if (!program_) return;
+    for (const auto& [name, binding] : blockBindings_) {
+        GLuint idx = glGetUniformBlockIndex(program_, name.c_str());
+        if (idx != GL_INVALID_INDEX) glUniformBlockBinding(program_, idx, binding);
+    }
 }
 
 Shader& ShaderLibrary::create(const std::string& vertPath, const std::string& fragPath) {

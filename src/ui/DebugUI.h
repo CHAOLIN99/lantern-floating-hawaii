@@ -18,6 +18,9 @@ struct FrameStats {
     int substeps = 0;        // fixed steps taken this frame
     double simTime = 0.0;    // seconds of simulated time
     long long totalSteps = 0;
+    float sceneGpuMs = 0.0f; // smoothed GPU time of the HDR scene pass
+    float postGpuMs = 0.0f;  // smoothed GPU time of bloom + tone mapping
+    int drawCalls = 0;
     int framebufferW = 0, framebufferH = 0;
     int windowW = 0, windowH = 0;
     std::array<float, kHistory> frameMsHistory{};

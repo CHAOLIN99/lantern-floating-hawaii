@@ -40,4 +40,18 @@ private:
     GLsizei count_ = 0;
 };
 
+// Draws one triangle covering the viewport; the vertex shader builds positions from gl_VertexID.
+class FullscreenTriangle {
+public:
+    FullscreenTriangle() = default;
+    ~FullscreenTriangle();
+    FullscreenTriangle(const FullscreenTriangle&) = delete;
+    FullscreenTriangle& operator=(const FullscreenTriangle&) = delete;
+
+    void draw();
+
+private:
+    GLuint vao_ = 0; // core profile needs a bound VAO even without attributes
+};
+
 } // namespace gfx

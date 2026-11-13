@@ -1,7 +1,5 @@
 #include "App.h"
 
-#include "gfx/GLCheck.h"
-#include "gfx/Mesh.h"
 #include "gfx/Screenshot.h"
 #include "gfx/Shader.h"
 
@@ -12,10 +10,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <cstdio>
 #include <utility>
-#include <vector>
 
 namespace {
 
@@ -24,20 +20,9 @@ constexpr double kScreenshotFrameDt = 1.0 / 60.0; // deterministic frame time in
 constexpr double kFpsSmoothing = 0.5;          // time constant (s) of the FPS readout's moving average
 constexpr int kPerfWarmupFrames = 10;          // frames ignored in the --screenshot timing summary
 
-// Same curve as linearToSrgb() in shaders/common/tonemap.glsl.
-float linearToSrgb(float c) {
-    c = std::clamp(c, 0.0f, 1.0f);
-    return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
-}
-
 void glfwErrorCallback(int code, const char* description) {
     std::fprintf(stderr, "[GLFW] error %d: %s\n", code, description);
 }
-
-struct GridVertex {
-    glm::vec3 pos;
-    glm::vec3 color;
-};
 
 } // namespace
 
@@ -89,10 +74,13 @@ bool App::init() {
     imguiReady_ = true;
 
     shaders_ = std::make_unique<gfx::ShaderLibrary>();
-    gridShader_ = &shaders_->create("debug_lines.vert", "debug_lines.frag");
-    if (!gridShader_->valid()) return false;
-    buildGrid();
+    renderer_ = std::make_unique<render::Renderer>();
+    if (!renderer_->init(*shaders_, params_)) {
+        std::fprintf(stderr, "Failed to initialize the renderer (see shader errors above)\n");
+        return false;
+    }
 
+    showUi_ = !options_.hideUi;
     if (options_.referenceCamera) {
         applyReferenceCamera();
     } else {
@@ -104,8 +92,7 @@ bool App::init() {
 }
 
 void App::shutdown() {
-    gridMesh_.reset();
-    gridShader_ = nullptr;
+    renderer_.reset();
     shaders_.reset();
     if (imguiReady_) {
         ImGui_ImplOpenGL3_Shutdown();
@@ -118,32 +105,6 @@ void App::shutdown() {
         window_ = nullptr;
         glfwTerminate();
     }
-}
-
-void App::buildGrid() {
-    const Params::Rendering& r = params_.rendering;
-    const int half = static_cast<int>(std::round(r.gridExtent / r.gridSpacing));
-    const float e = static_cast<float>(half) * r.gridSpacing;
-    const glm::vec3 minor(0.10f), major(0.30f), xAxis(0.9f, 0.15f, 0.1f), zAxis(0.1f, 0.3f, 0.9f);
-
-    std::vector<GridVertex> v;
-    v.reserve(static_cast<size_t>(half * 2 + 1) * 4 + 2);
-    for (int i = -half; i <= half; ++i) {
-        const float c = static_cast<float>(i) * r.gridSpacing;
-        const glm::vec3 color = (i % 10 == 0) ? major : minor;
-        v.push_back({{c, 0.0f, -e}, i == 0 ? zAxis : color});
-        v.push_back({{c, 0.0f, e}, i == 0 ? zAxis : color});
-        v.push_back({{-e, 0.0f, c}, i == 0 ? xAxis : color});
-        v.push_back({{e, 0.0f, c}, i == 0 ? xAxis : color});
-    }
-    const glm::vec3 yAxis(0.2f, 0.85f, 0.2f);
-    v.push_back({{0.0f, 0.0f, 0.0f}, yAxis});
-    v.push_back({{0.0f, 2.0f, 0.0f}, yAxis});
-
-    gridMesh_ = std::make_unique<gfx::Mesh>();
-    gridMesh_->create(GL_LINES, v.data(), v.size() * sizeof(GridVertex), sizeof(GridVertex),
-                      {{0, 3, GL_FLOAT, GL_FALSE, offsetof(GridVertex, pos)},
-                       {1, 3, GL_FLOAT, GL_FALSE, offsetof(GridVertex, color)}});
 }
 
 void App::applyReferenceCamera() {
@@ -202,6 +163,9 @@ int App::run() {
                 std::printf("[Perf] %d frames timed, avg %.3f ms/frame (%.1f FPS), framebuffer %dx%d\n", timed, ms,
                             1000.0 / ms, fbW, fbH);
             }
+            const render::RenderStats& rs = renderer_->stats();
+            std::printf("[GPU] scene %.3f ms, post %.3f ms, %d draw calls\n", rs.sceneGpuMs, rs.postGpuMs,
+                        rs.drawCalls);
             std::printf("[Sim] %lld fixed steps, sim time %.3f s\n", stats_.totalSteps, stats_.simTime);
             glReadBuffer(GL_BACK);
             if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
@@ -290,30 +254,20 @@ void App::updateFrameStats(double realDt) {
 void App::render() {
     const int fbW = stats_.framebufferW;
     const int fbH = stats_.framebufferH;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, fbW, fbH);
-
-    const glm::vec3& cc = params_.rendering.clearColor;
-    glClearColor(linearToSrgb(cc.r), linearToSrgb(cc.g), linearToSrgb(cc.b), 1.0f);
-    GL_CHECK(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
     if (fbW <= 0 || fbH <= 0) return; // minimized
 
     const Params::Camera& c = params_.camera;
     camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
+    const glm::mat4 view = camera_.view();
+    const glm::mat4 proj = camera_.projection();
+    const render::RenderContext ctx{params_, view, proj, proj * view, camera_.position(),
+                                    static_cast<float>(stats_.simTime), fbW, fbH};
+    renderer_->render(ctx);
 
-    if (params_.rendering.showGrid && gridShader_->valid()) {
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LESS);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        gridShader_->use();
-        gridShader_->set("uViewProj", camera_.projection() * camera_.view());
-        gridShader_->set("uCameraPos", camera_.position());
-        gridShader_->set("uFadeDistance", params_.rendering.gridFadeDistance);
-        gridMesh_->draw();
-        glDisable(GL_BLEND);
-        glDisable(GL_DEPTH_TEST);
-    }
+    const render::RenderStats& rs = renderer_->stats();
+    stats_.sceneGpuMs = rs.sceneGpuMs;
+    stats_.postGpuMs = rs.postGpuMs;
+    stats_.drawCalls = rs.drawCalls;
 }
 
 void App::drawUi() {
@@ -367,7 +321,7 @@ void App::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, int /
 // macOS blocks glfwPollEvents during a live resize; redraw here so the content tracks the new size.
 void App::onWindowRefresh(GLFWwindow* window) {
     App* app = static_cast<App*>(glfwGetWindowUserPointer(window));
-    if (!app->imguiReady_ || !app->gridMesh_) return;
+    if (!app->imguiReady_ || !app->renderer_) return;
     glfwGetFramebufferSize(window, &app->stats_.framebufferW, &app->stats_.framebufferH);
     glfwGetWindowSize(window, &app->stats_.windowW, &app->stats_.windowH);
     app->render();

@@ -37,13 +37,17 @@ public:
     void set(const char* name, const glm::vec3& v);
     void set(const char* name, const glm::vec4& v);
     void set(const char* name, const glm::mat4& v);
+    // The binding is remembered and re-applied after every successful reload.
     void bindUniformBlock(const char* blockName, GLuint bindingPoint);
 
 private:
+    void applyBlockBindings();
+
     std::string vertPath_;
     std::string fragPath_;
     GLuint program_ = 0;
     std::unordered_map<std::string, GLint> uniformCache_;
+    std::unordered_map<std::string, GLuint> blockBindings_;
     std::string lastError_;
 };
 

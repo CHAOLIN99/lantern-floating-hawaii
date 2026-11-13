@@ -2,6 +2,7 @@
 
 #include "Params.h"
 #include "gfx/Camera.h"
+#include "render/Renderer.h"
 #include "ui/DebugUI.h"
 
 #include <memory>
@@ -10,10 +11,8 @@
 struct GLFWwindow;
 
 namespace gfx {
-class Mesh;
-class Shader;
 class ShaderLibrary;
-} // namespace gfx
+}
 
 struct AppOptions {
     int windowWidth = 1280;
@@ -21,6 +20,7 @@ struct AppOptions {
     std::string screenshotPath; // non-empty: render `frames` frames, save the last one, exit
     int frames = 60;
     bool referenceCamera = false;
+    bool hideUi = false;
 };
 
 class App {
@@ -39,7 +39,6 @@ public:
 private:
     bool init();
     void shutdown();
-    void buildGrid();
     void applyReferenceCamera();
     void applyOrbitCamera();
 
@@ -64,8 +63,7 @@ private:
     GLFWwindow* window_ = nullptr;
     bool imguiReady_ = false;
     std::unique_ptr<gfx::ShaderLibrary> shaders_;
-    gfx::Shader* gridShader_ = nullptr;
-    std::unique_ptr<gfx::Mesh> gridMesh_;
+    std::unique_ptr<render::Renderer> renderer_;
     std::string shaderStatus_;
 
     double accumulator_ = 0.0;
