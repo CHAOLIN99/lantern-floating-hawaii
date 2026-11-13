@@ -46,8 +46,9 @@ vec3 sunSpecular(vec3 n, vec3 v, float f0, vec4 spec) {
 // (specular AA; callers should also raise σ² via applySpecularAa from water_shade.glsl).
 vec3 sunSpecularGGX(vec3 n, vec3 v, float f0, float sigma2, float intensity, float glow) {
     // Cap roughness for the sun path so far/mid water still shows a glitter column (high σ² would
-    // otherwise dilute the lobe into an invisible haze).
-    float sigma2Sun = min(max(sigma2, 0.0), 0.018);
+    // otherwise dilute the lobe into an invisible haze). Near water keeps a lower floor so
+    // unresolved σ² does not wash into a viscous sheen — crisp glints come from real normals.
+    float sigma2Sun = min(max(sigma2, 0.0), 0.014);
     float alpha2 = max(2.0 * sigma2Sun, 1e-4);
     vec3 l = uSunDir.xyz;
     vec3 h = normalize(v + l);
@@ -58,24 +59,29 @@ vec3 sunSpecularGGX(vec3 n, vec3 v, float f0, float sigma2, float intensity, flo
     float D = alpha2 / (PI * denom * denom);
     D = min(D, 1.0 / (PI * alpha2));
     float F = fresnelSchlickRough(f0, max(dot(v, h), 0.0), sigma2Sun);
-    // Soft secondary lobe: wider than the GGX peak, carries the glitter-path body.
-    float alpha2Path = clamp(alpha2, 0.006, 0.035);
-    float wide = glow / (PI * max(6.0 * alpha2Path, 1e-3)) *
-                 exp(-((1.0 - nh2) / max(nh2, 1e-4)) / max(12.0 * alpha2Path, 1e-3));
+    // Soft secondary lobe: far glitter body only. Near water (higher v.y) uses GGX from
+    // real ripple normals — no flat gold wash.
+    float alpha2Path = clamp(alpha2, 0.0035, 0.018);
+    float wide = glow / (PI * max(9.0 * alpha2Path, 1e-3)) *
+                 exp(-((1.0 - nh2) / max(nh2, 1e-4)) / max(9.0 * alpha2Path, 1e-3));
+    // v.y ≈ 0.02 at the horizon, ≈ 0.2–0.4 on near water from the ~3 m camera.
+    float nearDown = smoothstep(0.055, 0.26, v.y);
+    wide *= mix(1.0, 0.08, nearDown);
 
-    // Anisotropic soft path under the sun on the mean plane: elongated toward the camera
-    // (vertical on screen for the reference shot), broken up by the wave normal.
+    // Anisotropic soft path under the sun on the mean plane: mid/far column only.
     vec3 rFlat = reflect(-v, vec3(0.0, 1.0, 0.0));
     float sunHit = max(dot(normalize(rFlat), l), 0.0);
     vec2 sunXZ = length(l.xz) > 1e-4 ? normalize(l.xz) : vec2(0.0, -1.0);
     vec2 rXZ = length(rFlat.xz) > 1e-4 ? normalize(rFlat.xz) : sunXZ;
     float az = 1.0 - clamp(dot(rXZ, sunXZ), 0.0, 1.0);
-    // Wider azimuth falloff so the glitter path edge is a soft glitter field, not a dark cell wall.
-    float path = pow(sunHit, 3.2) * exp(-az * az / max(0.0035 + 6.0 * sigma2Sun, 1e-4));
-    path *= 0.62 + 0.38 * smoothstep(0.05, 0.90, max(n.y, 0.0));
-    path *= glow * 1.8;
+    float path = pow(sunHit, 5.0) * exp(-az * az / max(0.0012 + 2.5 * sigma2Sun, 1e-4));
+    path *= 0.50 + 0.50 * smoothstep(0.10, 0.95, max(n.y, 0.0));
+    path *= glow * 0.95;
+    path *= mix(1.0, 0.0, nearDown); // fully off on near water
+    float faceSun = pow(max(dot(n, h), 0.0), 2.0);
+    path *= mix(0.25, 1.0, faceSun);
 
-    return uSunColor.rgb * ((intensity * D + wide + path) * F * max(nl, 0.15)) * sunVisibility();
+    return uSunColor.rgb * ((intensity * D + wide + path) * F * max(nl, 0.10)) * sunVisibility();
 }
 
 // Sky reflection averaged over a cone of radius ~ skyRoughScale * √σ² (Vogel disk of skyBase

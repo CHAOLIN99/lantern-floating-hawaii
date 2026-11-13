@@ -14,8 +14,10 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -26,7 +28,17 @@ constexpr int kPerfWarmupFrames = 10;          // frames ignored in the --screen
 constexpr int kParticleRampFrames = 120;       // --screenshot particle stats skip 2 s (lanterns fade in, flames ramp up)
 constexpr float kFollowPickAhead = 6.0f;       // m: the follow camera picks the lantern nearest this far ahead
 
-bool isCaptureMode(const AppOptions& o) { return !o.screenshotPath.empty() || !o.demoPath.empty(); }
+bool isCaptureMode(const AppOptions& o) {
+    return !o.screenshotPath.empty() || !o.demoPath.empty() || !o.seriesPrefix.empty();
+}
+
+// Format series output: 0 → _t0.png, 0.1 → _t01.png, 0.5 → _t05.png, 1.2 → _t12.png.
+std::string seriesFramePath(const std::string& prefix, float t) {
+    const int tenths = static_cast<int>(std::lround(static_cast<double>(t) * 10.0));
+    if (tenths <= 0) return prefix + "_t0.png";
+    if (tenths < 10) return prefix + "_t0" + std::to_string(tenths) + ".png";
+    return prefix + "_t" + std::to_string(tenths) + ".png";
+}
 
 void glfwErrorCallback(int code, const char* description) {
     std::fprintf(stderr, "[GLFW] error %d: %s\n", code, description);
@@ -210,13 +222,34 @@ int App::run() {
 
     const bool demo = !options_.demoPath.empty();
     const bool screenshot = !options_.screenshotPath.empty();
-    const bool capture = demo || screenshot;
+    const bool series = !options_.seriesPrefix.empty();
+    const bool capture = demo || screenshot || series;
     int exitCode = 0;
     double last = glfwGetTime();
     double perfStart = 0.0;
     int frame = 0;
     bool demoStarted = false;
     const double captureDt = demo ? (1.0 / DemoDirector::kFps) : kScreenshotFrameDt;
+
+    std::vector<float> seriesTimes = options_.seriesTimes;
+    if (series && seriesTimes.empty()) seriesTimes = {0.0f, 0.1f, 0.2f, 0.5f};
+    std::sort(seriesTimes.begin(), seriesTimes.end());
+    size_t seriesNext = 0;
+    if (series) {
+        std::filesystem::path out(seriesFramePath(options_.seriesPrefix, seriesTimes.empty() ? 0.0f : seriesTimes.front()));
+        if (out.has_parent_path()) {
+            std::error_code ec;
+            std::filesystem::create_directories(out.parent_path(), ec);
+        }
+        // Ensure the run lasts through the last series time (+ a few frames).
+        if (!seriesTimes.empty()) {
+            const int need =
+                static_cast<int>(std::ceil(static_cast<double>(seriesTimes.back()) / captureDt)) + kPerfWarmupFrames + 5;
+            if (options_.frames < need) options_.frames = need;
+        }
+    }
+    // Series-only capture still needs a frame budget to exit.
+    const bool timedCapture = screenshot || series;
 
     while (!glfwWindowShouldClose(window_)) {
         const double now = glfwGetTime();
@@ -244,8 +277,8 @@ int App::run() {
                        glm::vec2(cam.x, cam.z));
         lod_.sync(lanterns_, params_, cam);
         fire_.sync(particles_, params_);
-        if (screenshot && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
-        if (screenshot && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
+        if (timedCapture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
+        if (timedCapture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
         if (!demo && (options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ &&
             frame >= kPerfWarmupFrames) {
             queueAutoSplat();
@@ -254,7 +287,7 @@ int App::run() {
         advanceSimulation(capture ? captureDt : std::min(realDt, kMaxFrameDt));
         ripples_.update(params_.ripples, lanterns_, cam, camera_.forward(), stats_.substeps,
                         static_cast<float>(kFixedDt));
-        if (screenshot && options_.rippleCheck && frame == options_.frames - 1) {
+        if (timedCapture && options_.rippleCheck && frame == options_.frames - 1) {
             // Force a whole-cell re-center through the same path a camera move uses.
             rippleCheck_ = ripples_.checkShift(glm::ivec2(48, 0));
         }
@@ -268,7 +301,7 @@ int App::run() {
 
         render();
         drawUi();
-        if (screenshot && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
+        if (timedCapture && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
             const sim::LanternStats& ls = lanterns_.stats();
             particleRun_.add(particles_.alive(), stats_.fireMs, stats_.smokeMs, stats_.particlePrepareMs,
                              fire_.stats(), smoke_.stats(), ls.flickerMin, ls.flickerMax);
@@ -281,6 +314,22 @@ int App::run() {
             screenshotRequested_ = false;
             glReadBuffer(GL_BACK);
             gfx::saveFramebufferPng(gfx::timestampedScreenshotPath(), fbW, fbH);
+        }
+
+        // Motion / series frames: save once each requested sim time is reached.
+        if (series && seriesNext < seriesTimes.size()) {
+            const float simT = static_cast<float>(stats_.simTime);
+            while (seriesNext < seriesTimes.size() && simT + 1e-4f >= seriesTimes[seriesNext]) {
+                const std::string path = seriesFramePath(options_.seriesPrefix, seriesTimes[seriesNext]);
+                glReadBuffer(GL_BACK);
+                if (!gfx::saveFramebufferPng(path, fbW, fbH)) {
+                    std::fprintf(stderr, "[Series] failed to save %s\n", path.c_str());
+                    exitCode = 1;
+                } else {
+                    std::printf("[Series] saved %s at sim t = %.3f s\n", path.c_str(), simT);
+                }
+                ++seriesNext;
+            }
         }
 
         if (demo) {
@@ -308,10 +357,12 @@ int App::run() {
                 exitCode = printSummary(perfStart, frame, fbW, fbH);
                 break;
             }
-        } else if (screenshot && frame >= options_.frames) {
+        } else if (timedCapture && frame >= options_.frames) {
             exitCode = printSummary(perfStart, frame, fbW, fbH);
             glReadBuffer(GL_BACK);
-            if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
+            if (screenshot) {
+                if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
+            }
             break;
         }
         glfwSwapBuffers(window_);

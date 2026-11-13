@@ -1539,3 +1539,55 @@ Kept from prior polish: navy troughs, sun glitter column, horizon fill, iWave ri
 | `--splat --ripple-check` (300 frames) | — | — | **PASS** (0 visible error, 1257 pts) |
 
 Step 5 (FFT) not started.
+
+
+## Ocean realism — fix3: dispersive wave motion + leftover artifacts (2026-11-13)
+
+Review of `ocean_fix2*.png` vs `assets/reference/Lantern-floating-Hawaii.jpg`. Keep navy
+water, short lantern streaks, sun glitter path, no contour/waffle regressions, horizon fill,
+and iWave ripples. Fix the "floating oil" rigid scroll and three leftover artifacts.
+
+### Causes and fixes
+1. **Oil / sliding sheet (Problem 1):** detail normals were one static RG16F tile scrolled at
+   0.018–0.061 m/s — a rigid translating pattern. Replace with a **looping Tessendorf slope
+   array** (`GL_TEXTURE_2D_ARRAY`, 128² × 48 layers, T = 10 s): each mode uses ω = √(gk)
+   (+ capillary), quantized to 2π/T so the loop is seamless; shader blends neighbouring layers
+   by time at two rotated non-integer UV scales (no UV scroll). Bake is high-pass (λ ≈ 0.06–1.4 m)
+   so long modes do not blotch from the high camera. Procedural micro-ripples in `water.frag`
+   also use ω = √(gk) (was ~3–4× too slow; reverse-wind terms weakened).
+2. **Gerstner pointedness:** steepness Q default 0.58 (still auto-clamped Σ Q k A ≤ 0.6);
+   spectrum scale ~0.62 → measured sum(Q k A) ≈ 0.24.
+3. **Viscous sheen:** `slopeVarianceBase` lowered to 0.0006; near-camera soft sun path / sky-halo
+   wash killed so glitter comes from GGX on real ripple normals.
+4. **Horizon bands / blobs / near sun smear (Problem 2):** earlier mesh→far fade (start 0.38),
+   wider horizon fog, stronger distance σ²; heavier Fresnel flat bias; near-sun sky reflection
+   dimmed so the lower-left diagonal wash is not a smooth gold disc.
+5. **CLI:** `--series <prefix> --series-times 0,0.1,0.2,0.5` saves `prefix_t0.png`, `_t01.png`, …
+
+### Screenshots (honest)
+- `ocean_fix3.png` (reference): navy open water, sun glitter column, short lantern streaks.
+  Near-camera lower-left sun wash is clearly dimmer than `ocean_fix2` (LL mean luminance
+  ~40 vs ~68; bright fraction down). Small-scale normals evolve (see motion_*). A soft
+  dark→warm falloff can still follow large swells beside the glitter path; not a hard puddle
+  edge. No Step-2 waffle / contour-line return in this view.
+- `ocean_fix3_high.png`: horizon in view; far horizontal band energy matches fix2 (~2.6);
+  short lantern streaks; lower-left smear reduced (~30 vs ~59 mean lum). High-pass detail +
+  early far fade reduce blotchy patches vs fix2; a faint residual mottling can still appear
+  in dark near water under this angle.
+- `ocean_fix3_close.png`: hero lantern with a short local reflection smear; near water darker
+  navy with visible small-scale normal chop; no orphan full-height streak columns.
+- `motion_t0.png` / `motion_t01.png` / `motion_t02.png` / `motion_t05.png`: same reference
+  camera at t ≈ 0 / 0.1 / 0.2 / 0.5 s. Open-water crop mean |ΔRGB| ≈ 15 (0.1 s) and ≈ 29
+  (0.5 s) — ripples change shape, not a rigid translate.
+- Finals: `ocean_after.png` / `ocean_after_high.png` (= fix3); `m9.png` refreshed.
+
+### Measurements (Apple M4, Release, hidden, vsync off, 1280×720, 200 lanterns)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--screenshot … --frames 600` (fix3 ref) | 10.2 ms | **~98** | warm |
+| `--screenshot … --frames 1200` | ~16 ms | **~62** | throttled clock; still ≥60 |
+| `--wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU ~3.7e-7 m, mesh max ~2.8 mm) |
+| `--splat --ripple-check` (300 frames) | — | — | **PASS** (0 visible error, 1257 pts) |
+
+Kept from prior polish: navy troughs, short lantern streaks, glitter path, horizon fill, iWave.
+Step 5 (full FFT displacement) not started.

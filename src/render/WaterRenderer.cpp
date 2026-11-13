@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <random>
 #include <vector>
@@ -60,84 +61,146 @@ bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r
 }
 
 void WaterRenderer::bakeDetailNormals() {
-    // Tileable "FFT-like" height from integer wave-number sinusoids, then finite-difference slopes.
-    // Stored as RG16F (∂h/∂x, ∂h/∂z) so the water shader can add detail without a height texture.
+    // Dispersive Tessendorf / JONSWAP-like detail: many short waves with ω = √(gk) (+ capillary),
+    // baked as a seamless looping GL_TEXTURE_2D_ARRAY of slope fields. Each mode's ω is quantized
+    // to a multiple of 2π/T so the pattern evolves (no rigid sliding sheet) and loops over T.
     constexpr int N = kDetailSize;
-    std::vector<float> height(static_cast<size_t>(N) * N, 0.0f);
+    constexpr int F = kDetailLayers;
+    constexpr float T = kDetailLoopPeriod;
+    constexpr float tileMeters = 8.0f; // physical size of one UV tile
+    // Keep the tile high-pass: wavelengths ≳ 1.5 m read as blotchy "oil patches" from the high
+    // camera; Gerstner already covers that band.
+    constexpr float minLambda = 0.06f;
+    constexpr float maxLambda = 1.4f;
+    constexpr float gravity = 9.81f;
+    constexpr float capillary = 0.074f; // σ/ρ → ω² = gk + (σ/ρ)k³
+    constexpr float twoPi = 2.0f * kPi;
+    const float dOmega = twoPi / T;
+    const float kScale = twoPi / tileMeters; // |k| = kScale * |n|
+
+    struct Mode {
+        int nx = 0;
+        int nz = 0;
+        float amp = 0.0f;
+        float omega = 0.0f;
+        float phase = 0.0f;
+    };
+
     std::mt19937 rng(0xD07Au);
     auto rand01 = [&rng]() { return static_cast<float>(rng() >> 8) * (1.0f / 16777216.0f); };
 
-    const int components = 56;
-    for (int n = 0; n < components; ++n) {
-        int kx = static_cast<int>(rng() % static_cast<unsigned>(N / 2));
-        int kz = static_cast<int>(rng() % static_cast<unsigned>(N / 2));
-        if (kx == 0 && kz == 0) {
-            kx = 1;
-        }
-        // Random sign so waves travel both ways on the torus.
-        if (rand01() < 0.5f) kx = -kx;
-        if (rand01() < 0.5f) kz = -kz;
-        const float kLen = (2.0f * kPi / static_cast<float>(N)) *
-                          std::sqrt(static_cast<float>(kx * kx + kz * kz));
-        // Phillips-like amplitude: suppress very long and very short modes on the tile.
-        const float L = 18.0f;
-        const float ell = 0.9f;
-        float amp = std::exp(-1.0f / std::max(kLen * L * kLen * L, 1e-4f)) / std::max(kLen * kLen, 1e-5f);
-        amp *= std::exp(-kLen * kLen * ell * ell);
-        amp *= 0.55f + 0.9f * rand01();
-        const float phase = 2.0f * kPi * rand01();
-        for (int j = 0; j < N; ++j) {
-            for (int i = 0; i < N; ++i) {
-                const float theta =
-                    2.0f * kPi *
-                        (static_cast<float>(kx * i + kz * j) / static_cast<float>(N)) +
-                    phase;
-                height[static_cast<size_t>(j * N + i)] += amp * std::sin(theta);
-            }
-        }
+    // Wind along +Z toward the horizon (matches Gerstner wind ≈ 10° from -Z → nearly +Z travel).
+    const float windAngle = glm::radians(10.0f);
+    const glm::vec2 windDir(std::sin(windAngle), -std::cos(windAngle));
+
+    std::vector<Mode> modes;
+    modes.reserve(96);
+    const int attempts = 220;
+    for (int n = 0; n < attempts && static_cast<int>(modes.size()) < 96; ++n) {
+        int nx = static_cast<int>(rng() % static_cast<unsigned>(N / 2));
+        int nz = static_cast<int>(rng() % static_cast<unsigned>(N / 2));
+        if (nx == 0 && nz == 0) nx = 1;
+        if (rand01() < 0.5f) nx = -nx;
+        if (rand01() < 0.5f) nz = -nz;
+
+        const float nLen = std::sqrt(static_cast<float>(nx * nx + nz * nz));
+        const float k = kScale * nLen;
+        const float lambda = twoPi / std::max(k, 1e-5f);
+        if (lambda < minLambda || lambda > maxLambda) continue;
+
+        glm::vec2 kHat(static_cast<float>(nx), static_cast<float>(nz));
+        kHat /= nLen;
+        const float align = glm::dot(kHat, windDir);
+        // Strongly favor down-wind / cross-wind; only a weak opposing remnant (no full reverse sheet).
+        const float dirW = align >= 0.0f ? (0.15f + 0.85f * align * align) : (0.08f * align * align);
+        if (dirW < 1e-4f) continue;
+
+        float omega = std::sqrt(gravity * k + capillary * k * k * k);
+        int ticks = static_cast<int>(std::lround(omega / dOmega));
+        ticks = std::max(ticks, 1);
+        omega = static_cast<float>(ticks) * dOmega;
+
+        // Phillips-like amplitude on the tile, cut long/short extremes, times directional weight.
+        const float Lph = 6.0f;
+        const float ell = 0.12f;
+        float amp = std::exp(-1.0f / std::max((k * Lph) * (k * Lph), 1e-4f)) / std::max(k * k, 1e-5f);
+        amp *= std::exp(-k * k * ell * ell);
+        amp *= dirW * (0.55f + 0.9f * rand01());
+
+        Mode m;
+        m.nx = nx;
+        m.nz = nz;
+        m.amp = amp;
+        m.omega = omega;
+        m.phase = twoPi * rand01();
+        modes.push_back(m);
     }
 
+    std::vector<float> height(static_cast<size_t>(N) * N);
     std::vector<float> slopes(static_cast<size_t>(N) * N * 2);
+    std::vector<float> allLayers(static_cast<size_t>(F) * N * N * 2);
+
     double sumVar = 0.0;
-    for (int j = 0; j < N; ++j) {
-        for (int i = 0; i < N; ++i) {
-            const int i0 = (i - 1 + N) % N;
-            const int i1 = (i + 1) % N;
-            const int j0 = (j - 1 + N) % N;
-            const int j1 = (j + 1) % N;
-            // Derivative in units of height per UV (one tile = 1). World scale is applied in the
-            // shader via the layer's UV frequency.
-            const float dhdu = 0.5f * (height[static_cast<size_t>(j * N + i1)] -
-                                       height[static_cast<size_t>(j * N + i0)]);
-            const float dhdv = 0.5f * (height[static_cast<size_t>(j1 * N + i)] -
-                                       height[static_cast<size_t>(j0 * N + i)]);
-            const size_t o = static_cast<size_t>(j * N + i) * 2;
-            slopes[o] = dhdu;
-            slopes[o + 1] = dhdv;
-            sumVar += 0.5 * (static_cast<double>(dhdu) * dhdu + static_cast<double>(dhdv) * dhdv);
+    for (int f = 0; f < F; ++f) {
+        const float t = (static_cast<float>(f) / static_cast<float>(F)) * T;
+        std::fill(height.begin(), height.end(), 0.0f);
+        for (const Mode& m : modes) {
+            for (int j = 0; j < N; ++j) {
+                for (int i = 0; i < N; ++i) {
+                    const float theta =
+                        twoPi * (static_cast<float>(m.nx * i + m.nz * j) / static_cast<float>(N)) -
+                        m.omega * t + m.phase;
+                    height[static_cast<size_t>(j * N + i)] += m.amp * std::sin(theta);
+                }
+            }
         }
+        for (int j = 0; j < N; ++j) {
+            for (int i = 0; i < N; ++i) {
+                const int i0 = (i - 1 + N) % N;
+                const int i1 = (i + 1) % N;
+                const int j0 = (j - 1 + N) % N;
+                const int j1 = (j + 1) % N;
+                // ∂h/∂u in UV units (one tile = 1). Strength is applied in the shader.
+                const float dhdu = 0.5f * (height[static_cast<size_t>(j * N + i1)] -
+                                           height[static_cast<size_t>(j * N + i0)]);
+                const float dhdv = 0.5f * (height[static_cast<size_t>(j1 * N + i)] -
+                                           height[static_cast<size_t>(j0 * N + i)]);
+                const size_t o = static_cast<size_t>(j * N + i) * 2;
+                slopes[o] = dhdu;
+                slopes[o + 1] = dhdv;
+                sumVar += 0.5 * (static_cast<double>(dhdu) * dhdu + static_cast<double>(dhdv) * dhdv);
+            }
+        }
+        const size_t layerBase = static_cast<size_t>(f) * N * N * 2;
+        std::copy(slopes.begin(), slopes.end(), allLayers.begin() + static_cast<std::ptrdiff_t>(layerBase));
     }
-    detailSlopeVar_ = static_cast<float>(sumVar / static_cast<double>(N * N));
-    // Normalize so mean ½|s|² ≈ 1; Params::detailStrength then sets the visual weight.
+
+    detailSlopeVar_ = static_cast<float>(sumVar / static_cast<double>(F * N * N));
     const float inv = detailSlopeVar_ > 1e-8f ? 1.0f / std::sqrt(detailSlopeVar_) : 1.0f;
-    for (float& s : slopes) s *= inv;
+    for (float& s : allLayers) s *= inv;
     detailSlopeVar_ = 1.0f;
 
     if (!detailNormal_) glGenTextures(1, &detailNormal_);
-    glBindTexture(GL_TEXTURE_2D, detailNormal_);
-    GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, N, N, 0, GL_RG, GL_FLOAT, slopes.data()));
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    // Grazing / stretched UVs on the outer rings otherwise pick a single mip and look blocky.
+    glBindTexture(GL_TEXTURE_2D_ARRAY, detailNormal_);
+    GL_CHECK(glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RG16F, N, N, F, 0, GL_RG, GL_FLOAT, nullptr));
+    for (int f = 0; f < F; ++f) {
+        const size_t layerBase = static_cast<size_t>(f) * N * N * 2;
+        GL_CHECK(glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, f, N, N, 1, GL_RG, GL_FLOAT,
+                                 allLayers.data() + layerBase));
+    }
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    // Layer coordinate is discrete; clamp so blend stays within the array.
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
     if (GLAD_GL_EXT_texture_filter_anisotropic) {
         GLfloat maxAniso = 1.0f;
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maxAniso);
-        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(maxAniso, 8.0f));
+        glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(maxAniso, 8.0f));
     }
-    GL_CHECK(glGenerateMipmap(GL_TEXTURE_2D));
-    glBindTexture(GL_TEXTURE_2D, 0);
+    GL_CHECK(glGenerateMipmap(GL_TEXTURE_2D_ARRAY));
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }
 
 void WaterRenderer::attach(gfx::Shader& shader) { shader.bindUniformBlock("WaveBlock", kWaveBinding); }
@@ -277,26 +340,27 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uReflectWeight", glm::vec2(refl.strength, refl.minFresnel));
     shader_->set("uLightSpec", glm::vec2(lights.waterSpecular, lights.waterShininess));
 
-    // Detail normals: unit 2. Scales/speeds/angles packed for three scrolling layers.
+    // Dispersive detail normals: unit 2 as a looping TEXTURE_2D_ARRAY (no rigid UV scroll).
     shader_->set("uDetailNormal", 2);
     shader_->set("uDetailEnabled", w.detailNormals ? 1 : 0);
     shader_->set("uDetailScales", glm::vec4(w.detailScale0, w.detailScale1, w.detailScale2, w.detailStrength));
-    shader_->set("uDetailSpeeds", glm::vec4(w.detailSpeed0, w.detailSpeed1, w.detailSpeed2, 0.0f));
     shader_->set("uDetailAngles",
                  glm::vec4(glm::radians(w.detailAngle0Deg), glm::radians(w.detailAngle1Deg),
                            glm::radians(w.detailAngle2Deg), 0.0f));
     shader_->set("uDetailFade", glm::vec4(w.detailFadeStart, w.detailFadeEnd, w.detailVariance, detailSlopeVar_));
+    // Loop period is fixed by the bake (ω quantized to 2π/T); Params mirrors it for the UI.
+    shader_->set("uDetailLoop", glm::vec2(kDetailLoopPeriod, static_cast<float>(kDetailLayers)));
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, reflection != 0 ? reflection : noReflection_);
     // Unit 1: ripple height field (extra height in the vertex shader, normal tilt in the fragment).
     ctx.ripples.setUniforms(*shader_, 1, ctx.params.ripples.enabled);
     glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, detailNormal_);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, detailNormal_);
 
     grid_.draw();
     glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);

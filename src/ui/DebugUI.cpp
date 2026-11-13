@@ -123,12 +123,10 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
         ImGui::SliderFloat("Variance to sigma2", &w.detailVariance, 0.0f, 2.0f);
         ImGui::SliderFloat("Fade start", &w.detailFadeStart, 5.0f, 120.0f, "%.0f m");
         ImGui::SliderFloat("Fade end", &w.detailFadeEnd, 20.0f, 400.0f, "%.0f m");
-        ImGui::SliderFloat("Scale 0", &w.detailScale0, 0.05f, 2.0f, "%.2f /m");
-        ImGui::SliderFloat("Scale 1", &w.detailScale1, 0.1f, 4.0f, "%.2f /m");
-        ImGui::SliderFloat("Scale 2", &w.detailScale2, 0.2f, 8.0f, "%.2f /m");
-        ImGui::SliderFloat("Speed 0", &w.detailSpeed0, 0.0f, 0.3f, "%.3f m/s");
-        ImGui::SliderFloat("Speed 1", &w.detailSpeed1, 0.0f, 0.3f, "%.3f m/s");
-        ImGui::SliderFloat("Speed 2", &w.detailSpeed2, 0.0f, 0.3f, "%.3f m/s");
+        ImGui::SliderFloat("Loop period", &w.detailLoopPeriod, 4.0f, 20.0f, "%.1f s");
+        ImGui::SliderFloat("Scale 0", &w.detailScale0, 0.05f, 2.0f, "%.3f /m");
+        ImGui::SliderFloat("Scale 1", &w.detailScale1, 0.0f, 4.0f, "%.3f /m");
+        ImGui::SliderFloat("Scale 2", &w.detailScale2, 0.0f, 8.0f, "%.3f /m");
         ImGui::SliderFloat("Angle 0", &w.detailAngle0Deg, -180.0f, 180.0f, "%.0f deg");
         ImGui::SliderFloat("Angle 1", &w.detailAngle1Deg, -180.0f, 180.0f, "%.0f deg");
         ImGui::SliderFloat("Angle 2", &w.detailAngle2Deg, -180.0f, 180.0f, "%.0f deg");

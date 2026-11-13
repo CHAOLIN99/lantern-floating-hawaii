@@ -70,31 +70,34 @@ vec3 shadeOceanSurface(vec3 worldPos, vec3 n, float filteredSigma2, float detail
 
     float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
     float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
-    float fresnel = mix(Fgeom, Fflat, 0.88);
+    float fresnel = mix(Fgeom, Fflat, 0.93);
     // Mild continuous look-down bias (same as water.frag) — avoid sharp dark puddle patches.
     float lookDown = smoothstep(0.14, 0.65, v.y);
-    fresnel *= mix(1.0, 0.42, lookDown);
-    float distWarm = smoothstep(150.0, 550.0, dist) * 0.15;
+    fresnel *= mix(1.0, 0.34, lookDown);
+    float distWarm = smoothstep(180.0, 650.0, dist) * 0.12;
     fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
     float skySeed = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sky = skyColorRough(normalize(r), discScale, sigma2, uSlopeVar.w, skySeed);
-    float skyDim = mix(0.62, 1.0, smoothstep(180.0, 700.0, dist));
-    sky *= mix(skyDim, 1.0, lookDown * 0.35);
+    float skyDim = mix(0.58, 1.0, smoothstep(200.0, 750.0, dist));
+    sky *= mix(skyDim, 1.0, lookDown * 0.30);
+    float sunAlign = max(dot(normalize(r), uSunDir.xyz), 0.0);
+    float nearSunWash = pow(sunAlign, 5.0) * smoothstep(0.04, 0.30, v.y);
+    sky *= 1.0 - 0.85 * nearSunWash;
 
     vec3 deep = oceanDeepColor(v, dist);
     // SSS lives in the body (not the mirror), so weight by (1 − fresnel).
     vec3 color = mix(deep, sky, fresnel) + crestSubsurface(n, v, worldPos.y) * (1.0 - fresnel) +
                  sunSpecularGGX(n, v, uF0, sigma2, uSunSpec.x, uSunSpec.z);
 
-    // Aerial perspective: exponential fog plus a narrow horizon blend so the sea melts into the
+    // Aerial perspective: exponential fog plus a soft horizon blend so the sea melts into the
     // sky. Fog color is a dimmed/lifted horizon (not the raw hot band) so mid-frame water stays
-    // dark navy instead of a flat orange sheet. Soft smoothstep kills a 1 px bright horizon line.
+    // dark navy instead of a flat orange sheet. Wider smoothstep kills thin horizontal bands.
     vec3 viewDir = -v; // eye → surface
     float fog = 1.0 - exp(-uFogDensity * dist);
     float ang = max(uHorizonFog.y, 1e-4);
-    float horizonMix = smoothstep(-ang, ang * 0.2, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
+    float horizonMix = smoothstep(-ang * 1.5, ang * 0.55, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
     fog = clamp(max(fog, horizonMix), 0.0, 1.0);
     vec3 fogSky = skyFogColor(viewDir);
     vec3 fogLift = skyBase(normalize(vec3(viewDir.x, 0.12, viewDir.z)));

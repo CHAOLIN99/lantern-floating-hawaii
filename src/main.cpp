@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -11,6 +12,8 @@ void printUsage(const char* exe) {
     std::printf("Usage: %s [options]\n"
                 "  --screenshot <file.png>  render --frames frames, save the last one, and exit\n"
                 "  --demo <file.mp4>        record the scripted 75 s M9 demo (needs ffmpeg on PATH) and exit\n"
+                "  --series <prefix>        save PNGs at --series-times as <prefix>_t0.png, _t01.png, …\n"
+                "  --series-times <list>    comma-separated sim seconds (default 0,0.1,0.2,0.5)\n"
                 "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
                 "  --camera <reference|orbit|high|lantern>  start camera (default orbit; lantern follows one\n"
                 "                           lantern near the reference view up close)\n"
@@ -59,6 +62,26 @@ bool parseSize(const char* s, int& w, int& h) {
     return parsePositiveInt(ws.c_str(), w) && parsePositiveInt(x + 1, h);
 }
 
+bool parseSeriesTimes(const char* s, std::vector<float>& out) {
+    out.clear();
+    const char* p = s;
+    while (*p) {
+        char* end = nullptr;
+        const float v = std::strtof(p, &end);
+        if (end == p) return false;
+        if (v < 0.0f) return false;
+        out.push_back(v);
+        p = end;
+        if (*p == ',') {
+            ++p;
+            continue;
+        }
+        if (*p == '\0') break;
+        return false;
+    }
+    return !out.empty();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -73,6 +96,10 @@ int main(int argc, char** argv) {
             opts.screenshotPath = argv[++i];
         } else if (arg == "--demo" && hasValue) {
             opts.demoPath = argv[++i];
+        } else if (arg == "--series" && hasValue) {
+            opts.seriesPrefix = argv[++i];
+        } else if (arg == "--series-times" && hasValue && parseSeriesTimes(argv[i + 1], opts.seriesTimes)) {
+            ++i;
         } else if (arg == "--frames" && hasValue && parsePositiveInt(argv[i + 1], opts.frames)) {
             ++i;
         } else if (arg == "--camera" && hasValue) {

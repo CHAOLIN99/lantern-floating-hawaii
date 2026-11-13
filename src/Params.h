@@ -97,41 +97,36 @@ struct Params {
         // the reference camera, toward the horizon.
         float windDirDeg = 10.0f;
         float spreadDeg = 85.0f; // per-wave directions within ±spread, weighted cos² toward wind
-        float steepness = 0.5f;  // Gerstner Q, lowered automatically so sum(Q k A) ≤ 0.6
+        float steepness = 0.58f; // Gerstner Q (pointed crests); auto-clamped so sum(Q k A) ≤ 0.6
         float minWavelength = 0.6f; // m (log-uniform; finer scales are detail normals only)
         float maxWavelength = 14.0f; // gentle swell from the ~3 m reference camera (no wall crest)
         float minAmplitude = 0.001f; // soft floor after the spectrum (m)
-        float maxAmplitude = 0.09f;  // soft clamp after the spectrum (m)
+        float maxAmplitude = 0.10f;  // soft clamp after the spectrum (m)
         float wavelengthJitter = 0.12f; // random ± fraction applied to each wavelength
         // JONSWAP spectrum → per-wave amplitude (instead of a straight log amplitude ramp).
-        float windSpeed = 4.5f;     // U10, m/s; calm-harbor peak inside 0.6–14 m
-        float jonswapGamma = 3.0f;  // peak enhancement
-        float spectrumScale = 0.55f; // overall energy into Gerstner amplitudes
+        float windSpeed = 4.6f;     // U10, m/s; calm-harbor peak inside 0.6–14 m
+        float jonswapGamma = 3.1f;  // peak enhancement
+        float spectrumScale = 0.62f; // overall energy into Gerstner amplitudes
         // Geometric anti-aliasing: each wave's amplitude fades to 0 between these distances from the
         // camera, measured in multiples of its own wavelength (CPU and GPU use the same fade).
         float fadeStartWavelengths = 10.0f;
         float fadeEndWavelengths = 20.0f;
 
-        // Scrolling detail normals (look only; baked RG16F, not used by CPU buoyancy).
-        // Layers use non-integer scale ratios and large relative rotations so the 256² tile does not
-        // line up into stripes/checks; strength stays low so large Gerstner waves dominate.
-        // On at low strength (post-fix2): anti-tiling rotation/mip/aniso + procedural micro-ripples
-        // keep the surface gently rippled without the Step-2 waffle / contour regressions.
-        // On at low strength with anti-tiling; micro-ripples in water.frag carry most of the chop.
+        // Dispersive detail normals (look only; looping Tessendorf slope array, not CPU buoyancy).
+        // Two non-integer UV scales with large relative rotations; time blends array layers so the
+        // pattern evolves at ω=√(gk) instead of rigidly scrolling (fixes the "floating oil" look).
         bool detailNormals = true;
-        float detailStrength = 0.011f;
-        float detailScale0 = 0.11f; // world-space UV scale, 1/m (tile ~9.1 m)
-        float detailScale1 = 0.31f; // ~2.82× layer 0 (non-integer)
-        float detailScale2 = 0.89f; // ~2.87× layer 1 (non-integer)
-        float detailSpeed0 = 0.018f; // m/s of UV scroll along each layer's direction
-        float detailSpeed1 = 0.033f;
-        float detailSpeed2 = 0.061f;
+        float detailStrength = 0.085f;
+        float detailScale0 = 0.125f; // 1/m — matches 8 m bake tile
+        float detailScale1 = 0.34f;  // ~2.72× layer 0 (non-integer)
+        float detailScale2 = 0.0f;   // off by default (two scales as recommended)
+        float detailLoopPeriod = 10.0f; // seconds; must match bake quantization (2π/T)
         float detailAngle0Deg = 11.0f;  // UV + slope rotation from -Z toward +X
         float detailAngle1Deg = -47.0f; // ~58° from layer 0
-        float detailAngle2Deg = 79.0f;  // ~126° from layer 0 / ~54° from layer 1
-        float detailFadeStart = 12.0f; // m: full detail
-        float detailFadeEnd = 70.0f;   // m: detail gone; variance moves into σ²
-        float detailVariance = 0.35f;  // scales faded detail slope variance into σ²
+        float detailAngle2Deg = 79.0f;  // unused while scale2 == 0
+        float detailFadeStart = 8.0f;  // m: full detail
+        float detailFadeEnd = 48.0f;   // m: fade early so far water cannot waffle / band
+        float detailVariance = 0.60f;  // scales faded detail slope variance into σ²
 
         bool showMarkers = true; // markers from the CPU-vs-GPU check
     } waves;
@@ -432,26 +427,26 @@ struct Params {
         // the old Blinn-Phong powers are kept for the Reset defaults and unused once roughness is on.
         float sunSpecIntensity = 14.0f;
         float sunSpecPower = 900.0f;
-        float sunGlowIntensity = 2.8f;
+        float sunGlowIntensity = 1.15f; // soft path is far-only; near water uses GGX glints
         float sunGlowPower = 40.0f;
 
         // Rough water reflections (Bruneton): filtered Gerstner slope variance → sky blur, wider sun
         // glitter, and mip-blurred planar streaks. Look only; not used by CPU buoyancy.
         // Keep the floor low enough that mid-distance water stays dark navy (not muddy mauve from a
         // huge sky-average cone), but still blur enough to kill thin horizon contour lines.
-        float slopeVarianceBase = 0.0035f;      // microfacet floor from wind (softens dark cells)
-        float slopeVarianceScale = 0.9f;        // scales σ² from footprint-filtered waves
-        float slopeVarianceDistance = 0.000018f; // extra σ² per meter of view distance
-        float skyRoughScale = 2.8f;             // maps √σ² → reflection-cone radius / blend
+        float slopeVarianceBase = 0.0006f;      // tiny floor — unresolved waves supply the rest (no viscous sheen)
+        float slopeVarianceScale = 0.80f;       // scales σ² from footprint-filtered waves
+        float slopeVarianceDistance = 0.000035f; // extra σ² per meter (dissolve far crest bands)
+        float skyRoughScale = 3.0f;             // maps √σ² → reflection-cone radius / blend
         float reflectionMipScale = 6.0f;        // planar textureLod across-streak; along uses denser mip
         float reflectionAniso = 4.0f;           // scales capped vertical streak length (~2 lantern heights)
 
         // Ocean to the horizon (ocean realism Step 3): fullscreen far-water fill + mesh edge fade
         // + aerial fog that melts the sea into the sky's horizon color.
         bool farWater = true;
-        float meshEdgeFadeStart = 0.50f;     // wide blend so mesh/far shading never shows a ring
-        float horizonFogStrength = 0.75f;    // 0..1 extra fog toward the geometric horizon
-        float horizonFogAngleDeg = 3.5f;     // narrow soft join (wide angles flooded mid-water orange)
+        float meshEdgeFadeStart = 0.38f;     // early blend hides nested-ring horizontal bands from high view
+        float horizonFogStrength = 0.92f;    // 0..1 extra fog toward the geometric horizon
+        float horizonFogAngleDeg = 5.5f;     // soft join; kills thin horizontal horizon bands
 
         // Lighting details that sell "real water" (ocean realism Step 4). Look only.
         // Crest SSS: warm/teal transmission on backlit steep faces. Deep color: lighter/greener

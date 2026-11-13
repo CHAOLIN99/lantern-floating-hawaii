@@ -31,6 +31,10 @@ struct AppOptions {
     int windowHeight = 720;
     std::string screenshotPath; // non-empty: render `frames` frames, save the last one, exit
     std::string demoPath;       // non-empty: record the scripted M9 demo MP4 via ffmpeg, then exit
+    // Non-empty: during screenshot/series capture, also save PNGs at --series-times (sim seconds).
+    // Names: <prefix>_t0.png, <prefix>_t01.png, … for 0, 0.1, …
+    std::string seriesPrefix;
+    std::vector<float> seriesTimes; // empty → default 0, 0.1, 0.2, 0.5 when seriesPrefix is set
     int frames = 60;
     StartCamera camera = StartCamera::Orbit;
     bool hideUi = false;

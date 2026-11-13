@@ -70,9 +70,9 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 **Planar reflection** is half-resolution with a clip plane, then a short separable blur, then a mip chain. The water samples it with a modest screen-space normal offset plus a **dense, IGN-jittered anisotropic tap ladder** along screen Y whose half-length is hard-capped to roughly 1.5–3 lantern heights (so streaks stay under their lanterns instead of running to the frame bottom). Higher along-streak mips kill shore-light ghost rows.
 
-**Rough water (ocean realism Step 1 + polish + fix2).** Per-pixel slope variance σ² combines a wind floor, the variance of Gerstner waves filtered out by the footprint AA (Bruneton), micro-ripple / detail fade, and a distance term. That σ² blurs the analytic sky reflection over a small per-pixel-rotated Vogel cone (continuously blended — no hard skip threshold), drives a GGX sun glitter lobe with a soft anisotropic path under the sun, and uses a water Fresnel with a mild look-down body bias so near/mid troughs stay dark navy while warm sky gathers near the horizon. Tunables live under Rendering → Water roughness.
+**Rough water (ocean realism Step 1 + polish + fix3).** Per-pixel slope variance σ² comes mainly from unresolved Gerstner / detail / micro / ripple fade (tiny wind floor) so near water stays crisp instead of a viscous sheen. That σ² blurs the analytic sky reflection over a small per-pixel-rotated Vogel cone, drives a GGX sun glitter lobe (soft anisotropic path is far-only; near water uses GGX on ripple normals), and uses a water Fresnel with a strong flat-water bias so swell faces do not cut dark/orange puddle cells. Tunables live under Rendering → Water roughness.
 
-**Wave spectrum + detail normals (ocean realism Step 2 + polish + fix2).** The Gerstner set uses JONSWAP amplitudes and a wide cos² wind lobe (default calm-harbor band ~0.6–14 m) so crests are not a few repeating parallel ridges. A 256² RG16F detail-normal map is baked at startup with mipmaps and anisotropic filtering; three layers use rotated UVs, non-integer scale ratios, and large relative angles at **low default strength**. Look-only short Gerstner micro-ripples in the water fragment shader add small-scale chop without a tiling bake. Controls live under Waves → JONSWAP / Detail normals.
+**Wave spectrum + dispersive detail (ocean realism Step 2 + fix3).** The Gerstner set uses JONSWAP amplitudes, a wide cos² wind lobe, and slightly higher Q for pointed crests (auto-clamped so Σ Q k A ≤ 0.6). Small-scale detail is a **looping Tessendorf slope array** (128² × 48 layers, ω = √(g k) quantized to 2π/T) sampled at two rotated non-integer scales — the pattern evolves instead of rigidly scrolling. Look-only micro-ripples in the water fragment shader also use ω = √(g k). Controls live under Waves → JONSWAP / Detail normals. Motion frames: `--series <prefix> --series-times 0,0.1,0.2,0.5`.
 
 **Horizon fill (ocean realism Step 3 + polish).** A fullscreen far-water pass ray-intersects y = 0 beyond the mesh; the mesh fades into that shade over a wide outer band. Shared shading blends geometric Fresnel toward flat-water Fresnel so swell faces do not cut a hard dark/orange seam. Narrow aerial fog with a lifted/dimmed fog color melts the sea into the sky without flooding mid-frame orange. Controls live under Rendering → Horizon fill.
 
@@ -88,13 +88,13 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 ## 6. Performance
 
-Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–4, review polish, Step 6 (iWave), and post-fix2:
+Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–4, Step 6 (iWave), fix2, and fix3 (dispersive detail):
 
 | Lanterns | Fire + smoke (alive) | Far glow | Avg frame | FPS |
 |---:|---:|---:|---:|---:|
-| 200 (default, warm, `--screenshot … --frames 600`) | ~2,400 | 80 | 11.0 ms | **~90** |
+| 200 (default, warm, `--screenshot … --frames 600`) | ~2,400 | 80 | 10.2 ms | **~98** |
 
-With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); warm defaults sit around **~90 FPS** at the target resolution. Absolute GPU timers on this machine still jump between a fast and a slow clock state; warm measured runs stay above 60 FPS at 1280×720. `--wave-check` / `--ripple-check` PASS.
+With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); warm defaults sit around **~98 FPS** at the target resolution. Absolute GPU timers on this machine still jump between a fast and a slow clock state; warm measured runs stay above 60 FPS at 1280×720. `--wave-check` / `--ripple-check` PASS.
 
 CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms per frame (two fixed steps), inside the 3 ms sim budget. Containment culls are ~0–3 particles over a 10 s run at defaults (≪ 1 % of emitted).
 
@@ -104,9 +104,9 @@ CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms 
 
 **Matches.** Low camera over dark water; orange horizon under a dusky cloud band; dark shoreline with city lights on the right; many warm cube lanterns denser toward the horizon; paper glowing from inside; short vertical reflection streaks under lanterns; soft bloom on lanterns and sun; gently rippled near water.
 
-**Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path and from the high view. A soft dark/warm falloff can still follow large swell faces beside the glitter path. Fire is omitted from the reflection pass (paper glow carries it). Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
+**Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path and from the high view. A soft dark/warm falloff can still follow large swell faces beside the glitter path. Near-camera sun glitter is broken into glints more than in fix2 but can still read soft where sky halo remains. Fire is omitted from the reflection pass (paper glow carries it). Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
 
-**Stretch / future work**: ocean realism Step 5 (optional FFT for small/medium scales), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
+**Stretch / future work**: ocean realism Step 5 (optional full FFT displacement for medium scales), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
 
 ---
 

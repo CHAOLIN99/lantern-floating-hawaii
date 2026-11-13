@@ -46,6 +46,7 @@ void main() {
 
     vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0), 0.0);
     float dist = length(uCameraPos - worldPos);
-    float detailSigma2 = min(1.5 * smoothstep(80.0, 220.0, dist), 0.08);
+    // Smooth far roughness ramp — avoid a step that reads as horizontal bands near the horizon.
+    float detailSigma2 = min(1.2 * smoothstep(100.0, 320.0, dist), 0.06);
     fragColor = vec4(shadeOceanSurface(worldPos, nv.xyz, nv.w, detailSigma2, aaExtra, uReflectionSunScale), 1.0);
 }

@@ -22,7 +22,9 @@ namespace render {
 class WaterRenderer {
 public:
     static constexpr GLuint kWaveBinding = 1;
-    static constexpr int kDetailSize = 256; // baked tileable detail-normal texture (RG16F)
+    static constexpr int kDetailSize = 128;   // Tessendorf slope tile (RG16F)
+    static constexpr int kDetailLayers = 48;  // looping animation frames
+    static constexpr float kDetailLoopPeriod = 10.0f; // seconds; ω quantized to 2π/T
 
     WaterRenderer() = default;
     ~WaterRenderer();
@@ -50,6 +52,8 @@ public:
     int vertexCount() const { return vertexCount_; }
     int triangleCount() const { return triangleCount_; }
     float detailSlopeVariance() const { return detailSlopeVar_; } // mean ½|s|² of the baked map
+    float detailLoopPeriod() const { return kDetailLoopPeriod; }
+    int detailLayerCount() const { return kDetailLayers; }
 
 private:
     void buildGrid(const Params::Rendering& r);
@@ -58,7 +62,7 @@ private:
 
     GLuint ubo_ = 0;
     GLuint noReflection_ = 0; // 1x1 transparent texture
-    GLuint detailNormal_ = 0; // 256² RG16F tileable slopes
+    GLuint detailNormal_ = 0; // 128² × layers RG16F looping slope field (TEXTURE_2D_ARRAY)
     float detailSlopeVar_ = 0.0f;
     gfx::Mesh grid_;
     gfx::Shader* shader_ = nullptr;

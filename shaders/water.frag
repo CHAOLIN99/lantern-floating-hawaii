@@ -24,32 +24,39 @@ uniform vec4 uReflectMip; // x: across mip scale, y: aniso vertical stretch, zw 
 
 uniform vec2 uLightSpec;
 
-uniform sampler2D uDetailNormal;
+uniform sampler2DArray uDetailNormal;
 uniform int uDetailEnabled;
 uniform vec4 uDetailScales;
-uniform vec4 uDetailSpeeds;
 uniform vec4 uDetailAngles;
 uniform vec4 uDetailFade;
+uniform vec2 uDetailLoop; // x: period (s), y: layer count
 
 uniform vec2 uCenter;
 uniform float uWaterHalfSize;
 
 out vec4 fragColor;
 
-// Sample the baked slope map in a rotated UV frame, then rotate the slope back to world XZ.
-// Rotating each layer independently stops the 256² tile from lining up into a grid.
-// textureGrad uses the rotated footprints so mip/aniso pick correctly on coarse outer rings.
-vec2 detailLayerSlope(float scale, float speed, float angle, float t) {
+// Sample the looping dispersive slope field in a rotated UV frame. Time selects neighbouring
+// array layers (quantized Tessendorf animation); there is no rigid UV scroll — the pattern
+// evolves because each wavelength runs at its own ω = √(gk).
+vec2 detailLayerSlope(float scale, float angle, float t) {
     float c = cos(angle);
     float s = sin(angle);
     vec2 p = vWorldPos.xz * scale;
     vec2 uv = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-    uv += vec2(sin(angle), -cos(angle)) * (speed * scale * t);
-    vec2 dPdx = dFdx(vWorldPos.xz) * scale;
-    vec2 dPdy = dFdy(vWorldPos.xz) * scale;
-    vec2 duvdx = vec2(c * dPdx.x - s * dPdx.y, s * dPdx.x + c * dPdx.y);
-    vec2 duvdy = vec2(c * dPdy.x - s * dPdy.y, s * dPdy.x + c * dPdy.y);
-    vec2 local = textureGrad(uDetailNormal, uv, duvdx, duvdy).rg;
+
+    float period = max(uDetailLoop.x, 1e-3);
+    float layers = max(uDetailLoop.y, 2.0);
+    float phase = fract(t / period) * layers;
+    float layer0 = floor(phase);
+    float layer1 = mod(layer0 + 1.0, layers);
+    float frac = fract(phase);
+
+    // Implicit derivatives: layer index is uniform across a pixel quad, so mip follows UV.
+    // (textureGrad on 2D arrays has been unreliable on Apple's GL.)
+    vec2 a = texture(uDetailNormal, vec3(uv, layer0)).rg;
+    vec2 b = texture(uDetailNormal, vec3(uv, layer1)).rg;
+    vec2 local = mix(a, b, frac);
     return vec2(c * local.x + s * local.y, -s * local.x + c * local.y);
 }
 
@@ -75,26 +82,41 @@ void main() {
         rippleSigma2 = 0.5 * dot(rgFull, rgFull) * lost;
     }
 
-    // Look-only micro-ripples (short Gerstner-like slopes). Breaks glassy mirror faces without
-    // depending on the 256² detail bake; diverse dirs + AA fade avoid stripes / waffle.
+    // Look-only micro-ripples with deep-water dispersion ω = √(g k). Directions stay near the
+    // wind (+Z travel); no full-strength reverse wave. Faded variance feeds σ² when unresolved.
     float microSigma2 = 0.0;
     {
-        float microKeep = 1.0 - smoothstep(0.06, 0.32, footprint);
-        microKeep *= 1.0 - smoothstep(35.0, 110.0, dist);
+        float microKeep = 1.0 - smoothstep(0.05, 0.28, footprint);
+        microKeep *= 1.0 - smoothstep(40.0, 130.0, dist);
         vec2 ms = vec2(0.0);
-        // h = A sin(k·x − ωt) → slope = A k cos(...) · D; keep A k modest (~0.03–0.06).
+        // h = A sin(k·x − ωt) → slope = A k cos(...) · D; ω = √(9.81 k).
+        // Eight short waves, mostly down-wind; weak cross terms only.
         vec2 d0 = normalize(vec2(0.92, 0.25));
-        vec2 d1 = normalize(vec2(-0.35, 0.94));
-        vec2 d2 = normalize(vec2(0.55, -0.84));
-        vec2 d3 = normalize(vec2(-0.78, -0.62));
-        float p0 = dot(vWorldPos.xz, d0) * 6.8 - uTime * 1.9;
-        float p1 = dot(vWorldPos.xz, d1) * 10.6 - uTime * 2.7;
-        float p2 = dot(vWorldPos.xz, d2) * 16.2 + uTime * 3.4;
-        float p3 = dot(vWorldPos.xz, d3) * 23.0 - uTime * 4.1;
-        ms += d0 * (0.062 * cos(p0));
-        ms += d1 * (0.048 * cos(p1));
-        ms += d2 * (0.036 * cos(p2));
-        ms += d3 * (0.026 * cos(p3));
+        vec2 d1 = normalize(vec2(-0.20, 0.98));
+        vec2 d2 = normalize(vec2(0.70, -0.71));
+        vec2 d3 = normalize(vec2(-0.55, 0.84));
+        vec2 d4 = normalize(vec2(0.40, 0.92));
+        vec2 d5 = normalize(vec2(-0.88, 0.47));
+        vec2 d6 = normalize(vec2(0.15, -0.99));
+        vec2 d7 = normalize(vec2(0.98, -0.20));
+        float k0 = 6.8, k1 = 10.6, k2 = 16.2, k3 = 23.0;
+        float k4 = 31.0, k5 = 42.0, k6 = 12.4, k7 = 19.5;
+        float p0 = dot(vWorldPos.xz, d0) * k0 - uTime * sqrt(9.81 * k0);
+        float p1 = dot(vWorldPos.xz, d1) * k1 - uTime * sqrt(9.81 * k1);
+        float p2 = dot(vWorldPos.xz, d2) * k2 - uTime * sqrt(9.81 * k2);
+        float p3 = dot(vWorldPos.xz, d3) * k3 - uTime * sqrt(9.81 * k3);
+        float p4 = dot(vWorldPos.xz, d4) * k4 - uTime * sqrt(9.81 * k4);
+        float p5 = dot(vWorldPos.xz, d5) * k5 - uTime * sqrt(9.81 * k5);
+        float p6 = dot(vWorldPos.xz, d6) * k6 - uTime * sqrt(9.81 * k6);
+        float p7 = dot(vWorldPos.xz, d7) * k7 - uTime * sqrt(9.81 * k7);
+        ms += d0 * (0.072 * cos(p0));
+        ms += d1 * (0.058 * cos(p1));
+        ms += d2 * (0.022 * cos(p2)); // weaker cross / upwind
+        ms += d3 * (0.040 * cos(p3));
+        ms += d4 * (0.034 * cos(p4));
+        ms += d5 * (0.016 * cos(p5));
+        ms += d6 * (0.018 * cos(p6));
+        ms += d7 * (0.048 * cos(p7));
         n = normalize(n - vec3(ms.x, 0.0, ms.y) * microKeep);
         microSigma2 = 0.5 * dot(ms, ms) * (1.0 - microKeep);
     }
@@ -102,20 +124,23 @@ void main() {
     float detailSigma2 = 0.0;
     if (uDetailEnabled == 1) {
         float distKeep = 1.0 - smoothstep(uDetailFade.x, uDetailFade.y, dist);
-        // Soft near-camera falloff so the largest waves dominate close up (photo look).
-        float nearKeep = smoothstep(1.5, 8.0, dist);
+        // Keep detail strong on near water so ripples make crisp glints (not a viscous blur).
+        float nearKeep = smoothstep(0.4, 2.5, dist);
         float strength = uDetailScales.w * nearKeep;
         vec2 slope = vec2(0.0);
         float layerVar = uDetailFade.w;
+        // Two non-integer scales with different rotations (third scale kept for UI but optional).
+        int layerCount = uDetailScales.z > 1e-4 ? 3 : 2;
         for (int i = 0; i < 3; ++i) {
+            if (i >= layerCount) break;
             float scale = uDetailScales[i];
-            float speed = uDetailSpeeds[i];
+            if (scale < 1e-5) continue;
             float angle = uDetailAngles[i];
             float cellsPerPixel = footprint * scale;
             // Fade earlier so coarse outer-ring triangles never show a blocky texel grid.
             float footKeep = 1.0 - smoothstep(0.12, 0.35, cellsPerPixel);
             float keep = distKeep * footKeep;
-            vec2 s = detailLayerSlope(scale, speed, angle, uTime) * strength;
+            vec2 s = detailLayerSlope(scale, angle, uTime) * strength;
             slope += s * keep;
             detailSigma2 += 0.5 * layerVar * strength * strength * (1.0 - keep);
         }
@@ -123,6 +148,8 @@ void main() {
         detailSigma2 *= uDetailFade.z;
     }
 
+    // Slope variance from unresolved real waves only — keep the constant floor tiny so near
+    // water shows crisp moving glints instead of a viscous blurred sheen.
     float sigma2 =
         max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + rippleSigma2 + microSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = applySpecularAa(n, min(sigma2, 0.12));
@@ -132,10 +159,10 @@ void main() {
     float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
     float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
     // Heavy flat bias: large Gerstner faces must not paint dark/warm "puddle" cells.
-    float fresnel = mix(Fgeom, Fflat, 0.88);
+    float fresnel = mix(Fgeom, Fflat, 0.93);
     float lookDown = smoothstep(0.14, 0.65, v.y);
-    fresnel *= mix(1.0, 0.42, lookDown);
-    float distWarm = smoothstep(150.0, 550.0, dist) * 0.15;
+    fresnel *= mix(1.0, 0.34, lookDown);
+    float distWarm = smoothstep(180.0, 650.0, dist) * 0.12;
     fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
@@ -143,8 +170,13 @@ void main() {
     vec3 sky = skyColorRough(normalize(r), uReflectionSunScale, sigma2, uSlopeVar.w, skySeed);
     // Mid-distance sky reflection was too hot (flat orange band / seam). Keep near cool and let
     // horizon fog restore the warm join at true distance.
-    float skyDim = mix(0.62, 1.0, smoothstep(180.0, 700.0, dist));
-    sky *= mix(skyDim, 1.0, lookDown * 0.35);
+    float skyDim = mix(0.58, 1.0, smoothstep(200.0, 750.0, dist));
+    sky *= mix(skyDim, 1.0, lookDown * 0.30);
+    // Near water: the analytic sun halo in the sky reflection paints a diagonal gold smear.
+    // Glitter there should come from GGX on ripple normals, not a smooth sky disc wash.
+    float sunAlign = max(dot(normalize(r), uSunDir.xyz), 0.0);
+    float nearSunWash = pow(sunAlign, 5.0) * smoothstep(0.04, 0.30, v.y);
+    sky *= 1.0 - 0.85 * nearSunWash;
     vec3 objects = vec3(0.0);
     if (uReflectionEnabled == 1) {
         // Anisotropic planar reflection: dense jittered taps along screen Y so the blur is smooth
@@ -201,7 +233,8 @@ void main() {
     vec3 viewDir = -v;
     float fog = 1.0 - exp(-uFogDensity * dist);
     float ang = max(uHorizonFog.y, 1e-4);
-    float horizonMix = smoothstep(-ang, ang * 0.2, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
+    // Wider, softer horizon join kills thin horizontal contour bands near the geometric horizon.
+    float horizonMix = smoothstep(-ang * 1.5, ang * 0.55, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
     fog = clamp(max(fog, horizonMix), 0.0, 1.0);
     vec3 fogSky = skyFogColor(viewDir);
     vec3 fogLift = skyBase(normalize(vec3(viewDir.x, 0.12, viewDir.z)));
