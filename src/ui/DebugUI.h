@@ -8,6 +8,12 @@
 namespace gfx {
 class Camera;
 }
+namespace sim {
+class WaveModel;
+}
+namespace render {
+struct WaveCheckResult;
+}
 
 struct FrameStats {
     static constexpr int kHistory = 120;
@@ -21,6 +27,8 @@ struct FrameStats {
     float sceneGpuMs = 0.0f; // smoothed GPU time of the HDR scene pass
     float postGpuMs = 0.0f;  // smoothed GPU time of bloom + tone mapping
     int drawCalls = 0;
+    int waterVertices = 0;
+    int waterTriangles = 0;
     int framebufferW = 0, framebufferH = 0;
     int windowW = 0, windowH = 0;
     std::array<float, kHistory> frameMsHistory{};
@@ -39,10 +47,12 @@ struct UiActions {
     bool resetOrbitCamera = false;
     bool toggleCameraMode = false;
     bool saveScreenshot = false;
+    bool runWaveCheck = false;
+    bool clearWaveCheck = false;
 };
 
 class DebugUI {
 public:
-    void draw(Params& params, const FrameStats& stats, const gfx::Camera& camera,
-              const std::string& shaderStatus, UiActions& actions);
+    void draw(Params& params, const FrameStats& stats, const gfx::Camera& camera, const sim::WaveModel& waves,
+              const render::WaveCheckResult& waveCheck, const std::string& shaderStatus, UiActions& actions);
 };

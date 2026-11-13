@@ -3,6 +3,7 @@
 #include "Params.h"
 #include "gfx/Camera.h"
 #include "render/Renderer.h"
+#include "sim/WaveModel.h"
 #include "ui/DebugUI.h"
 
 #include <memory>
@@ -21,6 +22,7 @@ struct AppOptions {
     int frames = 60;
     bool referenceCamera = false;
     bool hideUi = false;
+    bool waveCheck = false; // screenshot mode: run the CPU-vs-GPU wave check on the last frame
 };
 
 class App {
@@ -43,6 +45,7 @@ private:
     void applyOrbitCamera();
 
     void processInput(float realDt);
+    void updateWaves();
     void advanceSimulation(double frameDt);
     void stepSimulation(double dt);
     void render();
@@ -57,6 +60,7 @@ private:
     AppOptions options_;
     Params params_;
     gfx::Camera camera_;
+    sim::WaveModel waves_;
     DebugUI ui_;
     FrameStats stats_;
 

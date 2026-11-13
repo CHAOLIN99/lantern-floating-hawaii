@@ -1,7 +1,11 @@
 #pragma once
 
+#include "Params.h"
 #include "gfx/Mesh.h"
 #include "render/RenderContext.h"
+#include "sim/WaveModel.h"
+
+#include <glad/gl.h>
 
 namespace gfx {
 class Shader;
@@ -10,16 +14,47 @@ class ShaderLibrary;
 
 namespace render {
 
-// Flat water plane at y = 0 that follows the camera, shaded with a Fresnel blend of deep-water
-// color and the reflected procedural sky, plus fog toward the horizon.
+// Gerstner ocean surface. Owns the WaveBlock uniform buffer (used by every shader that includes
+// common/waves.glsl) and a camera-centered grid: a fine inner patch, snapped to its cell size so
+// vertices stay fixed in world space, surrounded by nested square rings that share the patch's
+// boundary vertices (no T-junctions) and grow geometrically out to the horizon.
 class WaterRenderer {
 public:
-    bool init(gfx::ShaderLibrary& shaders);
+    static constexpr GLuint kWaveBinding = 1;
+
+    WaterRenderer() = default;
+    ~WaterRenderer();
+    WaterRenderer(const WaterRenderer&) = delete;
+    WaterRenderer& operator=(const WaterRenderer&) = delete;
+
+    bool init(gfx::ShaderLibrary& shaders, const Params::Rendering& r);
+    // Uploads this frame's wave block; call before any pass that includes common/waves.glsl.
+    void uploadWaves(const sim::WaveBlock& block);
+    // Rebuilds the grid first if its layout parameters changed. Returns the draw-call count.
     int draw(const RenderContext& ctx);
+    // Draws the same grid (same center and vertex shader input) with another program that uses
+    // water.vert; the caller has bound `shader` and set its uViewProj.
+    void drawSurface(gfx::Shader& shader, const RenderContext& ctx) const;
+
+    // Connects a shader that includes common/waves.glsl to the WaveBlock binding point.
+    static void attach(gfx::Shader& shader);
+
+    int vertexCount() const { return vertexCount_; }
+    int triangleCount() const { return triangleCount_; }
 
 private:
-    gfx::Mesh quad_;
+    void buildGrid(const Params::Rendering& r);
+    static glm::vec2 gridCenter(const RenderContext& ctx);
+
+    GLuint ubo_ = 0;
+    gfx::Mesh grid_;
     gfx::Shader* shader_ = nullptr;
+    float builtCell_ = 0.0f;
+    int builtInner_ = 0;
+    float builtStretch_ = 0.0f;
+    float builtHalfSize_ = 0.0f;
+    int vertexCount_ = 0;
+    int triangleCount_ = 0;
 };
 
 } // namespace render

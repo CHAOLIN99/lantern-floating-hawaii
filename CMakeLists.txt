@@ -77,11 +77,14 @@ add_executable(lanterns
     src/gfx/GpuTimer.cpp
     src/gfx/Screenshot.cpp
     src/render/DebugGridRenderer.cpp
+    src/render/DebugLines.cpp
     src/render/PostProcess.cpp
     src/render/Renderer.cpp
     src/render/ShorelineRenderer.cpp
     src/render/SkyRenderer.cpp
     src/render/WaterRenderer.cpp
+    src/render/WaveCheck.cpp
+    src/sim/WaveModel.cpp
     src/ui/DebugUI.cpp)
 
 target_include_directories(lanterns PRIVATE src)

@@ -4,11 +4,16 @@
 
 #include <glm/glm.hpp>
 
+namespace sim {
+class WaveModel;
+}
+
 namespace render {
 
 // Per-frame inputs shared by all scene renderers.
 struct RenderContext {
     const Params& params;
+    const sim::WaveModel& waves; // origin already set to this frame's camera XZ
     glm::mat4 view;
     glm::mat4 proj;
     glm::mat4 viewProj;

@@ -135,6 +135,8 @@ int App::run() {
 
         glfwPollEvents();
         processInput(static_cast<float>(realDt));
+        updateWaves();
+        if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
         advanceSimulation(capture ? kScreenshotFrameDt : std::min(realDt, kMaxFrameDt));
         updateFrameStats(realDt);
 
@@ -167,6 +169,16 @@ int App::run() {
             std::printf("[GPU] scene %.3f ms, post %.3f ms, %d draw calls\n", rs.sceneGpuMs, rs.postGpuMs,
                         rs.drawCalls);
             std::printf("[Sim] %lld fixed steps, sim time %.3f s\n", stats_.totalSteps, stats_.simTime);
+            std::printf("[Water] grid %d vertices, %d triangles; %zu waves, sum(Q k A) = %.3f\n", rs.waterVertices,
+                        rs.waterTriangles, waves_.waves().size(), waves_.steepnessSum());
+            if (options_.waveCheck) {
+                const render::WaveCheckResult& w = renderer_->waveCheckResult();
+                std::printf("[WaveCheck] %s: %d points, CPU vs GPU max %.2e m; vs rendered mesh: %d covered, "
+                            "max %.4f m, mean %.4f m; search residual max %.2e m\n",
+                            w.passed() ? "PASS" : "FAIL", w.points, w.maxGpuError, w.meshPoints,
+                            w.maxMeshError, w.meanMeshError, w.maxResidual);
+                if (!w.passed()) exitCode = 3;
+            }
             glReadBuffer(GL_BACK);
             if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
             break;
@@ -216,6 +228,13 @@ void App::processInput(float realDt) {
     }
 }
 
+// Regenerates the waves if their parameters changed and centers the fade on the current camera.
+void App::updateWaves() {
+    waves_.configure(params_.waves);
+    const glm::vec3 cam = camera_.position();
+    waves_.setOrigin(glm::vec2(cam.x, cam.z));
+}
+
 void App::advanceSimulation(double frameDt) {
     stats_.substeps = 0;
     stats_.simMs = 0.0f;
@@ -260,7 +279,7 @@ void App::render() {
     camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
     const glm::mat4 view = camera_.view();
     const glm::mat4 proj = camera_.projection();
-    const render::RenderContext ctx{params_, view, proj, proj * view, camera_.position(),
+    const render::RenderContext ctx{params_, waves_, view, proj, proj * view, camera_.position(),
                                     static_cast<float>(stats_.simTime), fbW, fbH};
     renderer_->render(ctx);
 
@@ -268,6 +287,8 @@ void App::render() {
     stats_.sceneGpuMs = rs.sceneGpuMs;
     stats_.postGpuMs = rs.postGpuMs;
     stats_.drawCalls = rs.drawCalls;
+    stats_.waterVertices = rs.waterVertices;
+    stats_.waterTriangles = rs.waterTriangles;
 }
 
 void App::drawUi() {
@@ -276,7 +297,7 @@ void App::drawUi() {
     ImGui::NewFrame();
 
     UiActions actions;
-    if (showUi_) ui_.draw(params_, stats_, camera_, shaderStatus_, actions);
+    if (showUi_) ui_.draw(params_, stats_, camera_, waves_, renderer_->waveCheckResult(), shaderStatus_, actions);
 
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -294,6 +315,8 @@ void App::handleUiActions(const UiActions& a) {
         camera_.setMode(camera_.mode() == gfx::CameraMode::Orbit ? gfx::CameraMode::Fly : gfx::CameraMode::Orbit);
     }
     if (a.saveScreenshot) screenshotRequested_ = true;
+    if (a.runWaveCheck) renderer_->requestWaveCheck();
+    if (a.clearWaveCheck) renderer_->clearWaveCheck();
 }
 
 void App::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {

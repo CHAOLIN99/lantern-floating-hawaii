@@ -43,15 +43,22 @@ vec3 skyBase(vec3 dir) {
 }
 
 // Cloud color in rgb and coverage in a.
+// Filtered by the screen-space change of `dir`, so the clouds seen in the wavy water reflection
+// (where neighboring pixels can look in very different directions) do not alias.
 vec4 skyClouds(vec3 dir) {
     float el = skyElevation(dir);
-    float band = smoothstep(uCloudBand.x, uCloudBand.x + uCloudBand.z, el) *
-                 (1.0 - smoothstep(uCloudBand.y - uCloudBand.w, uCloudBand.y, el));
-    if (band <= 0.0) return vec4(0.0);
-
     // Project onto a flat cloud layer; the curvature offset keeps it finite near the horizon.
     vec2 uv = dir.xz / (max(dir.y, 0.0) + uCloudShape.y) * uCloudShape.x + vec2(uCloudShape.w, 0.0);
-    float n = fbm2(uv);
+    // Footprints are taken before any branch: derivatives need uniform control flow.
+    float elWidth = fwidth(el);
+    vec2 uvWidth = fwidth(uv);
+    float uvFootprint = max(uvWidth.x, uvWidth.y);
+
+    float band = smoothstep(uCloudBand.x - elWidth, uCloudBand.x + uCloudBand.z + elWidth, el) *
+                 (1.0 - smoothstep(uCloudBand.y - uCloudBand.w - elWidth, uCloudBand.y + elWidth, el));
+    if (band <= 0.0) return vec4(0.0);
+
+    float n = fbm2(uv, uvFootprint);
     float threshold = 1.0 - uCloudMisc.y;
     float density = smoothstep(threshold, threshold + uCloudShape.z, n) * band;
 

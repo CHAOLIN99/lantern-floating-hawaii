@@ -176,3 +176,148 @@ These numbers are at Retina resolution, about 4× the pixels of the 1280×720 ta
   (80, 67, 65) vs. render (≈ 55, 45, 43) at the corners. Lower water: dark blue in both. Dark shore on the right
   above the horizon line in both. ✔
 - `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔
+
+## M2 — Gerstner ocean (2026-11-12)
+
+### What was done
+- **`sim::WaveModel`** (`src/sim/WaveModel.*`) and **`shaders/common/waves.glsl`** implement the same
+  Gerstner sum (§5.1). Each file names its twin at the top, and every GLSL function names the C++ function it
+  mirrors (`waveDistanceFade` ↔ `fade`, `gerstnerDisplace` ↔ `displace`, `gerstnerNormal` ↔ `normal`,
+  `gerstnerFindRest` ↔ the search in `sample`). The parameters go to the GPU as one std140 **`WaveBlock` UBO**
+  (binding 1, `sim::WaveBlock` mirrors it with a `static_assert` on its size), uploaded once per frame by
+  `WaterRenderer`.
+  - Wave set: `Params::Waves` (count 1–16, default 8; seed; amplitude and wavelength scale; wind direction and
+    ±spread; steepness Q; wavelength range 0.6–12 m; amplitude range 0.01–0.12 m; ±15 % wavelength jitter).
+    Wavelengths are spaced evenly in log scale, and amplitudes follow the same log curve, so the shortest wave
+    gets 0.01 m and the longest 0.12 m. Deep-water dispersion ω = √(g k). The set is regenerated only when a
+    parameter changes.
+  - Q is lowered automatically when Σ Q k A would exceed 0.9 (the panel shows the sum and whether Q was
+    clamped). Default: Σ Q k A = 0.396.
+  - `WaveModel::sample(worldXZ, t)` does the 3-step rest-position search from §5.1 and returns height,
+    analytic normal, rest position, and the remaining horizontal miss (max seen: 0.5 mm).
+  - The normal is the exact cross product of the analytic tangents ∂P/∂z₀ × ∂P/∂x₀, on both sides (no finite
+    differences).
+- **Water mesh** (`WaterRenderer`): one indexed draw.
+  - Inner patch: 256 × 256 cells of 0.25 m (±32 m). The grid center is snapped to the cell size, so these
+    vertices stay at fixed world positions while the camera moves (no swimming).
+  - Outer rings: the patch's boundary loop (1024 vertices) is reused as ring 0. Each further ring is that loop
+    scaled up geometrically, out to the 4 km half-size. Because the rings share the patch's boundary vertices,
+    there are no T-junctions or cracks, and no transition morphing is needed. The radial step is 1.5× the
+    tangential spacing.
+  - Total: 491,009 vertices and 980,992 triangles. Cell size, inner cell count, ring stretch, and half-size
+    are in the panel and rebuild the mesh. A wireframe toggle shows the layout.
+- **Distance fade** (§5.1 "fade the wave amplitude to 0 with distance"): each wave's amplitude fades out
+  between 10 and 20 of *its own* wavelengths from the camera. The 0.6 m waves leave the geometry by 12 m; the
+  12 m swell stays until 120 m and is gone by 240 m. The fade is part of the shared wave function, so the CPU
+  and GPU heights agree everywhere, not just near the camera.
+- **Shading** (`water.frag`, new `common/lighting.glsl`):
+  - The normal is evaluated per pixel at the interpolated rest position, so detail is not limited by the mesh.
+  - Distant waves stay in the shading (the distance fade applies only to geometry). Waves shorter than about
+    3–10 pixel footprints are faded out of the normal to prevent aliasing (`WAVE_AA_START/END`).
+  - Schlick Fresnel (F0 = 0.02) blends the deep color and the reflected procedural sky.
+  - Sun specular: a sharp Blinn-Phong lobe (power 900) plus a wide glow (power 40), weighted by Fresnel and
+    faded out when the sun sets. Facets that reflect below the horizon at grazing angles use the mirrored sky
+    direction.
+- **Debug check** (`render/WaveCheck.*`, panel "Waves → CPU vs GPU check", CLI `--wave-check`):
+  1. Samples 100 random water points in front of the camera (3–60 m, kept on screen) with
+     `WaveModel::sample`.
+  2. Evaluates the same points on the GPU (`wave_check.frag`: same search and displacement in GLSL, written to
+     a 100×1 RGBA32F target and read back) and reports the max height difference.
+  3. Measures the **rendered mesh** at each point: the water grid is drawn through the unchanged `water.vert`
+     (same grid center and UBO) into a single pixel, with a top-down orthographic projection whose pixel
+     center is exactly the point's XZ. The rasterizer returns the mesh's interpolated height there
+     (`water_surface.frag`).
+  4. Draws a needle with a small cross at each point, re-sampled every frame so it rides the waves. Green
+     means within 1 cm, red means outside, yellow means not measured.
+  The panel shows PASS/FAIL, both errors, coverage, and the search residual. `--wave-check` prints the same
+  line and exits with code 3 if the check fails.
+- **`render::DebugLines`**: a dynamic, per-frame line batch (orphaned `GL_STREAM_DRAW`) on the existing
+  `debug_lines` shader. Used for the markers now and meant for the flow arrows in M4.
+- **UI**: new **Waves** section (open by default) with every wave parameter, a Randomize button, Σ Q k A, a
+  table of the generated waves (λ, A, direction, phase speed), and the check. **Rendering** gained the sun
+  specular, water-grid, and wireframe controls. Performance shows the water grid size. Scene, Camera, and
+  Rendering are now collapsed by default so the check results fit in a 720p window.
+
+### Decisions
+- **Phase origin.** The phases are wrapped to [0, 2π) on the CPU in double precision, relative to an origin at
+  the camera XZ: θᵢ = kᵢ Dᵢ·(x₀ − O) + [kᵢ Dᵢ·O + φᵢ − ωᵢ t]. The GPU therefore never sees a large ωt or a large
+  world coordinate. This only reparametrizes the same wave field: the pattern stays anchored in world space,
+  and the origin also serves as the fade center. The CPU uses the same float values it uploads, which is why
+  CPU and GLSL heights agree to about 1e-6 m.
+- **Why the rendered-mesh check uses one-pixel probes instead of the main depth buffer.** My first version
+  read the scene depth at each marker. In the low reference view (3–6° grazing angle) it reported up to 18 cm
+  of "error". The causes:
+  - One pixel covers up to 0.6 m of water at 60 m, so the pixel center was not where the marker was.
+  - About 20 % of the points lie on wave backs hidden behind crests.
+  Bilinear depth on the marker's own ray fixed the first problem but not the second. The probe measures the
+  same mesh with no occlusion and no pixel-footprint error. It costs 100 small draws, only on the frame the
+  check runs.
+- **Grid and fade tuning came from the check.** With ring stretch 2 and a 12–24 wavelength fade, the inner
+  patch was fine (≤ 4.5 mm), but points past 32 m reached 9–14 mm: tessellation error in the rings, where the
+  12–20 m waves were still at full amplitude. That error scales like (stretch × fade distance)², so I chose
+  stretch 1.5 and a 10–20 wavelength fade. This costs 27 % more vertices (385 k → 491 k) and brings the max
+  down to 5–9 mm.
+- **Anti-aliasing the clouds seen in the reflection.** The first renders had pixel-wide "ladder" stripes and
+  dashes on the mid-distance water. A test without clouds in the reflection removed them, so they were not
+  aliased waves. The cause: near the horizon, a tiny change in the reflected direction moves the cloud-noise
+  coordinate a long way. The fixes:
+  - `fbm2(p, footprint)` (`common/noise.glsl`) fades each octave to its mean once its cells get smaller than
+    2–4 pixels.
+  - `skyClouds` takes the footprint from `fwidth(uv)` and widens the band edges by `fwidth(elevation)`.
+  - Both derivatives are taken before any branch.
+  The background sky is unchanged where it was already resolved; only the reflection, and the sky right at
+  the horizon, get filtered.
+- `common/lighting.glsl` (listed in §4) now holds `fresnelSchlick` and `sunSpecular`. Its constant
+  (`SUN_SET_FADE`) is a `#define`, following the §14 rule.
+- The main wave direction travels away from the camera (azimuth 10°), so the Stokes drift in M4 will add to,
+  not fight, the drift toward the horizon.
+
+### Deviations / known limits
+- The 0.6 m waves get only 2.4 vertices per wavelength in the inner patch. Their geometry is coarse (they
+  still make up part of the measured 1–5 mm error near the camera); the per-pixel normals carry their look.
+- Geometry beyond 240 m is flat; the far sea's texture comes only from the per-pixel normals. This fits the
+  calm horizon in the photo.
+- The two scrolling noise "detail normals" from §7.2 are not added yet. Neither are the ripple normal (M7) and
+  the planar reflection (M6). The water still reflects the procedural sky directly.
+- The M1 limit "the band below the horizon is a flat bright mirror" is resolved: the Gerstner normals break
+  it into streaks.
+- "No grid swimming" holds by construction (the snapped inner patch) and was checked on still frames. It was
+  not checked with a moving camera from the command line, since screenshot mode has a fixed camera. Outer
+  ring vertices do shift by one inner cell when the center snaps. There, every remaining wave is ≥ 5 ring
+  steps long and the fade varies smoothly with the unsnapped camera position, so nothing visible pops.
+- F5 reload of the new shaders was not exercised interactively. They go through the same `Shader::reload()`
+  path, which re-applies both UBO bindings.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off)
+| Run | Framebuffer | Avg frame time | FPS | GPU scene | GPU post |
+|---|---|---|---|---|---|
+| `--frames 600 --camera reference --window 640x360 --no-ui` | 1280×720 | 2.66 ms | ~376 | 1.54 ms | 0.11 ms |
+| `--frames 600 --camera reference --window 640x360` (with ImGui) | 1280×720 | 2.67 ms | ~375 | 1.48 ms | 0.11 ms |
+| `--frames 300 --camera reference --no-ui` | 2560×1440 | 6.13 ms | ~163 | 3.30 ms | 1.13 ms |
+| `--frames 300 --no-ui --wave-check` (orbit view) | 2560×1440 | 6.80 ms | ~147 | 3.98 ms | 1.13 ms |
+
+The water costs about 1.9 ms of GPU time at 2560×1440 compared with M1's flat plane (scene 1.37 → 3.30 ms).
+At the 1280×720 target the whole frame is 2.7 ms, far below 16.6 ms.
+
+Wave check results (`--wave-check`, 13 runs across the reference and orbit views at sim times 5–83 s; all PASS):
+| Quantity | Range over runs |
+|---|---|
+| CPU vs GLSL height, max | 5.5e-7 – 1.8e-6 m |
+| Marker vs rendered mesh, max | 5.1 – 8.6 mm |
+| Marker vs rendered mesh, mean | 1.5 – 1.9 mm |
+| Search residual, max | 0.05 – 0.5 mm |
+
+### Acceptance check (M2)
+- Clean Release build (`--clean-first`) and Debug build: **0 warnings, 0 errors**. The Debug run (with
+  `GL_CHECK` active) reported no GL errors, and the check passed there too. ✔
+- `WaveModel` on the CPU and `waves.glsl` on the GPU share their parameters through the `WaveBlock` UBO;
+  camera-centered snapped grid with distance fade. ✔
+- Analytic normals, Fresnel, sun specular: see `docs/screenshots/m2.png`. ✔
+- Debug check: the "Check 100 points" button (or `--wave-check`) draws markers and shows the errors. The
+  rendered mesh is within 1 cm at every point (max 8.6 mm over 13 runs, 1,300 points), and the CPU vs GLSL
+  wave function agrees to 2e-6 m. See `docs/screenshots/m2_check.png`. ✔
+- Gently rolling waves: the reference shot shows soft swells broken into wavy sky reflections with a sun
+  glitter path. Default Σ Q k A = 0.40, max amplitude 0.12 m. ✔
+- No visible grid swimming: by construction (snapped inner patch, see the limits above). ✔
+- 60+ FPS: ~376 FPS at 1280×720, ~163 FPS at 2560×1440. ✔
+- `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔

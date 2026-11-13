@@ -69,6 +69,30 @@ struct Params {
         float cloudUnderGlow = 0.5f;  // horizon light on the band's lower edge
     } sky;
 
+    // Gerstner wave set (§5.1). WaveModel regenerates the waves whenever any of these change.
+    struct Waves {
+        int count = 8; // 1..16
+        unsigned seed = 1;
+        float amplitudeScale = 1.0f;
+        float wavelengthScale = 1.0f;
+        // Main travel direction, azimuth from -Z toward +X (same convention as the sun): away from
+        // the reference camera, toward the horizon.
+        float windDirDeg = 10.0f;
+        float spreadDeg = 35.0f;   // per-wave directions within +-spread of the wind
+        float steepness = 0.6f;    // Gerstner Q, lowered automatically so that sum(Q k A) <= 0.9
+        float minWavelength = 0.6f; // m
+        float maxWavelength = 12.0f;
+        float minAmplitude = 0.01f; // m, paired with the shortest wave
+        float maxAmplitude = 0.12f; // paired with the longest wave
+        float wavelengthJitter = 0.15f; // random +- fraction applied to each wavelength
+        // Geometric anti-aliasing: each wave's amplitude fades to 0 between these distances from the
+        // camera, measured in multiples of its own wavelength (CPU and GPU use the same fade).
+        float fadeStartWavelengths = 10.0f;
+        float fadeEndWavelengths = 20.0f;
+
+        bool showMarkers = true; // markers from the CPU-vs-GPU check
+    } waves;
+
     // Distant shoreline ridge on the right with city lights at its base.
     struct Shore {
         // Layout: changing any of these rebuilds the meshes.
@@ -103,8 +127,20 @@ struct Params {
         glm::vec3 waterDeepColor{0.01f, 0.03f, 0.06f};
         float fresnelF0 = 0.02f;
         float fogDensity = 0.00025f; // 1/m
-        float waterHalfSize = 4000.0f; // m, camera-centered plane
-        float reflectionSunScale = 0.5f; // the flat mirror would otherwise show a second full sun disc
+        float reflectionSunScale = 0.5f; // scales the sun disc seen in the reflected sky
+        // Sun specular on the analytic wave normal: a sharp highlight and a wide glow (Blinn-Phong).
+        float sunSpecIntensity = 6.0f;
+        float sunSpecPower = 900.0f;
+        float sunGlowIntensity = 0.25f;
+        float sunGlowPower = 40.0f;
+
+        // Camera-centered water grid (changing these rebuilds the mesh): a high-detail inner patch
+        // snapped to its cell size, then nested square rings that grow out to the half-size.
+        float waterCellSize = 0.25f;  // m
+        int waterInnerCells = 256;    // cells across the inner patch
+        float waterRingStretch = 1.5f; // ring radial step / tangential vertex spacing
+        float waterHalfSize = 4000.0f; // m, outer edge of the grid
+        bool wireframeWater = false;
 
         bool showGrid = false;
         float gridExtent = 50.0f;  // half-size of the debug grid, m

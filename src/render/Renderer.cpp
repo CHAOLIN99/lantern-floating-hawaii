@@ -1,14 +1,23 @@
 #include "render/Renderer.h"
 
 #include "gfx/GLCheck.h"
+#include "sim/WaveModel.h"
 
 namespace render {
+
+namespace {
+
+constexpr float kMarkerFadeDistance = 250.0f; // m
+
+} // namespace
 
 bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
     bool ok = sky_.init(shaders);
     ok = shore_.init(shaders, params.shore) && ok;
-    ok = water_.init(shaders) && ok;
+    ok = water_.init(shaders, params.rendering) && ok;
     ok = grid_.init(shaders, params.rendering) && ok;
+    ok = lines_.init(shaders) && ok;
+    ok = waveCheck_.init(shaders) && ok;
     ok = post_.init(shaders) && ok;
     return ok;
 }
@@ -20,6 +29,7 @@ void Renderer::render(const RenderContext& ctx) {
         post_.resize(ctx.fbWidth, ctx.fbHeight);
     }
     sky_.upload(ctx.params, ctx.time);
+    water_.uploadWaves(ctx.waves.makeBlock(ctx.time));
 
     int draws = 0;
     sceneTimer_.begin();
@@ -32,8 +42,16 @@ void Renderer::render(const RenderContext& ctx) {
     draws += sky_.draw(ctx, fullscreen_);
     draws += shore_.drawRidge(ctx);
     draws += water_.draw(ctx);
+    if (waveCheck_.pending()) {
+        waveCheck_.run(ctx, water_, hdr_, fullscreen_);
+        draws += WaveCheck::kPoints + 1;
+    }
     draws += shore_.drawLights(ctx);
     if (ctx.params.rendering.showGrid) draws += grid_.draw(ctx);
+
+    lines_.clear();
+    if (ctx.params.waves.showMarkers) waveCheck_.addMarkers(ctx, lines_);
+    draws += lines_.draw(ctx, kMarkerFadeDistance);
     glDisable(GL_DEPTH_TEST);
     sceneTimer_.end();
 
@@ -44,6 +62,8 @@ void Renderer::render(const RenderContext& ctx) {
     stats_.drawCalls = draws;
     stats_.sceneGpuMs = sceneTimer_.smoothedMs();
     stats_.postGpuMs = postTimer_.smoothedMs();
+    stats_.waterVertices = water_.vertexCount();
+    stats_.waterTriangles = water_.triangleCount();
 }
 
 } // namespace render

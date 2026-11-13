@@ -38,15 +38,22 @@ float valueNoise2(vec2 p) {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+// Octaves whose cells shrink to this range of pixels-per-cell fade to their mean (0.5) instead of aliasing.
+#define NOISE_AA_START 0.25 // noise cells per pixel where an octave starts to fade
+#define NOISE_AA_END 0.5
+
 // Fractal sum of value noise in [0, 1]. Each octave is rotated to hide lattice alignment.
-float fbm2(vec2 p) {
+// `footprint` is the size of a pixel in noise cells of the first octave (e.g. from fwidth); 0 = no filtering.
+float fbm2(vec2 p, float footprint) {
     const mat2 octaveRotation = mat2(1.6, 1.2, -1.2, 1.6); // rotation by ~37 deg, scale 2
     float sum = 0.0;
     float amp = 0.5;
     for (int i = 0; i < NOISE_FBM_OCTAVES; ++i) {
-        sum += amp * valueNoise2(p);
+        float resolved = 1.0 - smoothstep(NOISE_AA_START, NOISE_AA_END, footprint);
+        sum += amp * mix(0.5, valueNoise2(p), resolved);
         p = octaveRotation * p;
         amp *= NOISE_FBM_GAIN;
+        footprint *= 2.0;
     }
     return sum * NOISE_FBM_NORM;
 }

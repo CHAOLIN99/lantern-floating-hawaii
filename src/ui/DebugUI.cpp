@@ -1,12 +1,15 @@
 #include "ui/DebugUI.h"
 
 #include "gfx/Camera.h"
+#include "render/WaveCheck.h"
+#include "sim/WaveModel.h"
 
 #include <imgui.h>
 
 #include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -75,10 +78,79 @@ void drawShore(Params::Shore& s) {
     ImGui::SliderFloat("Flicker speed", &s.lightFlickerSpeed, 0.0f, 10.0f);
 }
 
+void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::WaveCheckResult& check,
+               UiActions& actions) {
+    if (resetButton("waves")) w = Params::Waves{};
+    ImGui::SliderFloat("Amplitude scale", &w.amplitudeScale, 0.0f, 3.0f);
+    ImGui::SliderFloat("Wavelength scale", &w.wavelengthScale, 0.25f, 3.0f);
+    ImGui::SliderFloat("Wind direction", &w.windDirDeg, -180.0f, 180.0f, "%.0f deg");
+    ImGui::SliderFloat("Direction spread", &w.spreadDeg, 0.0f, 90.0f, "%.0f deg");
+    ImGui::SliderFloat("Steepness Q", &w.steepness, 0.0f, 1.0f);
+    ImGui::SliderInt("Wave count", &w.count, 1, sim::WaveModel::kMaxWaves);
+    int seed = static_cast<int>(w.seed);
+    if (ImGui::InputInt("Seed", &seed)) w.seed = static_cast<unsigned>(std::max(seed, 0));
+    ImGui::SameLine();
+    if (ImGui::Button("Randomize")) ++w.seed;
+    ImGui::Text("sum(Q k A) = %.3f%s", model.steepnessSum(),
+                model.steepnessClamped() ? "  (Q clamped to keep <= 0.9)" : "");
+
+    if (ImGui::TreeNode("Spectrum and fade")) {
+        ImGui::SliderFloat("Min wavelength", &w.minWavelength, 0.1f, 5.0f, "%.2f m");
+        ImGui::SliderFloat("Max wavelength", &w.maxWavelength, 1.0f, 60.0f, "%.1f m");
+        ImGui::SliderFloat("Min amplitude", &w.minAmplitude, 0.0f, 0.1f, "%.3f m");
+        ImGui::SliderFloat("Max amplitude", &w.maxAmplitude, 0.0f, 0.5f, "%.3f m");
+        ImGui::SliderFloat("Wavelength jitter", &w.wavelengthJitter, 0.0f, 0.4f);
+        ImGui::SliderFloat("Fade start", &w.fadeStartWavelengths, 2.0f, 60.0f, "%.0f wavelengths");
+        ImGui::SliderFloat("Fade end", &w.fadeEndWavelengths, 3.0f, 120.0f, "%.0f wavelengths");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Wave list")) {
+        if (ImGui::BeginTable("waves", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableSetupColumn("lambda (m)");
+            ImGui::TableSetupColumn("A (m)");
+            ImGui::TableSetupColumn("dir (deg)");
+            ImGui::TableSetupColumn("speed (m/s)");
+            ImGui::TableHeadersRow();
+            for (const sim::GerstnerWave& g : model.waves()) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::Text("%.2f", g.wavelength);
+                ImGui::TableNextColumn();
+                ImGui::Text("%.3f", g.amplitude);
+                ImGui::TableNextColumn();
+                ImGui::Text("%.0f", glm::degrees(std::atan2(g.dir.x, -g.dir.y)));
+                ImGui::TableNextColumn();
+                ImGui::Text("%.2f", g.omega / g.k);
+            }
+            ImGui::EndTable();
+        }
+        ImGui::TreePop();
+    }
+
+    ImGui::SeparatorText("CPU vs GPU check");
+    if (ImGui::Button("Check 100 points")) actions.runWaveCheck = true;
+    ImGui::SameLine();
+    if (ImGui::Button("Clear")) actions.clearWaveCheck = true;
+    ImGui::SameLine();
+    ImGui::Checkbox("Markers", &w.showMarkers);
+    if (check.valid) {
+        const ImVec4 color = check.passed() ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+        ImGui::TextColored(color, "%s (tolerance %.0f cm) at t = %.2f s", check.passed() ? "PASS" : "FAIL",
+                           render::WaveCheckResult::kTolerance * 100.0f, check.time);
+        ImGui::Text("CPU vs GLSL height: max %.2e m (%d points)", check.maxGpuError, check.points);
+        ImGui::Text("Marker vs rendered mesh: max %.2f mm, mean %.2f mm", check.maxMeshError * 1000.0f,
+                    check.meanMeshError * 1000.0f);
+        ImGui::Text("  %d of %d points covered by the mesh", check.meshPoints, check.points);
+        ImGui::Text("Search residual: max %.2e m", check.maxResidual);
+    } else {
+        ImGui::TextDisabled("Not run yet");
+    }
+}
+
 } // namespace
 
-void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& camera,
-                   const std::string& shaderStatus, UiActions& actions) {
+void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& camera, const sim::WaveModel& waves,
+                   const render::WaveCheckResult& waveCheck, const std::string& shaderStatus, UiActions& actions) {
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(380.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Lanterns");
@@ -90,13 +162,14 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
                          "frame time (ms)", 0.0f, std::max(maxMs, 20.0f), ImVec2(-1.0f, 50.0f));
         ImGui::Text("GPU: scene %.3f ms, post %.3f ms", stats.sceneGpuMs, stats.postGpuMs);
         ImGui::Text("Draw calls: %d (+ ImGui)", stats.drawCalls);
+        ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
         ImGui::Text("Sim: %d steps this frame, %.3f ms", stats.substeps, stats.simMs);
         ImGui::Text("Sim time: %.2f s  (%lld steps)", stats.simTime, stats.totalSteps);
         ImGui::Text("Framebuffer %dx%d  (window %dx%d)", stats.framebufferW, stats.framebufferH, stats.windowW,
                     stats.windowH);
     }
 
-    if (ImGui::CollapsingHeader("Scene", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Scene")) {
         if (resetButton("scene")) params.scene = Params::Scene{};
         ImGui::SliderFloat("Time scale", &params.scene.timeScale, 0.0f, 3.0f);
         ImGui::Checkbox("Paused (Space)", &params.scene.paused);
@@ -104,7 +177,7 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::SliderFloat("Sun angle", &params.scene.sunAzimuthDeg, -180.0f, 180.0f, "%.1f deg");
     }
 
-    if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Camera")) {
         if (resetButton("camera")) params.camera = Params::Camera{};
         if (ImGui::Button("Reference shot (1)")) actions.referenceCamera = true;
         ImGui::SameLine();
@@ -124,10 +197,11 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::Text("Yaw %.1f  Pitch %.1f deg", glm::degrees(camera.yaw()), glm::degrees(camera.pitch()));
     }
 
+    if (ImGui::CollapsingHeader("Waves", ImGuiTreeNodeFlags_DefaultOpen)) drawWaves(params.waves, waves, waveCheck, actions);
     if (ImGui::CollapsingHeader("Sky")) drawSky(params.sky);
     if (ImGui::CollapsingHeader("Shoreline")) drawShore(params.shore);
 
-    if (ImGui::CollapsingHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Rendering")) {
         Params::Rendering& r = params.rendering;
         if (resetButton("rendering")) r = Params::Rendering{};
         ImGui::SliderFloat("Exposure", &r.exposure, 0.05f, 8.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
@@ -140,6 +214,19 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::SliderFloat("Fresnel F0", &r.fresnelF0, 0.0f, 0.2f, "%.3f");
         ImGui::SliderFloat("Fog density", &r.fogDensity, 0.0f, 0.003f, "%.5f /m");
         ImGui::SliderFloat("Sun in reflection", &r.reflectionSunScale, 0.0f, 1.0f);
+        ImGui::SliderFloat("Sun specular", &r.sunSpecIntensity, 0.0f, 50.0f);
+        ImGui::SliderFloat("Specular power", &r.sunSpecPower, 10.0f, 5000.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
+        ImGui::SliderFloat("Sun glow", &r.sunGlowIntensity, 0.0f, 5.0f);
+        ImGui::SliderFloat("Glow power", &r.sunGlowPower, 1.0f, 500.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
+        if (ImGui::TreeNode("Water grid (rebuilds mesh)")) {
+            ImGui::SliderFloat("Cell size", &r.waterCellSize, 0.05f, 2.0f, "%.3f m", ImGuiSliderFlags_Logarithmic);
+            ImGui::SliderInt("Inner cells", &r.waterInnerCells, 16, 1024);
+            ImGui::SliderFloat("Ring stretch", &r.waterRingStretch, 0.5f, 8.0f);
+            ImGui::SliderFloat("Half-size", &r.waterHalfSize, 100.0f, 5000.0f, "%.0f m");
+            ImGui::TreePop();
+        }
+        ImGui::Checkbox("Wireframe water", &r.wireframeWater);
+        ImGui::SameLine();
         ImGui::Checkbox("Show grid", &r.showGrid);
         ImGui::SameLine();
         ImGui::Checkbox("VSync", &r.vsync);

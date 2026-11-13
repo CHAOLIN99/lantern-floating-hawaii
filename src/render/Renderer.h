@@ -5,11 +5,13 @@
 #include "gfx/GpuTimer.h"
 #include "gfx/Mesh.h"
 #include "render/DebugGridRenderer.h"
+#include "render/DebugLines.h"
 #include "render/PostProcess.h"
 #include "render/RenderContext.h"
 #include "render/ShorelineRenderer.h"
 #include "render/SkyRenderer.h"
 #include "render/WaterRenderer.h"
+#include "render/WaveCheck.h"
 
 namespace gfx {
 class ShaderLibrary;
@@ -21,6 +23,8 @@ struct RenderStats {
     float sceneGpuMs = 0.0f; // smoothed GPU time of the HDR scene pass
     float postGpuMs = 0.0f;  // smoothed GPU time of bloom + tone mapping
     int drawCalls = 0;
+    int waterVertices = 0;
+    int waterTriangles = 0;
 };
 
 // Runs the frame's passes (§8 of the plan) into an RGBA16F scene FBO, then post-processes to the
@@ -31,6 +35,11 @@ public:
     void render(const RenderContext& ctx);
     const RenderStats& stats() const { return stats_; }
 
+    // The wave check runs during the next rendered frame (it needs that frame's water depth).
+    void requestWaveCheck() { waveCheck_.request(); }
+    void clearWaveCheck() { waveCheck_.clear(); }
+    const WaveCheckResult& waveCheckResult() const { return waveCheck_.result(); }
+
 private:
     gfx::Framebuffer hdr_;
     gfx::FullscreenTriangle fullscreen_;
@@ -38,6 +47,8 @@ private:
     ShorelineRenderer shore_;
     WaterRenderer water_;
     DebugGridRenderer grid_;
+    DebugLines lines_;
+    WaveCheck waveCheck_;
     PostProcess post_;
     gfx::GpuTimer sceneTimer_;
     gfx::GpuTimer postTimer_;
