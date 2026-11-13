@@ -11,6 +11,7 @@ in vec3 vWorldPos;
 in vec2 vRest;
 
 uniform vec3 uCameraPos;
+uniform float uTime;
 uniform vec3 uDeepColor;   // refraction color of deep water
 uniform float uF0;         // Schlick Fresnel reflectance at normal incidence
 uniform float uFogDensity; // 1/m
@@ -34,7 +35,24 @@ uniform vec2 uReflectWeight;  // x: strength of reflected objects, y: lower boun
 
 uniform vec2 uLightSpec; // x: point-light specular strength, y: Blinn-Phong exponent
 
+// Tileable detail-normal slopes (RG), scrolled at three scales. Look only.
+uniform sampler2D uDetailNormal;
+uniform int uDetailEnabled;
+uniform vec4 uDetailScales; // xyz: UV scales (1/m), w: strength
+uniform vec4 uDetailSpeeds; // xyz: scroll speeds (m/s along each layer direction)
+uniform vec4 uDetailAngles; // xyz: scroll azimuths (rad)
+uniform vec4 uDetailFade;   // x/y: distance fade start/end (m), z: variance scale, w: baked ½|s|² (~1)
+
 out vec4 fragColor;
+
+vec2 detailLayerSlope(float scale, float speed, float angle, float t) {
+    vec2 dir = vec2(sin(angle), -cos(angle));
+    // scale = cycles per meter. The baked RG map is normalized to unit slope variance per tile;
+    // strength (applied by the caller) sets world-space slope weight so spatial frequency alone
+    // changes with scale — not amplitude (avoids 2–3× sparkle on the finest layer).
+    vec2 uv = vWorldPos.xz * scale + dir * (speed * scale * t);
+    return texture(uDetailNormal, uv).rg;
+}
 
 void main() {
     vec3 toEye = uCameraPos - vWorldPos;
@@ -45,7 +63,8 @@ void main() {
     // the shading (they are only faded out of the geometry); waves smaller than the pixel contribute
     // their slope variance to σ² instead of vanishing. Ripple slopes are added on top.
     vec2 fw = fwidth(vRest);
-    vec4 nv = gerstnerNormalVariance(vRest, max(fw.x, fw.y), 0.0);
+    float footprint = max(fw.x, fw.y);
+    vec4 nv = gerstnerNormalVariance(vRest, footprint, 0.0);
     vec3 n = nv.xyz;
     {
         float cell = max(uRippleField.z, 1e-4);
@@ -55,8 +74,32 @@ void main() {
         n = normalize(n - vec3(rg.x, 0.0, rg.y));
     }
 
-    // σ² = wind floor + filtered Gerstner (+ detail normals in a later step) + distance term.
-    float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + uSlopeVar.z * dist, 0.0);
+    // Detail normals: three scrolling layers, faded with distance and with pixel footprint. Lost
+    // slope energy is folded into σ² (Bruneton), matching filtered Gerstner waves above.
+    float detailSigma2 = 0.0;
+    if (uDetailEnabled == 1) {
+        float distKeep = 1.0 - smoothstep(uDetailFade.x, uDetailFade.y, dist);
+        float strength = uDetailScales.w;
+        vec2 slope = vec2(0.0);
+        float layerVar = uDetailFade.w; // baked map normalized so mean ½|s|² ≈ 1
+        for (int i = 0; i < 3; ++i) {
+            float scale = uDetailScales[i];
+            float speed = uDetailSpeeds[i];
+            float angle = uDetailAngles[i];
+            // Fade a layer once its tile cells shrink below ~2–4 pixels.
+            float cellsPerPixel = footprint * scale;
+            float footKeep = 1.0 - smoothstep(0.25, 0.55, cellsPerPixel);
+            float keep = distKeep * footKeep;
+            vec2 s = detailLayerSlope(scale, speed, angle, uTime) * strength;
+            slope += s * keep;
+            detailSigma2 += 0.5 * layerVar * strength * strength * (1.0 - keep);
+        }
+        n = normalize(n - vec3(slope.x, 0.0, slope.y));
+        detailSigma2 *= uDetailFade.z;
+    }
+
+    // σ² = wind floor + filtered Gerstner + faded detail + distance term.
+    float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = min(sigma2, 0.12);
 
     float fresnel = fresnelSchlickRough(uF0, dot(n, v), sigma2);

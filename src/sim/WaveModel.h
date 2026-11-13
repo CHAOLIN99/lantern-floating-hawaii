@@ -31,7 +31,7 @@ struct WaveSample {
 
 // std140 mirror of `uniform WaveBlock` in shaders/common/waves.glsl (field comments live there).
 struct WaveBlock {
-    static constexpr int kMaxWaves = 16;
+    static constexpr int kMaxWaves = 32;
     glm::vec4 params;
     glm::vec4 origin;
     glm::vec4 dirK[kMaxWaves];
@@ -44,7 +44,7 @@ class WaveModel {
 public:
     static constexpr int kMaxWaves = WaveBlock::kMaxWaves;
     static constexpr int kSearchIterations = 3;     // GLSL: WAVE_SEARCH_ITERATIONS
-    static constexpr float kMaxSteepnessSum = 0.9f; // sum(Q k A) limit that keeps the surface from looping
+    static constexpr float kMaxSteepnessSum = 0.6f; // sum(Q k A) limit (ocean realism Step 2)
     static constexpr float kGravity = 9.81f;
 
     using Phases = std::array<float, kMaxWaves>;

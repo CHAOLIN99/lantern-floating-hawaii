@@ -1265,3 +1265,43 @@ lines caused by a perfect-mirror sky reflection of the horizon band.
 - Sun glitter path widened; lantern streaks remain vertical, softer with distance. ✔
 - `--wave-check` / `--ripple-check` PASS; no warnings; Params + ImGui controls. ✔
 - Steps 2–5 not started (more waves / detail normals, horizon fill, lighting polish, FFT).
+
+## Ocean realism — Step 2: more random waves + detail normals (2026-11-13)
+
+Spec: `docs/research/ocean_realism.md` §3 Step 2. Goal: break the regular parallel Gerstner
+crests and add small-scale surface detail without changing buoyancy / `--wave-check`.
+
+### What changed
+- **Wave cap 16 → 32** (`WaveBlock` / `MAX_WAVES`). Default count **28**.
+- **JONSWAP amplitudes** (`WaveModel::generate`): wavelengths log-uniform in 0.3–30 m; A = √(2 S(ω) Δω)
+  with peak from U10 (`windSpeed`, default 6.5 m/s), γ = 3.3, `spectrumScale`. Short waves
+  (λ ≲ 1.5 m) are amplitude-tapered so their slope does not dominate resolved normals (detail
+  normals cover that band). Soft min/max amplitude clamps remain.
+- **Direction spread ±85°** with **cos² rejection** toward the wind (was uniform ±35°).
+- **Σ Q k A ≤ 0.6** (`kMaxSteepnessSum`); default set measures **0.379**.
+- **Detail normals**: 256² RG16F tileable slope map baked once at startup (sum of integer-k
+  sinusoids, Phillips-like amplitudes). Three scrolling layers in `water.frag`, footprint- and
+  distance-faded; lost slope variance adds into σ² (Step 1). Look only — not on the CPU.
+- **Params / UI** (Waves): wind speed, JONSWAP γ, spectrum scale; Detail normals subtree
+  (strength, scales, speeds, angles, fade, variance).
+
+### Measurements (Apple M4, Release, hidden window, vsync off, reference, 1280×720)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--frames 1200 --window 640x360 --no-ui` (200 lanterns) | 7.74 ms | **~129** | warm |
+| `--frames 600` reference / high screenshots | 8.1 / 8.7 ms | ~124 / ~115 | |
+| `--wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU 7.3e-7 m, mesh max 5.3 mm) |
+| `--splat --ripple-check` (300 frames) | 8.70 ms | ~115 | **PASS** (visible error ~6e-7 m) |
+
+Crest regularity (mid-water strip): row autocorrelation peak **0.92 → 0.54**, vertical FFT
+peakiness **102 → 33** (before Step 2 → after), so the old repeating parallel crests are gone.
+
+### Screenshots
+- After Step 2: `docs/screenshots/ocean_step2.png`, `ocean_step2_high.png`
+- Compare with `ocean_before*.png`, `ocean_step1*.png`, and `assets/reference/Lantern-floating-Hawaii.jpg`
+
+### Accept (Step 2)
+- No repeated parallel crests from the reference camera or high horizon view; surface random at
+  multiple scales (Gerstner spectrum + scrolling detail). ✔
+- `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS (~129 at defaults); Params + ImGui. ✔
+- Steps 3–5 not started (horizon fill, lighting polish, FFT).

@@ -21,6 +21,7 @@ namespace render {
 class WaterRenderer {
 public:
     static constexpr GLuint kWaveBinding = 1;
+    static constexpr int kDetailSize = 256; // baked tileable detail-normal texture (RG16F)
 
     WaterRenderer() = default;
     ~WaterRenderer();
@@ -42,13 +43,17 @@ public:
 
     int vertexCount() const { return vertexCount_; }
     int triangleCount() const { return triangleCount_; }
+    float detailSlopeVariance() const { return detailSlopeVar_; } // mean ½|s|² of the baked map
 
 private:
     void buildGrid(const Params::Rendering& r);
+    void bakeDetailNormals();
     static glm::vec2 gridCenter(const RenderContext& ctx);
 
     GLuint ubo_ = 0;
     GLuint noReflection_ = 0; // 1x1 transparent texture
+    GLuint detailNormal_ = 0; // 256² RG16F tileable slopes
+    float detailSlopeVar_ = 0.0f;
     gfx::Mesh grid_;
     gfx::Shader* shader_ = nullptr;
     float builtCell_ = 0.0f;

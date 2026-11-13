@@ -16,14 +16,33 @@ bool sameWaves(const Params::Waves& a, const Params::Waves& b) {
            a.wavelengthScale == b.wavelengthScale && a.windDirDeg == b.windDirDeg && a.spreadDeg == b.spreadDeg &&
            a.steepness == b.steepness && a.minWavelength == b.minWavelength && a.maxWavelength == b.maxWavelength &&
            a.minAmplitude == b.minAmplitude && a.maxAmplitude == b.maxAmplitude &&
-           a.wavelengthJitter == b.wavelengthJitter && a.fadeStartWavelengths == b.fadeStartWavelengths &&
-           a.fadeEndWavelengths == b.fadeEndWavelengths;
+           a.wavelengthJitter == b.wavelengthJitter && a.windSpeed == b.windSpeed &&
+           a.jonswapGamma == b.jonswapGamma && a.spectrumScale == b.spectrumScale &&
+           a.fadeStartWavelengths == b.fadeStartWavelengths && a.fadeEndWavelengths == b.fadeEndWavelengths;
 }
 
 // Same definition as GLSL smoothstep.
 float smoothstepf(float e0, float e1, float x) {
     const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
+}
+
+// Fully developed JONSWAP / Pierson–Moskowitz-style peak frequency (rad/s) from U10.
+float jonswapPeakOmega(float windSpeed) {
+    const float U = std::max(windSpeed, 0.5f);
+    return 0.877f * WaveModel::kGravity / U;
+}
+
+// One-sided JONSWAP spectrum S(ω) [m² s / rad].
+float jonswapS(float omega, float omegaPeak, float gamma) {
+    const float w = std::max(omega, 1e-4f);
+    const float wp = std::max(omegaPeak, 1e-4f);
+    const float alpha = 0.0081f;
+    const float sigma = (w <= wp) ? 0.07f : 0.09f;
+    const float r = std::exp(-((w - wp) * (w - wp)) / (2.0f * sigma * sigma * wp * wp));
+    const float g = WaveModel::kGravity;
+    const float pm = alpha * g * g / std::pow(w, 5.0f) * std::exp(-1.25f * std::pow(wp / w, 4.0f));
+    return pm * std::pow(std::max(gamma, 1.0f), r);
 }
 
 } // namespace
@@ -43,36 +62,84 @@ void WaveModel::generate(const Params::Waves& p) {
     const float minL = std::max(p.minWavelength, 0.05f);
     const float maxL = std::max(p.maxWavelength, minL);
     const float minA = std::max(p.minAmplitude, 0.0f);
-    const float maxA = std::max(p.maxAmplitude, 0.0f);
+    const float maxA = std::max(p.maxAmplitude, minA);
     const float wind = glm::radians(p.windDirDeg);
-    const float spread = glm::radians(p.spreadDeg);
-    const float logRatio = std::log(minL / maxL);
+    const float spread = glm::radians(std::clamp(p.spreadDeg, 0.0f, 90.0f));
+    const float logMin = std::log(minL);
+    const float logMax = std::log(maxL);
+    const float omegaPeak = jonswapPeakOmega(p.windSpeed);
+    const float energy = std::max(p.spectrumScale, 0.0f) * std::max(p.amplitudeScale, 0.0f);
+
+    // Provisional wavelengths (log-uniform + jitter), then amplitudes from Δω · S(ω).
+    std::vector<float> lambdas(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        const float u = count > 1 ? (static_cast<float>(i) + rand01()) / static_cast<float>(count) : 0.5f;
+        const float jitter = 1.0f + p.wavelengthJitter * (2.0f * rand01() - 1.0f);
+        lambdas[static_cast<size_t>(i)] =
+            std::clamp(std::exp(logMin + (logMax - logMin) * u) * jitter, minL, maxL) * p.wavelengthScale;
+    }
+    std::sort(lambdas.begin(), lambdas.end(), std::greater<float>());
 
     waves_.clear();
     kaSum_ = 0.0f;
     for (int i = 0; i < count; ++i) {
-        // Wavelengths spaced evenly in log scale from long to short, each jittered a little.
-        const float u = count > 1 ? static_cast<float>(i) / static_cast<float>(count - 1) : 0.0f;
-        const float jitter = 1.0f + p.wavelengthJitter * (2.0f * rand01() - 1.0f);
-        const float baseL = std::clamp(maxL * std::exp(logRatio * u) * jitter, minL, maxL);
-        // The amplitude follows the (jittered) wavelength along the same log curve.
-        const float s = logRatio != 0.0f ? std::log(baseL / maxL) / logRatio : 0.0f;
-        const float baseA = maxA * std::pow(minA / std::max(maxA, 1e-6f), s);
+        const float L = lambdas[static_cast<size_t>(i)];
+        const float k = static_cast<float>(kTwoPi) / L;
+        const float omega = std::sqrt(kGravity * k);
+
+        // Frequency bin width from neighbouring wavelengths (log spacing → uneven Δω).
+        float dOmega = 0.0f;
+        if (count == 1) {
+            dOmega = omega * 0.25f;
+        } else if (i == 0) {
+            const float o1 = std::sqrt(kGravity * static_cast<float>(kTwoPi) / lambdas[1]);
+            dOmega = std::abs(omega - o1);
+        } else if (i == count - 1) {
+            const float o0 = std::sqrt(kGravity * static_cast<float>(kTwoPi) / lambdas[static_cast<size_t>(i - 1)]);
+            dOmega = std::abs(o0 - omega);
+        } else {
+            const float o0 = std::sqrt(kGravity * static_cast<float>(kTwoPi) / lambdas[static_cast<size_t>(i - 1)]);
+            const float o1 = std::sqrt(kGravity * static_cast<float>(kTwoPi) / lambdas[static_cast<size_t>(i + 1)]);
+            dOmega = 0.5f * std::abs(o0 - o1);
+        }
+        dOmega = std::max(dOmega, omega * 1e-3f);
+
+        // Discrete amplitude from the directional spectrum slice: A = √(2 S(ω) Δω).
+        // Direction is sampled separately with a cos² lobe, so S here is the omnidirectional density.
+        const float S = jonswapS(omega, omegaPeak, p.jonswapGamma);
+        float A = energy * std::sqrt(std::max(2.0f * S * dOmega, 0.0f));
+        // Cap short-wave slope: JONSWAP bins at λ ≲ 1.5 m keep similar kA to the swell and read as
+        // bright contour sparkle when fully resolved. Detail normals cover that band instead.
+        const float shortT = smoothstepf(0.4f, 1.8f, L);
+        A *= 0.2f + 0.8f * shortT;
+        A = std::clamp(A, minA, maxA);
 
         GerstnerWave w{};
-        const float angle = wind + spread * (2.0f * rand01() - 1.0f);
+        // Direction: rejection sample in ±spread with weight cos²(θ − wind).
+        float angle = wind;
+        if (spread >= 1e-4f) {
+            for (int attempt = 0; attempt < 64; ++attempt) {
+                const float theta = spread * (2.0f * rand01() - 1.0f);
+                const float c = std::cos(theta);
+                if (rand01() <= c * c) {
+                    angle = wind + theta;
+                    break;
+                }
+            }
+        }
         w.dir = glm::vec2(std::sin(angle), -std::cos(angle)); // azimuth from -Z toward +X
-        w.wavelength = baseL * p.wavelengthScale;
-        w.k = static_cast<float>(kTwoPi) / w.wavelength;
-        w.omega = std::sqrt(kGravity * w.k);
-        w.amplitude = baseA * p.amplitudeScale;
+        w.wavelength = L;
+        w.k = k;
+        w.omega = omega;
+        w.amplitude = A;
         w.phase = static_cast<float>(kTwoPi) * rand01();
         kaSum_ += w.k * w.amplitude;
         waves_.push_back(w);
     }
 
-    clamped_ = p.steepness * kaSum_ > kMaxSteepnessSum;
-    steepness_ = clamped_ ? kMaxSteepnessSum / kaSum_ : p.steepness;
+    clamped_ = kaSum_ > 1e-6f && p.steepness * kaSum_ > kMaxSteepnessSum;
+    steepness_ = (kaSum_ > 1e-6f && clamped_) ? kMaxSteepnessSum / kaSum_ : p.steepness;
+    if (kaSum_ <= 1e-6f) steepness_ = p.steepness;
     fadeStart_ = p.fadeStartWavelengths;
     fadeEnd_ = std::max(p.fadeEndWavelengths, p.fadeStartWavelengths + 0.01f);
 }

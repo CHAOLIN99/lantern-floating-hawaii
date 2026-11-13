@@ -2,7 +2,7 @@
 // (named in the comments); change both together. The block layout must match sim::WaveBlock
 // in src/sim/WaveModel.h (std140, vec4 members only).
 
-#define MAX_WAVES 16
+#define MAX_WAVES 32
 #define WAVE_SEARCH_ITERATIONS 3 // WaveModel::kSearchIterations
 // Shading-only anti-aliasing: a wave's normal contribution fades out while the pixel footprint
 // grows from WAVE_AA_START to WAVE_AA_END of its wavelength.

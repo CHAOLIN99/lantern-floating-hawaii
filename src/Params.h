@@ -87,26 +87,46 @@ struct Params {
         float cloudUnderGlow = 0.5f;  // horizon light on the band's lower edge
     } sky;
 
-    // Gerstner wave set (§5.1). WaveModel regenerates the waves whenever any of these change.
+    // Gerstner wave set (§5.1 + ocean realism Step 2). WaveModel regenerates whenever these change.
     struct Waves {
-        int count = 8; // 1..16
+        int count = 28; // 1..32
         unsigned seed = 1;
         float amplitudeScale = 1.0f;
         float wavelengthScale = 1.0f;
         // Main travel direction, azimuth from -Z toward +X (same convention as the sun): away from
         // the reference camera, toward the horizon.
         float windDirDeg = 10.0f;
-        float spreadDeg = 35.0f;   // per-wave directions within +-spread of the wind
-        float steepness = 0.6f;    // Gerstner Q, lowered automatically so that sum(Q k A) <= 0.9
-        float minWavelength = 0.6f; // m
-        float maxWavelength = 12.0f;
-        float minAmplitude = 0.01f; // m, paired with the shortest wave
-        float maxAmplitude = 0.12f; // paired with the longest wave
-        float wavelengthJitter = 0.15f; // random +- fraction applied to each wavelength
+        float spreadDeg = 85.0f; // per-wave directions within ±spread, weighted cos² toward wind
+        float steepness = 0.5f;  // Gerstner Q, lowered automatically so sum(Q k A) ≤ 0.6
+        float minWavelength = 0.3f; // m (log-uniform spectrum samples)
+        float maxWavelength = 30.0f;
+        float minAmplitude = 0.001f; // soft floor after the spectrum (m)
+        float maxAmplitude = 0.28f;  // soft clamp after the spectrum (m)
+        float wavelengthJitter = 0.12f; // random ± fraction applied to each wavelength
+        // JONSWAP spectrum → per-wave amplitude (instead of a straight log amplitude ramp).
+        float windSpeed = 6.5f;     // U10, m/s; peak ~25 m so swell sits inside 0.3–30 m
+        float jonswapGamma = 3.3f;  // peak enhancement
+        float spectrumScale = 1.0f; // overall energy into Gerstner amplitudes
         // Geometric anti-aliasing: each wave's amplitude fades to 0 between these distances from the
         // camera, measured in multiples of its own wavelength (CPU and GPU use the same fade).
         float fadeStartWavelengths = 10.0f;
         float fadeEndWavelengths = 20.0f;
+
+        // Scrolling detail normals (look only; baked RG16F, not used by CPU buoyancy).
+        bool detailNormals = true;
+        float detailStrength = 0.22f;
+        float detailScale0 = 0.28f; // world-space UV scale, 1/m
+        float detailScale1 = 0.75f;
+        float detailScale2 = 1.8f;
+        float detailSpeed0 = 0.028f; // m/s of UV scroll along each layer's direction
+        float detailSpeed1 = 0.05f;
+        float detailSpeed2 = 0.085f;
+        float detailAngle0Deg = 18.0f; // scroll azimuth from -Z toward +X
+        float detailAngle1Deg = -48.0f;
+        float detailAngle2Deg = 72.0f;
+        float detailFadeStart = 25.0f; // m: full detail
+        float detailFadeEnd = 120.0f;  // m: detail gone; variance moves into σ²
+        float detailVariance = 1.0f;   // scales faded detail slope variance into σ²
 
         bool showMarkers = true; // markers from the CPU-vs-GPU check
     } waves;

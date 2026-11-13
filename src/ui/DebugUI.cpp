@@ -102,9 +102,12 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
     ImGui::SameLine();
     if (ImGui::Button("Randomize")) ++w.seed;
     ImGui::Text("sum(Q k A) = %.3f%s", model.steepnessSum(),
-                model.steepnessClamped() ? "  (Q clamped to keep <= 0.9)" : "");
+                model.steepnessClamped() ? "  (Q clamped to keep <= 0.6)" : "");
 
-    if (ImGui::TreeNode("Spectrum and fade")) {
+    if (ImGui::TreeNode("JONSWAP spectrum and fade")) {
+        ImGui::SliderFloat("Wind speed U10", &w.windSpeed, 2.0f, 20.0f, "%.1f m/s");
+        ImGui::SliderFloat("JONSWAP gamma", &w.jonswapGamma, 1.0f, 7.0f);
+        ImGui::SliderFloat("Spectrum scale", &w.spectrumScale, 0.0f, 3.0f);
         ImGui::SliderFloat("Min wavelength", &w.minWavelength, 0.1f, 5.0f, "%.2f m");
         ImGui::SliderFloat("Max wavelength", &w.maxWavelength, 1.0f, 60.0f, "%.1f m");
         ImGui::SliderFloat("Min amplitude", &w.minAmplitude, 0.0f, 0.1f, "%.3f m");
@@ -112,6 +115,23 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
         ImGui::SliderFloat("Wavelength jitter", &w.wavelengthJitter, 0.0f, 0.4f);
         ImGui::SliderFloat("Fade start", &w.fadeStartWavelengths, 2.0f, 60.0f, "%.0f wavelengths");
         ImGui::SliderFloat("Fade end", &w.fadeEndWavelengths, 3.0f, 120.0f, "%.0f wavelengths");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Detail normals")) {
+        ImGui::Checkbox("Enabled", &w.detailNormals);
+        ImGui::SliderFloat("Strength", &w.detailStrength, 0.0f, 1.5f);
+        ImGui::SliderFloat("Variance to sigma2", &w.detailVariance, 0.0f, 2.0f);
+        ImGui::SliderFloat("Fade start", &w.detailFadeStart, 5.0f, 120.0f, "%.0f m");
+        ImGui::SliderFloat("Fade end", &w.detailFadeEnd, 20.0f, 400.0f, "%.0f m");
+        ImGui::SliderFloat("Scale 0", &w.detailScale0, 0.05f, 2.0f, "%.2f /m");
+        ImGui::SliderFloat("Scale 1", &w.detailScale1, 0.1f, 4.0f, "%.2f /m");
+        ImGui::SliderFloat("Scale 2", &w.detailScale2, 0.2f, 8.0f, "%.2f /m");
+        ImGui::SliderFloat("Speed 0", &w.detailSpeed0, 0.0f, 0.3f, "%.3f m/s");
+        ImGui::SliderFloat("Speed 1", &w.detailSpeed1, 0.0f, 0.3f, "%.3f m/s");
+        ImGui::SliderFloat("Speed 2", &w.detailSpeed2, 0.0f, 0.3f, "%.3f m/s");
+        ImGui::SliderFloat("Angle 0", &w.detailAngle0Deg, -180.0f, 180.0f, "%.0f deg");
+        ImGui::SliderFloat("Angle 1", &w.detailAngle1Deg, -180.0f, 180.0f, "%.0f deg");
+        ImGui::SliderFloat("Angle 2", &w.detailAngle2Deg, -180.0f, 180.0f, "%.0f deg");
         ImGui::TreePop();
     }
     if (ImGui::TreeNode("Wave list")) {

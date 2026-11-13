@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <random>
 #include <vector>
 
 namespace render {
@@ -17,12 +18,14 @@ namespace {
 
 constexpr int kMinInnerCells = 16;
 constexpr int kMaxInnerCells = 1024;
+constexpr float kPi = 3.14159265f;
 
 } // namespace
 
 WaterRenderer::~WaterRenderer() {
     if (ubo_) glDeleteBuffers(1, &ubo_);
     if (noReflection_) glDeleteTextures(1, &noReflection_);
+    if (detailNormal_) glDeleteTextures(1, &detailNormal_);
 }
 
 bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r) {
@@ -36,6 +39,8 @@ bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, 0);
 
+    bakeDetailNormals();
+
     glGenBuffers(1, &ubo_);
     glBindBuffer(GL_UNIFORM_BUFFER, ubo_);
     GL_CHECK(glBufferData(GL_UNIFORM_BUFFER, sizeof(sim::WaveBlock), nullptr, GL_DYNAMIC_DRAW));
@@ -48,6 +53,81 @@ bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r
     LightManager::attach(*shader_);
     attach(*shader_);
     return shader_->valid();
+}
+
+void WaterRenderer::bakeDetailNormals() {
+    // Tileable "FFT-like" height from integer wave-number sinusoids, then finite-difference slopes.
+    // Stored as RG16F (∂h/∂x, ∂h/∂z) so the water shader can add detail without a height texture.
+    constexpr int N = kDetailSize;
+    std::vector<float> height(static_cast<size_t>(N) * N, 0.0f);
+    std::mt19937 rng(0xD07Au);
+    auto rand01 = [&rng]() { return static_cast<float>(rng() >> 8) * (1.0f / 16777216.0f); };
+
+    const int components = 56;
+    for (int n = 0; n < components; ++n) {
+        int kx = static_cast<int>(rng() % static_cast<unsigned>(N / 2));
+        int kz = static_cast<int>(rng() % static_cast<unsigned>(N / 2));
+        if (kx == 0 && kz == 0) {
+            kx = 1;
+        }
+        // Random sign so waves travel both ways on the torus.
+        if (rand01() < 0.5f) kx = -kx;
+        if (rand01() < 0.5f) kz = -kz;
+        const float kLen = (2.0f * kPi / static_cast<float>(N)) *
+                          std::sqrt(static_cast<float>(kx * kx + kz * kz));
+        // Phillips-like amplitude: suppress very long and very short modes on the tile.
+        const float L = 18.0f;
+        const float ell = 0.9f;
+        float amp = std::exp(-1.0f / std::max(kLen * L * kLen * L, 1e-4f)) / std::max(kLen * kLen, 1e-5f);
+        amp *= std::exp(-kLen * kLen * ell * ell);
+        amp *= 0.55f + 0.9f * rand01();
+        const float phase = 2.0f * kPi * rand01();
+        for (int j = 0; j < N; ++j) {
+            for (int i = 0; i < N; ++i) {
+                const float theta =
+                    2.0f * kPi *
+                        (static_cast<float>(kx * i + kz * j) / static_cast<float>(N)) +
+                    phase;
+                height[static_cast<size_t>(j * N + i)] += amp * std::sin(theta);
+            }
+        }
+    }
+
+    std::vector<float> slopes(static_cast<size_t>(N) * N * 2);
+    double sumVar = 0.0;
+    for (int j = 0; j < N; ++j) {
+        for (int i = 0; i < N; ++i) {
+            const int i0 = (i - 1 + N) % N;
+            const int i1 = (i + 1) % N;
+            const int j0 = (j - 1 + N) % N;
+            const int j1 = (j + 1) % N;
+            // Derivative in units of height per UV (one tile = 1). World scale is applied in the
+            // shader via the layer's UV frequency.
+            const float dhdu = 0.5f * (height[static_cast<size_t>(j * N + i1)] -
+                                       height[static_cast<size_t>(j * N + i0)]);
+            const float dhdv = 0.5f * (height[static_cast<size_t>(j1 * N + i)] -
+                                       height[static_cast<size_t>(j0 * N + i)]);
+            const size_t o = static_cast<size_t>(j * N + i) * 2;
+            slopes[o] = dhdu;
+            slopes[o + 1] = dhdv;
+            sumVar += 0.5 * (static_cast<double>(dhdu) * dhdu + static_cast<double>(dhdv) * dhdv);
+        }
+    }
+    detailSlopeVar_ = static_cast<float>(sumVar / static_cast<double>(N * N));
+    // Normalize so mean ½|s|² ≈ 1; Params::detailStrength then sets the visual weight.
+    const float inv = detailSlopeVar_ > 1e-8f ? 1.0f / std::sqrt(detailSlopeVar_) : 1.0f;
+    for (float& s : slopes) s *= inv;
+    detailSlopeVar_ = 1.0f;
+
+    if (!detailNormal_) glGenTextures(1, &detailNormal_);
+    glBindTexture(GL_TEXTURE_2D, detailNormal_);
+    GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, N, N, 0, GL_RG, GL_FLOAT, slopes.data()));
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    GL_CHECK(glGenerateMipmap(GL_TEXTURE_2D));
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 void WaterRenderer::attach(gfx::Shader& shader) { shader.bindUniformBlock("WaveBlock", kWaveBinding); }
@@ -130,6 +210,7 @@ void WaterRenderer::buildGrid(const Params::Rendering& r) {
 
 int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     const Params::Rendering& r = ctx.params.rendering;
+    const Params::Waves& w = ctx.params.waves;
     const Params::Reflection& refl = ctx.params.reflection;
     const Params::Lights& lights = ctx.params.lights;
     if (r.waterCellSize != builtCell_ || r.waterInnerCells != builtInner_ || r.waterRingStretch != builtStretch_ ||
@@ -145,6 +226,7 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uViewProj", ctx.viewProj);
     shader_->set("uCenter", gridCenter(ctx));
     shader_->set("uCameraPos", ctx.cameraPos);
+    shader_->set("uTime", ctx.time);
     shader_->set("uDeepColor", r.waterDeepColor);
     shader_->set("uF0", r.fresnelF0);
     shader_->set("uFogDensity", r.fogDensity);
@@ -168,12 +250,27 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uReflectDistort", glm::vec2(refl.distortH, refl.distortV));
     shader_->set("uReflectWeight", glm::vec2(refl.strength, refl.minFresnel));
     shader_->set("uLightSpec", glm::vec2(lights.waterSpecular, lights.waterShininess));
+
+    // Detail normals: unit 2. Scales/speeds/angles packed for three scrolling layers.
+    shader_->set("uDetailNormal", 2);
+    shader_->set("uDetailEnabled", w.detailNormals ? 1 : 0);
+    shader_->set("uDetailScales", glm::vec4(w.detailScale0, w.detailScale1, w.detailScale2, w.detailStrength));
+    shader_->set("uDetailSpeeds", glm::vec4(w.detailSpeed0, w.detailSpeed1, w.detailSpeed2, 0.0f));
+    shader_->set("uDetailAngles",
+                 glm::vec4(glm::radians(w.detailAngle0Deg), glm::radians(w.detailAngle1Deg),
+                           glm::radians(w.detailAngle2Deg), 0.0f));
+    shader_->set("uDetailFade", glm::vec4(w.detailFadeStart, w.detailFadeEnd, w.detailVariance, detailSlopeVar_));
+
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, reflection != 0 ? reflection : noReflection_);
     // Unit 1: ripple height field (extra height in the vertex shader, normal tilt in the fragment).
     ctx.ripples.setUniforms(*shader_, 1, ctx.params.ripples.enabled);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, detailNormal_);
 
     grid_.draw();
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
