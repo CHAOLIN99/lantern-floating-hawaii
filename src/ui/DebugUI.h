@@ -18,6 +18,7 @@ struct FireStats;
 }
 namespace render {
 struct FlowCheckResult;
+struct LightStats;
 struct WaveCheckResult;
 } // namespace render
 
@@ -30,6 +31,8 @@ struct FrameStats {
     int substeps = 0;        // fixed steps taken this frame
     double simTime = 0.0;    // seconds of simulated time
     long long totalSteps = 0;
+    float reflectionGpuMs = 0.0f; // smoothed GPU time of the planar reflection pass
+    int reflectionW = 0, reflectionH = 0;
     float sceneGpuMs = 0.0f; // smoothed GPU time of the HDR scene pass
     float postGpuMs = 0.0f;  // smoothed GPU time of bloom + tone mapping
     int drawCalls = 0;
@@ -78,6 +81,8 @@ struct UiInputs {
     const fx::FireStats& fire;
     const render::WaveCheckResult& waveCheck;
     const render::FlowCheckResult& flowCheck;
+    const render::LightStats& lights;
+    unsigned reflectionTexture; // GL texture name of the planar reflection (0: none)
     const std::string& shaderStatus;
 };
 

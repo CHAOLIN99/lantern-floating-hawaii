@@ -29,6 +29,10 @@ struct RenderContext {
     float time;    // simulation time, s
     int fbWidth;   // framebuffer pixels
     int fbHeight;
+    // World-space plane for gl_ClipDistance[0] (geometry with dot(plane, (p, 1)) < 0 is removed while
+    // GL_CLIP_DISTANCE0 is enabled). Only the mirrored reflection pass enables it.
+    glm::vec4 clipPlane{0.0f, 0.0f, 0.0f, 1.0f};
+    bool mirrored = false; // view mirrored about y = 0 (reflection pass)
 };
 
 } // namespace render

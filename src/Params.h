@@ -279,6 +279,40 @@ struct Params {
         float lightFlickerSpeed = 2.5f;
     } shore;
 
+    // Planar reflection (§7.3): the scene above the water, seen by the camera mirrored about y = 0,
+    // into a reduced-resolution HDR target that the water samples with a wave-normal offset.
+    struct Reflection {
+        bool enabled = true;
+        float resolutionScale = 0.5f; // of the framebuffer size (first cut if over budget, §13)
+        float clipOffset = 0.3f;      // m: geometry above y = -this is kept (lanterns ride the wave troughs)
+        // Screen-uv offset per unit of horizontal normal tilt: across the view and along it. The
+        // larger vertical factor smears each light into the long vertical streaks of the photo.
+        float distortH = 0.04f;
+        float distortV = 0.25f;
+        float blurH = 1.0f; // separable Gaussian radius in texels of the reflection target
+        float blurV = 4.0f;
+        float strength = 2.5f; // scales the reflected objects (the sky reflection is analytic)
+        // Lower bound on the Fresnel weight of reflected objects. The photo's camera is lower than the
+        // reference shot's, so its near water reflects at more grazing angles than ours does.
+        float minFresnel = 0.15f;
+        bool showTexture = false; // shows the reflection target in the panel
+    } reflection;
+
+    // Lantern point lights (§7.5): the nearest lit lanterns light the water (specular) and the
+    // neighbouring lanterns' wood and paper (diffuse).
+    struct Lights {
+        int count = 16;       // 0..16 active lights
+        float radius = 4.0f;  // m: smooth range falloff reaches 0 here
+        float selectBand = 2.0f; // m: lights fade out over this distance before the first unselected lantern
+        float intensity = 0.8f; // at flicker 1, before the 1/d^2 falloff
+        glm::vec3 color{1.0f, 0.6f, 0.25f};
+        float height = 0.6f;  // light position above the float bottom, in lantern sizes (the glowing paper's middle)
+        float coreRadius = 0.15f; // m: softens 1/d^2 near the light
+        float waterSpecular = 1.0f;
+        float waterShininess = 250.0f; // Blinn-Phong exponent on the water
+        float onLanterns = 1.0f;       // diffuse light on neighbouring lanterns
+    } lights;
+
     struct Rendering {
         float exposure = 0.8f;
         float bloomStrength = 0.6f;

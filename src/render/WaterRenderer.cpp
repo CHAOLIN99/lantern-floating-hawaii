@@ -2,6 +2,7 @@
 
 #include "gfx/GLCheck.h"
 #include "gfx/Shader.h"
+#include "render/LightManager.h"
 #include "render/SkyRenderer.h"
 
 #include <algorithm>
@@ -20,9 +21,20 @@ constexpr int kMaxInnerCells = 1024;
 
 WaterRenderer::~WaterRenderer() {
     if (ubo_) glDeleteBuffers(1, &ubo_);
+    if (noReflection_) glDeleteTextures(1, &noReflection_);
 }
 
 bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r) {
+    // Bound instead of a reflection target when there is none: the sampler must always see a
+    // complete texture, even when the shader skips it.
+    const float clear[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    glGenTextures(1, &noReflection_);
+    glBindTexture(GL_TEXTURE_2D, noReflection_);
+    GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, 1, 1, 0, GL_RGBA, GL_FLOAT, clear));
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
     glGenBuffers(1, &ubo_);
     glBindBuffer(GL_UNIFORM_BUFFER, ubo_);
     GL_CHECK(glBufferData(GL_UNIFORM_BUFFER, sizeof(sim::WaveBlock), nullptr, GL_DYNAMIC_DRAW));
@@ -32,6 +44,7 @@ bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r
     buildGrid(r);
     shader_ = &shaders.create("water.vert", "water.frag");
     SkyRenderer::attach(*shader_);
+    LightManager::attach(*shader_);
     attach(*shader_);
     return shader_->valid();
 }
@@ -114,8 +127,10 @@ void WaterRenderer::buildGrid(const Params::Rendering& r) {
     builtHalfSize_ = r.waterHalfSize;
 }
 
-int WaterRenderer::draw(const RenderContext& ctx) {
+int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     const Params::Rendering& r = ctx.params.rendering;
+    const Params::Reflection& refl = ctx.params.reflection;
+    const Params::Lights& lights = ctx.params.lights;
     if (r.waterCellSize != builtCell_ || r.waterInnerCells != builtInner_ || r.waterRingStretch != builtStretch_ ||
         r.waterHalfSize != builtHalfSize_) {
         buildGrid(r);
@@ -134,7 +149,26 @@ int WaterRenderer::draw(const RenderContext& ctx) {
     shader_->set("uFogDensity", r.fogDensity);
     shader_->set("uReflectionSunScale", r.reflectionSunScale);
     shader_->set("uSunSpec", glm::vec4(r.sunSpecIntensity, r.sunSpecPower, r.sunGlowIntensity, r.sunGlowPower));
+
+    // Camera axes on the water plane, for the screen-space reflection offset.
+    glm::vec2 right(ctx.view[0][0], ctx.view[2][0]);
+    glm::vec2 forward(-ctx.view[0][2], -ctx.view[2][2]);
+    right = glm::length(right) > 1e-4f ? glm::normalize(right) : glm::vec2(1.0f, 0.0f);
+    forward = glm::length(forward) > 1e-4f ? glm::normalize(forward) : glm::vec2(-right.y, right.x);
+    shader_->set("uReflection", 0);
+    shader_->set("uReflectionEnabled", reflection != 0 ? 1 : 0);
+    shader_->set("uInvViewport",
+                 glm::vec2(1.0f / static_cast<float>(ctx.fbWidth), 1.0f / static_cast<float>(ctx.fbHeight)));
+    shader_->set("uViewRightXZ", right);
+    shader_->set("uViewForwardXZ", forward);
+    shader_->set("uReflectDistort", glm::vec2(refl.distortH, refl.distortV));
+    shader_->set("uReflectWeight", glm::vec2(refl.strength, refl.minFresnel));
+    shader_->set("uLightSpec", glm::vec2(lights.waterSpecular, lights.waterShininess));
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, reflection != 0 ? reflection : noReflection_);
+
     grid_.draw();
+    glBindTexture(GL_TEXTURE_2D, 0);
     if (r.wireframeWater) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     return 1;
 }

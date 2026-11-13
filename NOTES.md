@@ -819,3 +819,176 @@ and flow check (9.2e-7 m/s) still pass.
   lanterns hold 12.4–12.7k at 188 FPS (720p). Both are above 60 FPS, including the slow clock state. ✔
   (see the count note under the limits)
 - `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔
+
+## M6 — Reflections and lantern lighting (2026-11-13)
+
+### What was done
+- **Planar reflection** (`render/PlanarReflection.*`, §7.3), run before the main pass (§8 step 4).
+  - Target: RGBA16F color + depth at half the framebuffer size (`Params::Reflection::resolutionScale`,
+    1280×720 for a 2560×1440 framebuffer).
+  - The mirrored context is the camera's view times diag(1, −1, 1), with the camera position mirrored too,
+    so fog distances are the full path length via the water. `glFrontFace(GL_CW)` is set while it is
+    active, because the mirror flips the winding.
+  - Clip plane: `gl_ClipDistance[0] = dot(uClipPlane, world)` in `lantern.vert`, `shoreline.vert`, and
+    `city_lights.vert`. `GL_CLIP_DISTANCE0` is enabled only in this pass, which keeps geometry above
+    y = −0.3 m (`clipOffset`). That removes the ridge's submerged base but keeps whole floats even
+    in a wave trough. `RenderContext` carries the plane (default "keep everything").
+  - Content: shoreline ridge, lantern floats and frames, city lights, and the far and near paper panels.
+    No sky and no fire (see Decisions).
+  - The target is cleared to transparent black. Paper blends with
+    `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` and city lights with
+    `(ONE, ONE, ZERO, ONE)`. The alpha channel is therefore the *coverage* by reflected objects, and the
+    color is premultiplied by it.
+  - Blur: one separable 9-tap Gaussian in 5 bilinear fetches (`gaussian9` in `common/bloom.glsl`,
+    `blur.frag` mode 2) on all four channels. The default radius is 1 texel horizontally and 4 vertically,
+    which already smears the reflection along the streak direction.
+- **Water** (`water.frag`):
+  - The planar texture is sampled at `gl_FragCoord / viewport + tilt · distortion`, where `tilt` is the
+    per-pixel wave normal's horizontal part projected on the camera's right and forward axes (on the water
+    plane).
+  - Default distortion: 0.04 across and **0.25 along the view (6.25×)**. A facet tilted toward or away
+    from the camera moves its reflection up or down the screen, so each lantern becomes a column of broken
+    horizontal bands, as in the photo.
+  - Composite: `color = mix(deep, sky · (1 − a), F) + planar.rgb · strength · max(F, minFresnel)`, plus
+    the sun and lantern-light specular. The analytic sky reflection from M2 stays wherever the planar
+    texture is uncovered.
+  - With the reflection off, a 1×1 transparent texture is bound. Without it the Metal driver warns about
+    an "unloadable" texture on the sampler.
+- **`render::LightManager`** (§7.5) and **`shaders/common/lights.glsl`**:
+  - Every frame it picks the 16 lit lanterns (fade > 0) nearest to the camera with `nth_element`.
+    Lanterns more than one light radius behind the camera are skipped, because they can't light
+    anything in view.
+  - The result goes into a std140 **`LightBlock` UBO** (binding 2: `info`, `posRadius[16]`,
+    `colorIntensity[16]`; the C++ mirror has a `static_assert` on its size).
+  - Intensity = `intensity × lanternGlow(l) × fade × selection weight`. `lanternGlow()`, now shared by
+    `LanternRenderer` and `LightManager`, is the 50 ms-smoothed flicker times the lantern's fixed glow
+    variation: the exact value the paper's emissive term uses.
+  - **Selection weight**: `smoothstep((d_cut − d) / band)`, where `d_cut` is the distance of the first
+    lantern *not* chosen and `band` = 2 m. `d_cut` changes continuously over time, and a lantern's weight
+    reaches 0 exactly when it swaps with the first one left out. So lights entering or leaving the set
+    fade instead of popping, and no per-light state is needed.
+  - Falloff: `(1 − (d/r)⁴)² / (d² + core²)`, with r = 4 m and core = 0.15 m. The window reaches exactly
+    0 at the range.
+  - Water: normalized Blinn-Phong (exponent 250, (n + 8)/8π) × Schlick Fresnel × n·l. At the low view
+    this adds a short glitter column right under each nearby lantern.
+  - Lanterns (`lantern.frag`): Lambert diffuse from the neighbours' lights on the floats, frames, and
+    the paper. A lantern's own light is skipped: the vertex shader computes its world position as
+    `vOwnLight`, and its own candle is already lit by the M3 candle term.
+- **Pass order**:
+  1. Upload the sky, waves, and lights blocks, then the lantern instances.
+  2. Reflection pass, then blur.
+  3. Main pass as in M5 (the water now samples the reflection).
+  4. Post-processing.
+
+  Draw calls: 25 (18 in M5 plus 5 reflection draws and 2 blur draws).
+- **UI**:
+  - New **Reflection** section: enabled, resolution, clip offset, distortion across/vertical, blur
+    across/vertical, strength, min Fresnel, the target size and GPU time, and *Show texture*, which
+    previews the blurred target in the panel.
+  - New **Lantern lights** section: active count 0–16, radius, selection band, intensity, color,
+    height, core radius, water specular and shininess, light on lanterns. Readout: active / candidates,
+    distance range, the first lantern left out, weight sum, mean intensity, and the glow range.
+  - Both new sections start open. Fire now starts collapsed so they fit; Flicker stays open.
+  - Performance shows the reflection GPU time and the active light count.
+- **CLI**: `--no-reflection` and `--lights <N>`. Screenshot runs print the reflection time in the `[GPU]`
+  line and new `[Reflection]` and `[Lights]` lines.
+
+### Decisions
+- **The sky is not rendered into the planar reflection** (the plan lists it). The M2 water already
+  reflects the analytic sky with the exact per-pixel wave normal, including the footprint-filtered
+  clouds and the sun glitter. A half-resolution, blurred, screen-space-offset copy would look worse near
+  the horizon and cost an extra sky pass. The planar target carries only the objects, and its coverage
+  alpha cuts the sky out behind them, so a lantern's reflection hides the sky reflection it covers, as
+  a real reflection does.
+- **Fire particles are not in the reflection**, as the plan allows: the paper glow carries it. The point
+  lights' specular adds the bright spot of the candle under each near lantern.
+- **Object strength 2.5 and a Fresnel floor of 0.15** (plan: plain Fresnel).
+  - The photo's camera is lower than the reference shot's 3 m. At our view angle, Schlick Fresnel is only
+    0.05 on the near water (looking 30° down) but 0.3–0.5 at 20 m and beyond.
+  - With plain Fresnel, the near reflections were barely visible and the mid-distance ones disappeared
+    among the equally bright orange horizon glints. The paper (HDR ~2.7) is not much brighter than the
+    horizon sky (1.9).
+  - Raising only the strength would make the far streaks brighter than their lanterns. The floor lifts
+    the near water alone. Both values are in the panel; strength 1 and floor 0 give the physical result.
+- **Distortion tuning**: vertical 0.09 gave a blurred mirror image; 0.6 broke the near reflections into
+  scattered blobs; 0.25 gives the photo's stacked bands. The mid-distance streak contrast barely
+  changed between 0.25 and 0.6. It is limited by the bright sky glints, not by the streak length.
+- **Light position: the paper body's middle (0.6 × size above the float bottom)**, not the wick (0.15 ×
+  size), set by `Params::Lights::height`. The wick sits inside the box and only ~0.1 m above the water;
+  what lights the surroundings is the glowing paper. At the wick height the specular highlight
+  collapsed into one spot at the float's edge.
+- **Selection by distance to the camera**, not to the view center: the lights matter most on the near
+  water, where the specular glitter is resolved. Far lanterns keep their reflection streaks through the
+  planar pass.
+- The lantern instances are sorted back to front once, for the main camera, and the mirrored pass reuses
+  that order. Seen from the mirrored camera, the two orders differ only when two lanterns are nearly
+  the same distance away, and the paper's per-lantern blending hides that.
+- Constants that aren't parameters are `#define`s in `common/lights.glsl` (max lights, own-light distance,
+  1/8π) or named `constexpr`s (`kBlurGaussian`, `kMinScale`, `kMinBand`).
+
+### Deviations / known limits
+- §7.3's "sky in the reflection pass" is replaced by the analytic sky (above). §7.2's two scrolling noise
+  detail normals are still not added (as in M2). The streaks come from the Gerstner normals alone.
+- **Planar mirror at y = 0**: a lantern on a crest (up to +0.12 m) sees its reflection start slightly
+  lower than the water right under it, and one in a trough slightly higher. The distortion and blur
+  hide this at the reference view. Up close it can show as a small gap under a float on a crest.
+- **Screen-space offset limits**: the offset is clamped to the screen, so a lantern right at the bottom
+  edge can smear its streak against the edge. Reflections of things off-screen above the top edge
+  (nothing in the reference view) are missing.
+- The streaks are weaker inside the sun's glitter path (left of center), where the water already
+  reflects the brightest sky. The photo also has a bright band there.
+- **Flicker coupling is shared by construction, not measured.** The reflection pass draws the same
+  instance buffer, with the same per-lantern glow, in the same frame as the paper. The point light uses
+  the same `lanternGlow()` value. The `[Lights]` line reports the glow range of the lit lanterns
+  (e.g. 0.73–1.02 at 10 s, 0.74–1.10 at 120 s), so the light intensities do follow the flicker.
+- The neighbour light on paper also reaches the inner faces of the far panels through the near panel,
+  as if the paper transmitted it. The effect is small.
+- F5 reload of the changed shaders was not exercised interactively. They use the same
+  `Shader::reload()` path, which re-applies all three UBO bindings.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, reference camera)
+1280×720 framebuffer (`--frames 1200 --window 640x360 --no-ui`), fast clock state, two runs each:
+
+| Run | Avg frame time | FPS | GPU reflection | GPU scene | GPU post | Draw calls |
+|---|---|---|---|---|---|---|
+| default (reflection + 16 lights) | 4.29–4.35 ms | ~230 | 0.32 ms | 2.17 ms | 0.22–0.24 ms | 25 |
+| `--no-reflection` | 4.06–4.08 ms | ~245 | — | 2.06 ms | 0.24 ms | 18 |
+| `--lights 0` | 3.89–3.91 ms | ~256 | 0.30 ms | 1.75 ms | 0.28 ms | 25 |
+| `--no-reflection --lights 0` (= M5) | 3.68 ms | ~272 | — | 1.65 ms | 0.28 ms | 18 |
+| `--lanterns 500` | 6.21 ms | ~161 | 0.17 ms | 2.49 ms | 0.15 ms | 25 |
+
+At the target resolution, the planar reflection costs about 0.3 ms of GPU time (budget 2 ms, §13). The
+16-light loop in the water and lantern shaders adds about 0.4 ms to the scene pass. The CPU light
+selection is included in the frame time and is negligible. The whole frame is 4.3 ms, about 230 FPS.
+
+2560×1440 (`--frames 1200 --no-ui`): fast state 9.15–9.23 ms (~109 FPS; reflection 0.80 ms, scene
+6.1–6.5 ms, post 1.15–1.21 ms), slow state 19.5–20.0 ms (~50 FPS; reflection 1.4 ms, scene 12.1–12.7 ms,
+post 2.0 ms). Post-processing, which does the same work in both states, doubles too, so this is the
+clock-state effect noted since M3, not M6 work.
+
+Over 2 minutes (`--frames 7200`), the simulation numbers match M5 exactly (the sim is deterministic and
+M6 changes only rendering): 0 overlaps, spacing ratio 0.884–1.000, particles 4,874–5,127. The wave check
+(CPU vs GPU 9.0e-7 m, mesh max 8.3 mm) and the flow check (1.2e-6 m/s) pass. Lights: 16 of 200
+candidates active, chosen within 4.3–14.3 m at 10 s, and the first lantern left out was 0.1–0.6 m
+farther than the last chosen one.
+
+### Acceptance check (M6)
+- Clean Release build (`--clean-first`) and Debug build: **0 warnings, 0 errors**. The Debug run, with
+  `GL_CHECK` active and both CPU-vs-GPU checks, reported no GL errors. ✔
+- Planar reflection pass with a clip plane: mirrored camera, `gl_ClipDistance[0]`, half-resolution HDR
+  target, separable blur, and a distorted, vertically stretched lookup in the water. ✔
+- `LightManager` with the 16 nearest flickering point lights affecting the water (specular) and the
+  lanterns (diffuse): `[Lights] 16 active`. The panel's light section shows the selection. ✔
+- **Every lantern has a wobbly vertical light streak under it**: see `docs/screenshots/m6.png`
+  (reference shot at 10 s; compare with `assets/reference/Lantern-floating-Hawaii.jpg`),
+  `docs/screenshots/m6_close.png` (follow camera), and `docs/screenshots/m6_ui.png` (with the panel).
+  - Near lanterns: a column of broken horizontal bands below the float.
+  - Mid and far lanterns: short vertical streaks.
+  - City lights: thin vertical streaks under the shore.
+
+  The streaks are weakest in the sun's glitter path (see the limits). ✔
+- **Light streaks flicker together with their lantern**: the reflection is the same paper with the same
+  per-frame glow, and the point light uses the same `lanternGlow()` value (see the limits for how this
+  was checked). ✔
+- 60+ FPS kept: ~230 FPS at 1280×720. ✔
+- `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔

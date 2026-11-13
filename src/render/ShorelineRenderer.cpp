@@ -215,6 +215,7 @@ int ShorelineRenderer::drawRidge(const RenderContext& ctx) {
     glDepthMask(GL_TRUE);
     ridgeShader_->use();
     ridgeShader_->set("uViewProj", ctx.viewProj);
+    ridgeShader_->set("uClipPlane", ctx.clipPlane);
     ridgeShader_->set("uCameraPos", ctx.cameraPos);
     ridgeShader_->set("uBaseColor", shore.baseColor);
     ridgeShader_->set("uCrestColor", shore.crestColor);
@@ -231,10 +232,11 @@ int ShorelineRenderer::drawLights(const RenderContext& ctx) {
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE, GL_ONE);
+    glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); // additive light, coverage alpha unchanged
     glEnable(GL_PROGRAM_POINT_SIZE);
     lightShader_->use();
     lightShader_->set("uViewProj", ctx.viewProj);
+    lightShader_->set("uClipPlane", ctx.clipPlane);
     lightShader_->set("uLightColor", shore.lightColor);
     lightShader_->set("uIntensity", shore.lightIntensity);
     lightShader_->set("uPointSize", shore.lightSizePx * static_cast<float>(ctx.fbHeight) / kReferenceFbHeight);

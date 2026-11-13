@@ -1,4 +1,5 @@
-// Bloom filters (Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare").
+// Blur filters. Bloom chain: Jimenez, "Next Generation Post Processing in Call of Duty: Advanced
+// Warfare". Reflection blur: a separable Gaussian.
 
 // 13-tap downsample: a box filter over 4 overlapping 2x2 blocks, `texel` = source texel size.
 vec3 downsample13(sampler2D src, vec2 uv, vec2 texel) {
@@ -26,4 +27,14 @@ vec3 upsampleTent(sampler2D src, vec2 uv, vec2 radius) {
     s += texture(src, uv + radius * vec2(-1.0, -1.0)).rgb + texture(src, uv + radius * vec2(1.0, -1.0)).rgb +
          texture(src, uv + radius * vec2(-1.0, 1.0)).rgb + texture(src, uv + radius * vec2(1.0, 1.0)).rgb;
     return s / 16.0;
+}
+
+// 9-tap Gaussian along one axis in 5 bilinear fetches (binomial weights folded into linear taps).
+// `stride` is the uv step of one texel along the axis, scaled by the blur radius. Blurs all four
+// channels, so premultiplied color and its coverage stay consistent.
+vec4 gaussian9(sampler2D src, vec2 uv, vec2 stride) {
+    vec4 s = texture(src, uv) * 0.2270270270;
+    s += (texture(src, uv + stride * 1.3846153846) + texture(src, uv - stride * 1.3846153846)) * 0.3162162162;
+    s += (texture(src, uv + stride * 3.2307692308) + texture(src, uv - stride * 3.2307692308)) * 0.0702702703;
+    return s;
 }

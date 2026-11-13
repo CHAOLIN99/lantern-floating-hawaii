@@ -3,6 +3,7 @@
 #include "fx/FireEmitter.h"
 #include "gfx/Camera.h"
 #include "render/FlowDebug.h"
+#include "render/LightManager.h"
 #include "render/WaveCheck.h"
 #include "sim/Flicker.h"
 #include "sim/FlowField.h"
@@ -384,6 +385,49 @@ void drawFlicker(Params::Flicker& f, const sim::LanternStats& s, const fx::FireS
     }
 }
 
+void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned texture) {
+    if (resetButton("reflection")) r = Params::Reflection{};
+    ImGui::Checkbox("Enabled", &r.enabled);
+    ImGui::SameLine();
+    ImGui::Checkbox("Show texture", &r.showTexture);
+    ImGui::SliderFloat("Resolution", &r.resolutionScale, 0.1f, 1.0f, "%.2f x framebuffer");
+    ImGui::SliderFloat("Clip offset", &r.clipOffset, 0.0f, 1.0f, "%.2f m below y = 0");
+    ImGui::SliderFloat("Distortion across", &r.distortH, 0.0f, 0.3f, "%.3f");
+    ImGui::SliderFloat("Distortion vertical", &r.distortV, 0.0f, 0.6f, "%.3f");
+    ImGui::SliderFloat("Blur across", &r.blurH, 0.0f, 8.0f, "%.1f texels");
+    ImGui::SliderFloat("Blur vertical", &r.blurV, 0.0f, 8.0f, "%.1f texels");
+    ImGui::SliderFloat("Strength", &r.strength, 0.0f, 6.0f);
+    ImGui::SliderFloat("Min Fresnel", &r.minFresnel, 0.0f, 1.0f, "%.2f (reflected objects)");
+    ImGui::Text("Target %dx%d, GPU %.3f ms", stats.reflectionW, stats.reflectionH, stats.reflectionGpuMs);
+    if (r.enabled && r.showTexture && texture != 0 && stats.reflectionW > 0) {
+        const float w = ImGui::GetContentRegionAvail().x;
+        const float h = w * static_cast<float>(stats.reflectionH) / static_cast<float>(stats.reflectionW);
+        // The mirrored camera's image is upside down relative to the scene; flip it back for viewing.
+        ImGui::Image(static_cast<ImTextureID>(texture), ImVec2(w, h), ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
+    }
+}
+
+void drawLights(Params::Lights& l, const render::LightStats& s) {
+    if (resetButton("lights")) l = Params::Lights{};
+    ImGui::SliderInt("Active lights", &l.count, 0, render::LightBlock::kMaxLights);
+    ImGui::SliderFloat("Radius", &l.radius, 0.5f, 12.0f, "%.1f m");
+    ImGui::SliderFloat("Selection band", &l.selectBand, 0.1f, 10.0f, "%.1f m");
+    ImGui::SliderFloat("Intensity", &l.intensity, 0.0f, 5.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+    hdrColor("Light color", l.color);
+    ImGui::SliderFloat("Height", &l.height, 0.0f, 1.2f, "%.2f x size");
+    ImGui::SliderFloat("Core radius", &l.coreRadius, 0.01f, 1.0f, "%.2f m");
+    ImGui::SliderFloat("Water specular", &l.waterSpecular, 0.0f, 5.0f);
+    ImGui::SliderFloat("Water shininess", &l.waterShininess, 10.0f, 4000.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("On lanterns", &l.onLanterns, 0.0f, 5.0f);
+    ImGui::Text("%d active, %d candidates; %.1f .. %.1f m", s.active, s.candidates, s.nearest, s.farthest);
+    if (s.cutoff > 0.0f) {
+        ImGui::Text("First lantern left out at %.1f m; weight sum %.2f", s.cutoff, s.weightSum);
+    } else {
+        ImGui::Text("Every candidate is lit; weight sum %.2f", s.weightSum);
+    }
+    ImGui::Text("Mean intensity %.3f; glow %.3f .. %.3f", s.meanIntensity, s.minFlicker, s.maxFlicker);
+}
+
 } // namespace
 
 void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
@@ -399,7 +443,9 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         float maxMs = *std::max_element(stats.frameMsHistory.begin(), stats.frameMsHistory.end());
         ImGui::PlotLines("##frametime", stats.frameMsHistory.data(), FrameStats::kHistory, stats.historyOffset,
                          "frame time (ms)", 0.0f, std::max(maxMs, 20.0f), ImVec2(-1.0f, 50.0f));
-        ImGui::Text("GPU: scene %.3f ms, post %.3f ms", stats.sceneGpuMs, stats.postGpuMs);
+        ImGui::Text("GPU: reflection %.3f, scene %.3f, post %.3f ms", stats.reflectionGpuMs, stats.sceneGpuMs,
+                    stats.postGpuMs);
+        ImGui::Text("Lantern lights: %d active", in.lights.active);
         ImGui::Text("Draw calls: %d (+ ImGui)", stats.drawCalls);
         ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
         ImGui::Text("Lanterns: %d simulated, %d drawn; flow arrows: %d", lanterns.count, stats.lanternInstances,
@@ -455,7 +501,13 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     }
 
     if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, in.waves, in.waveCheck, actions);
-    if (ImGui::CollapsingHeader("Fire", ImGuiTreeNodeFlags_DefaultOpen)) drawFire(params.fire, stats, in.fire);
+    if (ImGui::CollapsingHeader("Reflection", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawReflection(params.reflection, stats, in.reflectionTexture);
+    }
+    if (ImGui::CollapsingHeader("Lantern lights", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawLights(params.lights, in.lights);
+    }
+    if (ImGui::CollapsingHeader("Fire")) drawFire(params.fire, stats, in.fire);
     if (ImGui::CollapsingHeader("Flicker", ImGuiTreeNodeFlags_DefaultOpen)) {
         drawFlicker(params.flicker, lanterns, in.fire);
     }

@@ -4,8 +4,10 @@
 #include "common/sky.glsl"
 #include "common/lighting.glsl"
 #include "common/lantern.glsl"
+#include "common/lights.glsl"
 
 in vec3 vWorldPos;
+flat in vec3 vOwnLight;
 in vec3 vNormal;
 in vec3 vLocalPos;
 in vec3 vLocalNormal;
@@ -30,6 +32,7 @@ uniform vec3 uFrameColor;
 uniform float uAmbient;
 uniform float uSunDiffuse;
 uniform float uCandleOnWood;
+uniform float uLightsOnLanterns; // diffuse from the neighbouring lanterns' point lights
 
 out vec4 fragColor;
 
@@ -49,7 +52,8 @@ void main() {
     if (uDitherFade == 1 && fade < bayer4x4(gl_FragCoord.xy)) discard;
 
     vec3 n = normalize(vNormal);
-    vec3 light = hemisphereAmbient(n, uGroundColor) * uAmbient + sunDiffuse(n) * uSunDiffuse;
+    vec3 light = hemisphereAmbient(n, uGroundColor) * uAmbient + sunDiffuse(n) * uSunDiffuse +
+                 lanternLightsDiffuse(vWorldPos, n, vOwnLight) * uLightsOnLanterns;
     vec3 candle = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) *
                   candleFalloff(vLocalPos, uCandleHeight, uGlowRadius);
 

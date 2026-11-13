@@ -13,8 +13,11 @@ layout(location = 8) in vec4 iTintGlow; // rgb: paper tint, w: glow multiplier
 layout(location = 9) in vec4 iMisc;     // x: fade, y: random value
 
 uniform mat4 uViewProj;
+uniform vec4 uClipPlane;    // world-space clip plane (used by the mirrored reflection pass)
+uniform float uLightHeight; // lantern-local height of the lantern's own point light (LightManager)
 
 out vec3 vWorldPos;
+flat out vec3 vOwnLight; // world position of this lantern's own point light, left out of its lighting
 out vec3 vNormal;
 out vec3 vLocalPos;
 out vec3 vLocalNormal;
@@ -27,6 +30,8 @@ void main() {
     mat4 model = mat4(iModel0, iModel1, iModel2, iModel3);
     vec4 world = model * vec4(aPos, 1.0);
     vWorldPos = world.xyz;
+    vOwnLight = (model * vec4(0.0, uLightHeight, 0.0, 1.0)).xyz;
+    gl_ClipDistance[0] = dot(uClipPlane, world);
     vNormal = mat3(model) * aNormal; // uniform scale: no inverse transpose needed
     vLocalPos = aPos;
     vLocalNormal = aNormal;

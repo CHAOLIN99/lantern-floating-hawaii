@@ -35,6 +35,8 @@ struct AppOptions {
     bool flowArrows = false; // start with the flow arrows shown
     bool trails = false;     // start with the lantern trails shown
     bool noFire = false;     // start with the fire particles off
+    bool noReflection = false; // start with the planar reflection off
+    int lightCount = -1;       // >= 0 overrides Params::Lights::count
 };
 
 // Particle-count statistics over the timed frames of a --screenshot run.

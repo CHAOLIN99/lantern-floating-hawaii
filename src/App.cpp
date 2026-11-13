@@ -65,6 +65,8 @@ bool App::init() {
     if (options_.flowArrows) params_.flow.showArrows = true;
     if (options_.trails) params_.flow.showTrails = true;
     if (options_.noFire) params_.fire.enabled = false;
+    if (options_.noReflection) params_.reflection.enabled = false;
+    if (options_.lightCount >= 0) params_.lights.count = options_.lightCount;
     vsyncApplied_ = params_.rendering.vsync;
     glfwSwapInterval(vsyncApplied_ ? 1 : 0);
 
@@ -254,7 +256,18 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
                     1000.0 / ms, fbW, fbH);
     }
     const render::RenderStats& rs = renderer_->stats();
-    std::printf("[GPU] scene %.3f ms, post %.3f ms, %d draw calls\n", rs.sceneGpuMs, rs.postGpuMs, rs.drawCalls);
+    std::printf("[GPU] reflection %.3f ms, scene %.3f ms, post %.3f ms, %d draw calls\n", rs.reflectionGpuMs,
+                rs.sceneGpuMs, rs.postGpuMs, rs.drawCalls);
+    const Params::Reflection& refl = params_.reflection;
+    std::printf("[Reflection] %s; target %dx%d, clip at y = -%.2f m, distortion (%.3f, %.3f), blur (%.1f, %.1f) "
+                "texels, strength %.2f\n",
+                refl.enabled ? "on" : "off", rs.reflectionWidth, rs.reflectionHeight, refl.clipOffset, refl.distortH,
+                refl.distortV, refl.blurH, refl.blurV, refl.strength);
+    const render::LightStats& lt = renderer_->lightStats();
+    std::printf("[Lights] %d active of %d (%d candidates); nearest %.2f m, farthest %.2f m, first left out at %.2f m; "
+                "selection weight sum %.2f; mean intensity %.3f; glow of the lit lanterns %.3f .. %.3f\n",
+                lt.active, params_.lights.count, lt.candidates, lt.nearest, lt.farthest, lt.cutoff, lt.weightSum,
+                lt.meanIntensity, lt.minFlicker, lt.maxFlicker);
     std::printf("[Sim] %lld fixed steps, sim time %.3f s\n", stats_.totalSteps, stats_.simTime);
     std::printf("[Water] grid %d vertices, %d triangles; %zu waves, sum(Q k A) = %.3f\n", rs.waterVertices,
                 rs.waterTriangles, waves_.waves().size(), waves_.steepnessSum());
@@ -431,6 +444,9 @@ void App::render() {
     renderer_->render(ctx);
 
     const render::RenderStats& rs = renderer_->stats();
+    stats_.reflectionGpuMs = rs.reflectionGpuMs;
+    stats_.reflectionW = rs.reflectionWidth;
+    stats_.reflectionH = rs.reflectionHeight;
     stats_.sceneGpuMs = rs.sceneGpuMs;
     stats_.postGpuMs = rs.postGpuMs;
     stats_.drawCalls = rs.drawCalls;
@@ -452,7 +468,8 @@ void App::drawUi() {
     UiActions actions;
     if (showUi_) {
         const UiInputs in{stats_, camera_, waves_, flow_, lanterns_.stats(), fire_.stats(), renderer_->waveCheckResult(),
-                          renderer_->flowCheckResult(), shaderStatus_};
+                          renderer_->flowCheckResult(), renderer_->lightStats(), renderer_->reflectionTexture(),
+                          shaderStatus_};
         ui_.draw(params_, in, actions);
     }
 

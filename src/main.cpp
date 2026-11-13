@@ -24,6 +24,8 @@ void printUsage(const char* exe) {
                 "  --flow-arrows            start with the flow arrows shown\n"
                 "  --trails                 start with the lantern trails shown\n"
                 "  --no-fire                start with the fire particles off\n"
+                "  --no-reflection          start with the planar reflection off (water reflects the sky only)\n"
+                "  --lights <N>             active lantern point lights, 0..16 (default 16)\n"
                 "  --help                   show this message\n",
                 exe);
 }
@@ -34,6 +36,14 @@ bool parsePositiveInt(const char* s, int& out) {
     if (end == s || *end != '\0' || v <= 0 || v > 1000000) return false;
     out = static_cast<int>(v);
     return true;
+}
+
+bool parseNonNegativeInt(const char* s, int& out) {
+    if (std::strcmp(s, "0") == 0) {
+        out = 0;
+        return true;
+    }
+    return parsePositiveInt(s, out);
 }
 
 bool parseSize(const char* s, int& w, int& h) {
@@ -90,6 +100,10 @@ int main(int argc, char** argv) {
             opts.trails = true;
         } else if (arg == "--no-fire") {
             opts.noFire = true;
+        } else if (arg == "--no-reflection") {
+            opts.noReflection = true;
+        } else if (arg == "--lights" && hasValue && parseNonNegativeInt(argv[i + 1], opts.lightCount)) {
+            ++i;
         } else {
             std::fprintf(stderr, "Invalid argument '%s'\n", arg.c_str());
             printUsage(argv[0]);

@@ -12,6 +12,7 @@ constexpr float kMarkerFadeDistance = 250.0f; // m
 } // namespace
 
 bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
+    lights_.init();
     bool ok = sky_.init(shaders);
     ok = shore_.init(shaders, params.shore) && ok;
     ok = water_.init(shaders, params.rendering) && ok;
@@ -21,6 +22,7 @@ bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
     ok = lines_.init(shaders) && ok;
     ok = waveCheck_.init(shaders) && ok;
     ok = flowDebug_.init(shaders) && ok;
+    ok = reflection_.init(shaders) && ok;
     ok = post_.init(shaders) && ok;
     return ok;
 }
@@ -33,8 +35,20 @@ void Renderer::render(const RenderContext& ctx) {
     }
     sky_.upload(ctx.params, ctx.time);
     water_.uploadWaves(ctx.waves.makeBlock(ctx.time));
+    lights_.update(ctx);
+    lanterns_.prepare(ctx);
 
     int draws = 0;
+    GLuint reflectionTex = 0;
+    stats_.reflectionGpuMs = 0.0f;
+    if (ctx.params.reflection.enabled) {
+        reflectionTimer_.begin();
+        draws += renderReflection(ctx);
+        reflectionTimer_.end();
+        reflectionTex = reflection_.texture();
+        stats_.reflectionGpuMs = reflectionTimer_.smoothedMs();
+    }
+
     sceneTimer_.begin();
     hdr_.bind();
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -44,7 +58,7 @@ void Renderer::render(const RenderContext& ctx) {
 
     draws += sky_.draw(ctx, fullscreen_);
     draws += shore_.drawRidge(ctx);
-    draws += water_.draw(ctx);
+    draws += water_.draw(ctx, reflectionTex);
     if (waveCheck_.pending()) {
         waveCheck_.run(ctx, water_, hdr_, fullscreen_);
         draws += WaveCheck::kPoints + 1;
@@ -53,7 +67,6 @@ void Renderer::render(const RenderContext& ctx) {
         flowDebug_.runCheck(ctx, hdr_);
         draws += 1;
     }
-    lanterns_.prepare(ctx);
     draws += lanterns_.drawSolid(ctx);
     draws += shore_.drawLights(ctx);
     // Fire (§8 step 5e) goes between the lanterns' far and near paper walls, so each flame shows
@@ -94,6 +107,23 @@ void Renderer::render(const RenderContext& ctx) {
     stats_.lanternInstances = lanterns_.instanceCount();
     stats_.particleInstances = particles_.instanceCount();
     stats_.particlePrepareMs = particles_.prepareMs();
+    stats_.reflectionWidth = ctx.params.reflection.enabled ? reflection_.width() : 0;
+    stats_.reflectionHeight = ctx.params.reflection.enabled ? reflection_.height() : 0;
+}
+
+// §8 step 4: the scene above the water seen by the mirrored camera. The sky is left out (the water
+// reflects the analytic sky wherever this target is uncovered), and so are the fire particles: the
+// paper glow carries the lanterns' reflection.
+int Renderer::renderReflection(const RenderContext& ctx) {
+    const RenderContext mirrored = reflection_.begin(ctx);
+    int draws = 0;
+    draws += shore_.drawRidge(mirrored);
+    draws += lanterns_.drawSolid(mirrored);
+    draws += shore_.drawLights(mirrored);
+    draws += lanterns_.drawPaper(mirrored, LanternRenderer::PaperSide::Far);
+    draws += lanterns_.drawPaper(mirrored, LanternRenderer::PaperSide::Near);
+    draws += reflection_.end(ctx.params.reflection, fullscreen_);
+    return draws;
 }
 
 void Renderer::copyDepth(const RenderContext& ctx) {

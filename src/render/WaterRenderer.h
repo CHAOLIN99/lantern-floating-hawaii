@@ -30,8 +30,9 @@ public:
     bool init(gfx::ShaderLibrary& shaders, const Params::Rendering& r);
     // Uploads this frame's wave block; call before any pass that includes common/waves.glsl.
     void uploadWaves(const sim::WaveBlock& block);
-    // Rebuilds the grid first if its layout parameters changed. Returns the draw-call count.
-    int draw(const RenderContext& ctx);
+    // Rebuilds the grid first if its layout parameters changed. `reflection` is the planar reflection
+    // texture (0: sky reflection only). Returns the draw-call count.
+    int draw(const RenderContext& ctx, GLuint reflection);
     // Draws the same grid (same center and vertex shader input) with another program that uses
     // water.vert; the caller has bound `shader` and set its uViewProj.
     void drawSurface(gfx::Shader& shader, const RenderContext& ctx) const;
@@ -47,6 +48,7 @@ private:
     static glm::vec2 gridCenter(const RenderContext& ctx);
 
     GLuint ubo_ = 0;
+    GLuint noReflection_ = 0; // 1x1 transparent texture
     gfx::Mesh grid_;
     gfx::Shader* shader_ = nullptr;
     float builtCell_ = 0.0f;

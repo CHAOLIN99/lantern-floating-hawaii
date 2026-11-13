@@ -56,8 +56,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/imgui.cpp.o: CXX_COMPILER__imgui_unsc
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_demo.cpp.o: CXX_COMPILER__imgui_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/imgui-src/imgui_demo.cpp || cmake_object_order_depends_target_imgui
@@ -67,8 +65,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_demo.cpp.o: CXX_COMPILER__imgui
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_draw.cpp.o: CXX_COMPILER__imgui_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/imgui-src/imgui_draw.cpp || cmake_object_order_depends_target_imgui
@@ -78,8 +74,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_draw.cpp.o: CXX_COMPILER__imgui
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_tables.cpp.o: CXX_COMPILER__imgui_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/imgui-src/imgui_tables.cpp || cmake_object_order_depends_target_imgui
@@ -89,8 +83,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_tables.cpp.o: CXX_COMPILER__img
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_widgets.cpp.o: CXX_COMPILER__imgui_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/imgui-src/imgui_widgets.cpp || cmake_object_order_depends_target_imgui
@@ -100,8 +92,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/imgui_widgets.cpp.o: CXX_COMPILER__im
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 build CMakeFiles/imgui.dir/_deps/imgui-src/backends/imgui_impl_glfw.cpp.o: CXX_COMPILER__imgui_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/imgui-src/backends/imgui_impl_glfw.cpp || cmake_object_order_depends_target_imgui
@@ -111,8 +101,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/backends/imgui_impl_glfw.cpp.o: CXX_C
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src/backends
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 build CMakeFiles/imgui.dir/_deps/imgui-src/backends/imgui_impl_opengl3.cpp.o: CXX_COMPILER__imgui_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/imgui-src/backends/imgui_impl_opengl3.cpp || cmake_object_order_depends_target_imgui
@@ -122,8 +110,6 @@ build CMakeFiles/imgui.dir/_deps/imgui-src/backends/imgui_impl_opengl3.cpp.o: CX
   INCLUDES = -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include"
   OBJECT_DIR = CMakeFiles/imgui.dir
   OBJECT_FILE_DIR = CMakeFiles/imgui.dir/_deps/imgui-src/backends
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
-  TARGET_PDB = libimgui.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 
@@ -141,9 +127,8 @@ build libimgui.a: CXX_STATIC_LIBRARY_LINKER__imgui_Debug CMakeFiles/imgui.dir/_d
   OBJECT_DIR = CMakeFiles/imgui.dir
   POST_BUILD = :
   PRE_LINK = :
-  TARGET_COMPILE_PDB = CMakeFiles/imgui.dir/imgui.pdb
   TARGET_FILE = libimgui.a
-  TARGET_PDB = libimgui.pdb
+  TARGET_PDB = imgui.a.dbg
   TARGET_SUPPORT_DIR = CMakeFiles/imgui.dir
 
 # =============================================================================
@@ -163,8 +148,6 @@ build CMakeFiles/lanterns.dir/src/main.cpp.o: CXX_COMPILER__lanterns_unscanned_D
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/App.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/App.cpp || cmake_object_order_depends_target_lanterns
@@ -175,8 +158,6 @@ build CMakeFiles/lanterns.dir/src/App.cpp.o: CXX_COMPILER__lanterns_unscanned_De
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/fx/FireEmitter.cpp || cmake_object_order_depends_target_lanterns
@@ -187,8 +168,6 @@ build CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o: CXX_COMPILER__lanterns_u
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/fx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/fx/ParticleSystem.cpp || cmake_object_order_depends_target_lanterns
@@ -199,8 +178,6 @@ build CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o: CXX_COMPILER__lantern
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/fx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/GLCheck.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/GLCheck.cpp || cmake_object_order_depends_target_lanterns
@@ -211,8 +188,6 @@ build CMakeFiles/lanterns.dir/src/gfx/GLCheck.cpp.o: CXX_COMPILER__lanterns_unsc
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/Shader.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/Shader.cpp || cmake_object_order_depends_target_lanterns
@@ -223,8 +198,6 @@ build CMakeFiles/lanterns.dir/src/gfx/Shader.cpp.o: CXX_COMPILER__lanterns_unsca
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/Mesh.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/Mesh.cpp || cmake_object_order_depends_target_lanterns
@@ -235,8 +208,6 @@ build CMakeFiles/lanterns.dir/src/gfx/Mesh.cpp.o: CXX_COMPILER__lanterns_unscann
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/Camera.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/Camera.cpp || cmake_object_order_depends_target_lanterns
@@ -247,8 +218,6 @@ build CMakeFiles/lanterns.dir/src/gfx/Camera.cpp.o: CXX_COMPILER__lanterns_unsca
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/Framebuffer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/Framebuffer.cpp || cmake_object_order_depends_target_lanterns
@@ -259,8 +228,6 @@ build CMakeFiles/lanterns.dir/src/gfx/Framebuffer.cpp.o: CXX_COMPILER__lanterns_
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/GpuTimer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/GpuTimer.cpp || cmake_object_order_depends_target_lanterns
@@ -271,8 +238,6 @@ build CMakeFiles/lanterns.dir/src/gfx/GpuTimer.cpp.o: CXX_COMPILER__lanterns_uns
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/gfx/Screenshot.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/gfx/Screenshot.cpp || cmake_object_order_depends_target_lanterns
@@ -283,8 +248,6 @@ build CMakeFiles/lanterns.dir/src/gfx/Screenshot.cpp.o: CXX_COMPILER__lanterns_u
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/gfx
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/DebugGridRenderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/DebugGridRenderer.cpp || cmake_object_order_depends_target_lanterns
@@ -295,8 +258,6 @@ build CMakeFiles/lanterns.dir/src/render/DebugGridRenderer.cpp.o: CXX_COMPILER__
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/DebugLines.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/DebugLines.cpp || cmake_object_order_depends_target_lanterns
@@ -307,8 +268,6 @@ build CMakeFiles/lanterns.dir/src/render/DebugLines.cpp.o: CXX_COMPILER__lantern
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/FlowDebug.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/FlowDebug.cpp || cmake_object_order_depends_target_lanterns
@@ -319,8 +278,6 @@ build CMakeFiles/lanterns.dir/src/render/FlowDebug.cpp.o: CXX_COMPILER__lanterns
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/LanternRenderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/LanternRenderer.cpp || cmake_object_order_depends_target_lanterns
@@ -331,8 +288,6 @@ build CMakeFiles/lanterns.dir/src/render/LanternRenderer.cpp.o: CXX_COMPILER__la
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/LanternTrails.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/LanternTrails.cpp || cmake_object_order_depends_target_lanterns
@@ -343,8 +298,16 @@ build CMakeFiles/lanterns.dir/src/render/LanternTrails.cpp.o: CXX_COMPILER__lant
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
+  TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
+
+build CMakeFiles/lanterns.dir/src/render/LightManager.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/LightManager.cpp || cmake_object_order_depends_target_lanterns
+  CONFIG = Debug
+  DEFINES = -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR="\"/Users/weichao/Desktop/Final project/docs/screenshots\"" -DSHADER_DIR="\"/Users/weichao/Desktop/Final project/shaders\""
+  DEP_FILE = CMakeFiles/lanterns.dir/src/render/LightManager.cpp.o.d
+  FLAGS = -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic
+  INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
+  OBJECT_DIR = CMakeFiles/lanterns.dir
+  OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/ParticleRenderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/ParticleRenderer.cpp || cmake_object_order_depends_target_lanterns
@@ -355,8 +318,16 @@ build CMakeFiles/lanterns.dir/src/render/ParticleRenderer.cpp.o: CXX_COMPILER__l
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
+  TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
+
+build CMakeFiles/lanterns.dir/src/render/PlanarReflection.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/PlanarReflection.cpp || cmake_object_order_depends_target_lanterns
+  CONFIG = Debug
+  DEFINES = -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR="\"/Users/weichao/Desktop/Final project/docs/screenshots\"" -DSHADER_DIR="\"/Users/weichao/Desktop/Final project/shaders\""
+  DEP_FILE = CMakeFiles/lanterns.dir/src/render/PlanarReflection.cpp.o.d
+  FLAGS = -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic
+  INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
+  OBJECT_DIR = CMakeFiles/lanterns.dir
+  OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/PostProcess.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/PostProcess.cpp || cmake_object_order_depends_target_lanterns
@@ -367,8 +338,6 @@ build CMakeFiles/lanterns.dir/src/render/PostProcess.cpp.o: CXX_COMPILER__lanter
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/Renderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/Renderer.cpp || cmake_object_order_depends_target_lanterns
@@ -379,8 +348,6 @@ build CMakeFiles/lanterns.dir/src/render/Renderer.cpp.o: CXX_COMPILER__lanterns_
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/ShorelineRenderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/ShorelineRenderer.cpp || cmake_object_order_depends_target_lanterns
@@ -391,8 +358,6 @@ build CMakeFiles/lanterns.dir/src/render/ShorelineRenderer.cpp.o: CXX_COMPILER__
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/SkyRenderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/SkyRenderer.cpp || cmake_object_order_depends_target_lanterns
@@ -403,8 +368,6 @@ build CMakeFiles/lanterns.dir/src/render/SkyRenderer.cpp.o: CXX_COMPILER__lanter
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/WaterRenderer.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/WaterRenderer.cpp || cmake_object_order_depends_target_lanterns
@@ -415,8 +378,6 @@ build CMakeFiles/lanterns.dir/src/render/WaterRenderer.cpp.o: CXX_COMPILER__lant
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/render/WaveCheck.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/render/WaveCheck.cpp || cmake_object_order_depends_target_lanterns
@@ -427,8 +388,6 @@ build CMakeFiles/lanterns.dir/src/render/WaveCheck.cpp.o: CXX_COMPILER__lanterns
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/render
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/sim/Flicker.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/sim/Flicker.cpp || cmake_object_order_depends_target_lanterns
@@ -439,8 +398,6 @@ build CMakeFiles/lanterns.dir/src/sim/Flicker.cpp.o: CXX_COMPILER__lanterns_unsc
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/sim
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/sim/FlowField.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/sim/FlowField.cpp || cmake_object_order_depends_target_lanterns
@@ -451,8 +408,6 @@ build CMakeFiles/lanterns.dir/src/sim/FlowField.cpp.o: CXX_COMPILER__lanterns_un
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/sim
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/sim/LanternSim.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/sim/LanternSim.cpp || cmake_object_order_depends_target_lanterns
@@ -463,8 +418,6 @@ build CMakeFiles/lanterns.dir/src/sim/LanternSim.cpp.o: CXX_COMPILER__lanterns_u
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/sim
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/sim/Noise.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/sim/Noise.cpp || cmake_object_order_depends_target_lanterns
@@ -475,8 +428,6 @@ build CMakeFiles/lanterns.dir/src/sim/Noise.cpp.o: CXX_COMPILER__lanterns_unscan
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/sim
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/sim/SpatialHash.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/sim/SpatialHash.cpp || cmake_object_order_depends_target_lanterns
@@ -487,8 +438,6 @@ build CMakeFiles/lanterns.dir/src/sim/SpatialHash.cpp.o: CXX_COMPILER__lanterns_
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/sim
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/sim/WaveModel.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/sim/WaveModel.cpp || cmake_object_order_depends_target_lanterns
@@ -499,8 +448,6 @@ build CMakeFiles/lanterns.dir/src/sim/WaveModel.cpp.o: CXX_COMPILER__lanterns_un
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/sim
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 build CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/ui/DebugUI.cpp || cmake_object_order_depends_target_lanterns
@@ -511,8 +458,6 @@ build CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o: CXX_COMPILER__lanterns_unsca
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/ui
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
-  TARGET_PDB = lanterns.pdb
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 
@@ -523,7 +468,7 @@ build CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o: CXX_COMPILER__lanterns_unsca
 #############################################
 # Link the executable lanterns
 
-build lanterns: CXX_EXECUTABLE_LINKER__lanterns_Debug CMakeFiles/lanterns.dir/src/main.cpp.o CMakeFiles/lanterns.dir/src/App.cpp.o CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o CMakeFiles/lanterns.dir/src/gfx/GLCheck.cpp.o CMakeFiles/lanterns.dir/src/gfx/Shader.cpp.o CMakeFiles/lanterns.dir/src/gfx/Mesh.cpp.o CMakeFiles/lanterns.dir/src/gfx/Camera.cpp.o CMakeFiles/lanterns.dir/src/gfx/Framebuffer.cpp.o CMakeFiles/lanterns.dir/src/gfx/GpuTimer.cpp.o CMakeFiles/lanterns.dir/src/gfx/Screenshot.cpp.o CMakeFiles/lanterns.dir/src/render/DebugGridRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/DebugLines.cpp.o CMakeFiles/lanterns.dir/src/render/FlowDebug.cpp.o CMakeFiles/lanterns.dir/src/render/LanternRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/LanternTrails.cpp.o CMakeFiles/lanterns.dir/src/render/ParticleRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/PostProcess.cpp.o CMakeFiles/lanterns.dir/src/render/Renderer.cpp.o CMakeFiles/lanterns.dir/src/render/ShorelineRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/SkyRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaterRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaveCheck.cpp.o CMakeFiles/lanterns.dir/src/sim/Flicker.cpp.o CMakeFiles/lanterns.dir/src/sim/FlowField.cpp.o CMakeFiles/lanterns.dir/src/sim/LanternSim.cpp.o CMakeFiles/lanterns.dir/src/sim/Noise.cpp.o CMakeFiles/lanterns.dir/src/sim/SpatialHash.cpp.o CMakeFiles/lanterns.dir/src/sim/WaveModel.cpp.o CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o | external/glad/libglad.a libimgui.a _deps/glfw-build/src/libglfw3.a || _deps/glfw-build/src/libglfw3.a external/glad/libglad.a libimgui.a
+build lanterns: CXX_EXECUTABLE_LINKER__lanterns_Debug CMakeFiles/lanterns.dir/src/main.cpp.o CMakeFiles/lanterns.dir/src/App.cpp.o CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o CMakeFiles/lanterns.dir/src/gfx/GLCheck.cpp.o CMakeFiles/lanterns.dir/src/gfx/Shader.cpp.o CMakeFiles/lanterns.dir/src/gfx/Mesh.cpp.o CMakeFiles/lanterns.dir/src/gfx/Camera.cpp.o CMakeFiles/lanterns.dir/src/gfx/Framebuffer.cpp.o CMakeFiles/lanterns.dir/src/gfx/GpuTimer.cpp.o CMakeFiles/lanterns.dir/src/gfx/Screenshot.cpp.o CMakeFiles/lanterns.dir/src/render/DebugGridRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/DebugLines.cpp.o CMakeFiles/lanterns.dir/src/render/FlowDebug.cpp.o CMakeFiles/lanterns.dir/src/render/LanternRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/LanternTrails.cpp.o CMakeFiles/lanterns.dir/src/render/LightManager.cpp.o CMakeFiles/lanterns.dir/src/render/ParticleRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/PlanarReflection.cpp.o CMakeFiles/lanterns.dir/src/render/PostProcess.cpp.o CMakeFiles/lanterns.dir/src/render/Renderer.cpp.o CMakeFiles/lanterns.dir/src/render/ShorelineRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/SkyRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaterRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaveCheck.cpp.o CMakeFiles/lanterns.dir/src/sim/Flicker.cpp.o CMakeFiles/lanterns.dir/src/sim/FlowField.cpp.o CMakeFiles/lanterns.dir/src/sim/LanternSim.cpp.o CMakeFiles/lanterns.dir/src/sim/Noise.cpp.o CMakeFiles/lanterns.dir/src/sim/SpatialHash.cpp.o CMakeFiles/lanterns.dir/src/sim/WaveModel.cpp.o CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o | external/glad/libglad.a libimgui.a _deps/glfw-build/src/libglfw3.a || _deps/glfw-build/src/libglfw3.a external/glad/libglad.a libimgui.a
   CONFIG = Debug
   FLAGS = -g -arch arm64
   LINK_FLAGS = -Wl,-search_paths_first -Wl,-headerpad_max_install_names
@@ -531,9 +476,8 @@ build lanterns: CXX_EXECUTABLE_LINKER__lanterns_Debug CMakeFiles/lanterns.dir/sr
   OBJECT_DIR = CMakeFiles/lanterns.dir
   POST_BUILD = :
   PRE_LINK = :
-  TARGET_COMPILE_PDB = CMakeFiles/lanterns.dir/
   TARGET_FILE = lanterns
-  TARGET_PDB = lanterns.pdb
+  TARGET_PDB = lanterns.dbg
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
 
@@ -611,8 +555,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/context.c.o: C_COMPILER__glfw_uns
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/init.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/init.c || cmake_object_order_depends_target_glfw
@@ -623,8 +565,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/init.c.o: C_COMPILER__glfw_unscan
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/input.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/input.c || cmake_object_order_depends_target_glfw
@@ -635,8 +575,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/input.c.o: C_COMPILER__glfw_unsca
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/monitor.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/monitor.c || cmake_object_order_depends_target_glfw
@@ -647,8 +585,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/monitor.c.o: C_COMPILER__glfw_uns
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/platform.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/platform.c || cmake_object_order_depends_target_glfw
@@ -659,8 +595,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/platform.c.o: C_COMPILER__glfw_un
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/vulkan.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/vulkan.c || cmake_object_order_depends_target_glfw
@@ -671,8 +605,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/vulkan.c.o: C_COMPILER__glfw_unsc
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/window.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/window.c || cmake_object_order_depends_target_glfw
@@ -683,8 +615,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/window.c.o: C_COMPILER__glfw_unsc
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/egl_context.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/egl_context.c || cmake_object_order_depends_target_glfw
@@ -695,8 +625,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/egl_context.c.o: C_COMPILER__glfw
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/osmesa_context.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/osmesa_context.c || cmake_object_order_depends_target_glfw
@@ -707,8 +635,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/osmesa_context.c.o: C_COMPILER__g
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_init.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/null_init.c || cmake_object_order_depends_target_glfw
@@ -719,8 +645,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_init.c.o: C_COMPILER__glfw_u
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_monitor.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/null_monitor.c || cmake_object_order_depends_target_glfw
@@ -731,8 +655,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_monitor.c.o: C_COMPILER__glf
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_window.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/null_window.c || cmake_object_order_depends_target_glfw
@@ -743,8 +665,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_window.c.o: C_COMPILER__glfw
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_joystick.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/null_joystick.c || cmake_object_order_depends_target_glfw
@@ -755,8 +675,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/null_joystick.c.o: C_COMPILER__gl
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_time.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/cocoa_time.c || cmake_object_order_depends_target_glfw
@@ -767,8 +685,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_time.c.o: C_COMPILER__glfw_
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_module.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/posix_module.c || cmake_object_order_depends_target_glfw
@@ -779,8 +695,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_module.c.o: C_COMPILER__glf
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_thread.c.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/posix_thread.c || cmake_object_order_depends_target_glfw
@@ -791,8 +705,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/posix_thread.c.o: C_COMPILER__glf
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_init.m.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/cocoa_init.m || cmake_object_order_depends_target_glfw
@@ -803,8 +715,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_init.m.o: C_COMPILER__glfw_
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_joystick.m.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/cocoa_joystick.m || cmake_object_order_depends_target_glfw
@@ -815,8 +725,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_joystick.m.o: C_COMPILER__g
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_monitor.m.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/cocoa_monitor.m || cmake_object_order_depends_target_glfw
@@ -827,8 +735,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_monitor.m.o: C_COMPILER__gl
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_window.m.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/cocoa_window.m || cmake_object_order_depends_target_glfw
@@ -839,8 +745,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/cocoa_window.m.o: C_COMPILER__glf
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 build _deps/glfw-build/src/CMakeFiles/glfw.dir/nsgl_context.m.o: C_COMPILER__glfw_unscanned_Debug /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-src/src/nsgl_context.m || cmake_object_order_depends_target_glfw
@@ -851,8 +755,6 @@ build _deps/glfw-build/src/CMakeFiles/glfw.dir/nsgl_context.m.o: C_COMPILER__glf
   INCLUDES = -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/src" -I"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-build/src"
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   OBJECT_FILE_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 
@@ -870,9 +772,8 @@ build _deps/glfw-build/src/libglfw3.a: C_STATIC_LIBRARY_LINKER__glfw_Debug _deps
   OBJECT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
   POST_BUILD = :
   PRE_LINK = :
-  TARGET_COMPILE_PDB = _deps/glfw-build/src/CMakeFiles/glfw.dir/glfw.pdb
   TARGET_FILE = _deps/glfw-build/src/libglfw3.a
-  TARGET_PDB = _deps/glfw-build/src/libglfw3.pdb
+  TARGET_PDB = glfw3.a.dbg
   TARGET_SUPPORT_DIR = _deps/glfw-build/src/CMakeFiles/glfw.dir
 
 
@@ -992,8 +893,6 @@ build external/glad/CMakeFiles/glad.dir/src/gl.c.o: C_COMPILER__glad_unscanned_D
   INCLUDES = -I"/Users/weichao/Desktop/Final project/external/glad/include"
   OBJECT_DIR = external/glad/CMakeFiles/glad.dir
   OBJECT_FILE_DIR = external/glad/CMakeFiles/glad.dir/src
-  TARGET_COMPILE_PDB = external/glad/CMakeFiles/glad.dir/glad.pdb
-  TARGET_PDB = external/glad/libglad.pdb
   TARGET_SUPPORT_DIR = external/glad/CMakeFiles/glad.dir
 
 
@@ -1011,9 +910,8 @@ build external/glad/libglad.a: C_STATIC_LIBRARY_LINKER__glad_Debug external/glad
   OBJECT_DIR = external/glad/CMakeFiles/glad.dir
   POST_BUILD = :
   PRE_LINK = :
-  TARGET_COMPILE_PDB = external/glad/CMakeFiles/glad.dir/glad.pdb
   TARGET_FILE = external/glad/libglad.a
-  TARGET_PDB = external/glad/libglad.pdb
+  TARGET_PDB = glad.a.dbg
   TARGET_SUPPORT_DIR = external/glad/CMakeFiles/glad.dir
 
 
@@ -1107,14 +1005,14 @@ build external/glad/all: phony external/glad/libglad.a
 #############################################
 # Re-run CMake if any of its inputs changed.
 
-build build.ninja /Users/weichao/Desktop/Final$ project/build-debug/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-build/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-build/src/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glm-build/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glm-build/glm/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/external/glad/cmake_install.cmake: RERUN_CMAKE | /Users/weichao/Desktop/Final$ project/CMakeLists.txt /Users/weichao/Desktop/Final$ project/external/glad/CMakeLists.txt /opt/homebrew/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCCompiler.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCCompilerABI.c /opt/homebrew/share/cmake/Modules/CMakeCInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCXXCompiler.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCXXCompilerABI.cpp /opt/homebrew/share/cmake/Modules/CMakeCXXInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCommonLanguageInclude.cmake /opt/homebrew/share/cmake/Modules/CMakeCompilerIdDetection.cmake /opt/homebrew/share/cmake/Modules/CMakeDependentOption.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCXXCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompilerABI.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompilerId.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompilerSupport.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineSystem.cmake /opt/homebrew/share/cmake/Modules/CMakeFindBinUtils.cmake /opt/homebrew/share/cmake/Modules/CMakeGenericSystem.cmake /opt/homebrew/share/cmake/Modules/CMakeInitializeConfigs.cmake /opt/homebrew/share/cmake/Modules/CMakeLanguageInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeNinjaFindMake.cmake /opt/homebrew/share/cmake/Modules/CMakePackageConfigHelpers.cmake /opt/homebrew/share/cmake/Modules/CMakeParseImplicitIncludeInfo.cmake /opt/homebrew/share/cmake/Modules/CMakeParseImplicitLinkInfo.cmake /opt/homebrew/share/cmake/Modules/CMakeParseLibraryArchitecture.cmake /opt/homebrew/share/cmake/Modules/CMakeSystem.cmake.in /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake /opt/homebrew/share/cmake/Modules/CMakeTestCCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeTestCXXCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeTestCompilerCommon.cmake /opt/homebrew/share/cmake/Modules/CheckCSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/CheckIncludeFile.cmake /opt/homebrew/share/cmake/Modules/CheckLibraryExists.cmake /opt/homebrew/share/cmake/Modules/Compiler/ADSP-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/ARMCC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/ARMClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Borland-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Bruce-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang-DetermineCompilerInternal.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang.cmake /opt/homebrew/share/cmake/Modules/Compiler/Compaq-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Compaq-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Cray-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/CrayClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Diab-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Embarcadero-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Fujitsu-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GHS-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU.cmake /opt/homebrew/share/cmake/Modules/Compiler/HP-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/HP-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IAR-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMCPP-CXX-DetermineVersionInternal.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMClang-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMClang-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Intel-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/LCC-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/LCC-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/MSVC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/NVHPC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/NVIDIA-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/OrangeC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/PGI-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/PathScale-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Renesas-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SCO-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SDCC-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SunPro-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SunPro-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/TI-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/TIClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Tasking-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/VisualAge-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Watcom-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XL-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XL-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XLClang-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XLClang-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/zOS-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/zOS-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake /opt/homebrew/share/cmake/Modules/FetchContent.cmake /opt/homebrew/share/cmake/Modules/FetchContent/CMakeLists.cmake.in /opt/homebrew/share/cmake/Modules/FindPackageHandleStandardArgs.cmake /opt/homebrew/share/cmake/Modules/FindPackageMessage.cmake /opt/homebrew/share/cmake/Modules/FindThreads.cmake /opt/homebrew/share/cmake/Modules/GNUInstallDirs.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeDetermineLinkerId.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeInspectCLinker.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeInspectCXXLinker.cmake /opt/homebrew/share/cmake/Modules/Internal/CheckSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/Internal/FeatureTesting.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin-Determine-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin-Initialize.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/UnixPaths.cmake /opt/homebrew/share/cmake/Modules/WriteBasicConfigVersionFile.cmake CMakeCache.txt CMakeFiles/4.2.3/CMakeCCompiler.cmake CMakeFiles/4.2.3/CMakeCXXCompiler.cmake CMakeFiles/4.2.3/CMakeSystem.cmake _deps/glfw-src/CMake/glfw3.pc.in _deps/glfw-src/CMake/glfw3Config.cmake.in _deps/glfw-src/CMakeLists.txt _deps/glfw-src/src/CMakeLists.txt _deps/glm-src/CMakeLists.txt _deps/glm-src/glm/CMakeLists.txt
+build build.ninja /Users/weichao/Desktop/Final$ project/build-debug/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-build/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glfw-build/src/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glm-build/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/_deps/glm-build/glm/cmake_install.cmake /Users/weichao/Desktop/Final$ project/build-debug/external/glad/cmake_install.cmake: RERUN_CMAKE | /Users/weichao/Desktop/Final$ project/CMakeLists.txt /Users/weichao/Desktop/Final$ project/external/glad/CMakeLists.txt /opt/homebrew/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCXXInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCommonLanguageInclude.cmake /opt/homebrew/share/cmake/Modules/CMakeDependentOption.cmake /opt/homebrew/share/cmake/Modules/CMakeGenericSystem.cmake /opt/homebrew/share/cmake/Modules/CMakeInitializeConfigs.cmake /opt/homebrew/share/cmake/Modules/CMakeLanguageInformation.cmake /opt/homebrew/share/cmake/Modules/CMakePackageConfigHelpers.cmake /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake /opt/homebrew/share/cmake/Modules/CheckCSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/CheckIncludeFile.cmake /opt/homebrew/share/cmake/Modules/CheckLibraryExists.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU.cmake /opt/homebrew/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake /opt/homebrew/share/cmake/Modules/FetchContent.cmake /opt/homebrew/share/cmake/Modules/FetchContent/CMakeLists.cmake.in /opt/homebrew/share/cmake/Modules/FindPackageHandleStandardArgs.cmake /opt/homebrew/share/cmake/Modules/FindPackageMessage.cmake /opt/homebrew/share/cmake/Modules/FindThreads.cmake /opt/homebrew/share/cmake/Modules/GNUInstallDirs.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CheckSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin-Initialize.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/UnixPaths.cmake /opt/homebrew/share/cmake/Modules/WriteBasicConfigVersionFile.cmake CMakeCache.txt CMakeFiles/4.2.3/CMakeCCompiler.cmake CMakeFiles/4.2.3/CMakeCXXCompiler.cmake CMakeFiles/4.2.3/CMakeSystem.cmake _deps/glfw-src/CMake/glfw3.pc.in _deps/glfw-src/CMake/glfw3Config.cmake.in _deps/glfw-src/CMakeLists.txt _deps/glfw-src/src/CMakeLists.txt _deps/glm-src/CMakeLists.txt _deps/glm-src/glm/CMakeLists.txt
   pool = console
 
 
 #############################################
 # A missing CMake input file is not an error.
 
-build /Users/weichao/Desktop/Final$ project/CMakeLists.txt /Users/weichao/Desktop/Final$ project/external/glad/CMakeLists.txt /opt/homebrew/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCCompiler.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCCompilerABI.c /opt/homebrew/share/cmake/Modules/CMakeCInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCXXCompiler.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCXXCompilerABI.cpp /opt/homebrew/share/cmake/Modules/CMakeCXXInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCommonLanguageInclude.cmake /opt/homebrew/share/cmake/Modules/CMakeCompilerIdDetection.cmake /opt/homebrew/share/cmake/Modules/CMakeDependentOption.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCXXCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompilerABI.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompilerId.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineCompilerSupport.cmake /opt/homebrew/share/cmake/Modules/CMakeDetermineSystem.cmake /opt/homebrew/share/cmake/Modules/CMakeFindBinUtils.cmake /opt/homebrew/share/cmake/Modules/CMakeGenericSystem.cmake /opt/homebrew/share/cmake/Modules/CMakeInitializeConfigs.cmake /opt/homebrew/share/cmake/Modules/CMakeLanguageInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeNinjaFindMake.cmake /opt/homebrew/share/cmake/Modules/CMakePackageConfigHelpers.cmake /opt/homebrew/share/cmake/Modules/CMakeParseImplicitIncludeInfo.cmake /opt/homebrew/share/cmake/Modules/CMakeParseImplicitLinkInfo.cmake /opt/homebrew/share/cmake/Modules/CMakeParseLibraryArchitecture.cmake /opt/homebrew/share/cmake/Modules/CMakeSystem.cmake.in /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake /opt/homebrew/share/cmake/Modules/CMakeTestCCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeTestCXXCompiler.cmake /opt/homebrew/share/cmake/Modules/CMakeTestCompilerCommon.cmake /opt/homebrew/share/cmake/Modules/CheckCSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/CheckIncludeFile.cmake /opt/homebrew/share/cmake/Modules/CheckLibraryExists.cmake /opt/homebrew/share/cmake/Modules/Compiler/ADSP-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/ARMCC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/ARMClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Borland-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Bruce-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang-DetermineCompilerInternal.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang.cmake /opt/homebrew/share/cmake/Modules/Compiler/Compaq-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Compaq-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Cray-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/CrayClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Diab-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Embarcadero-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Fujitsu-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GHS-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU.cmake /opt/homebrew/share/cmake/Modules/Compiler/HP-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/HP-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IAR-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMCPP-CXX-DetermineVersionInternal.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMClang-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IBMClang-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Intel-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/LCC-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/LCC-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/MSVC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/NVHPC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/NVIDIA-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/OrangeC-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/PGI-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/PathScale-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Renesas-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SCO-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SDCC-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SunPro-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/SunPro-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/TI-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/TIClang-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Tasking-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/VisualAge-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/Watcom-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XL-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XL-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XLClang-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/XLClang-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/zOS-C-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/Compiler/zOS-CXX-DetermineCompiler.cmake /opt/homebrew/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake /opt/homebrew/share/cmake/Modules/FetchContent.cmake /opt/homebrew/share/cmake/Modules/FetchContent/CMakeLists.cmake.in /opt/homebrew/share/cmake/Modules/FindPackageHandleStandardArgs.cmake /opt/homebrew/share/cmake/Modules/FindPackageMessage.cmake /opt/homebrew/share/cmake/Modules/FindThreads.cmake /opt/homebrew/share/cmake/Modules/GNUInstallDirs.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeDetermineLinkerId.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeInspectCLinker.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeInspectCXXLinker.cmake /opt/homebrew/share/cmake/Modules/Internal/CheckSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/Internal/FeatureTesting.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin-Determine-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin-Initialize.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/UnixPaths.cmake /opt/homebrew/share/cmake/Modules/WriteBasicConfigVersionFile.cmake CMakeCache.txt CMakeFiles/4.2.3/CMakeCCompiler.cmake CMakeFiles/4.2.3/CMakeCXXCompiler.cmake CMakeFiles/4.2.3/CMakeSystem.cmake _deps/glfw-src/CMake/glfw3.pc.in _deps/glfw-src/CMake/glfw3Config.cmake.in _deps/glfw-src/CMakeLists.txt _deps/glfw-src/src/CMakeLists.txt _deps/glm-src/CMakeLists.txt _deps/glm-src/glm/CMakeLists.txt: phony
+build /Users/weichao/Desktop/Final$ project/CMakeLists.txt /Users/weichao/Desktop/Final$ project/external/glad/CMakeLists.txt /opt/homebrew/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in /opt/homebrew/share/cmake/Modules/CMakeCInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCXXInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeCommonLanguageInclude.cmake /opt/homebrew/share/cmake/Modules/CMakeDependentOption.cmake /opt/homebrew/share/cmake/Modules/CMakeGenericSystem.cmake /opt/homebrew/share/cmake/Modules/CMakeInitializeConfigs.cmake /opt/homebrew/share/cmake/Modules/CMakeLanguageInformation.cmake /opt/homebrew/share/cmake/Modules/CMakePackageConfigHelpers.cmake /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInformation.cmake /opt/homebrew/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake /opt/homebrew/share/cmake/Modules/CheckCSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/CheckIncludeFile.cmake /opt/homebrew/share/cmake/Modules/CheckLibraryExists.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Compiler/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/homebrew/share/cmake/Modules/Compiler/Clang.cmake /opt/homebrew/share/cmake/Modules/Compiler/GNU.cmake /opt/homebrew/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake /opt/homebrew/share/cmake/Modules/FetchContent.cmake /opt/homebrew/share/cmake/Modules/FetchContent/CMakeLists.cmake.in /opt/homebrew/share/cmake/Modules/FindPackageHandleStandardArgs.cmake /opt/homebrew/share/cmake/Modules/FindPackageMessage.cmake /opt/homebrew/share/cmake/Modules/FindThreads.cmake /opt/homebrew/share/cmake/Modules/GNUInstallDirs.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake /opt/homebrew/share/cmake/Modules/Internal/CheckSourceCompiles.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Linker/AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Apple-Clang.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin-Initialize.cmake /opt/homebrew/share/cmake/Modules/Platform/Darwin.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-C.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang-CXX.cmake /opt/homebrew/share/cmake/Modules/Platform/Linker/Apple-AppleClang.cmake /opt/homebrew/share/cmake/Modules/Platform/UnixPaths.cmake /opt/homebrew/share/cmake/Modules/WriteBasicConfigVersionFile.cmake CMakeCache.txt CMakeFiles/4.2.3/CMakeCCompiler.cmake CMakeFiles/4.2.3/CMakeCXXCompiler.cmake CMakeFiles/4.2.3/CMakeSystem.cmake _deps/glfw-src/CMake/glfw3.pc.in _deps/glfw-src/CMake/glfw3Config.cmake.in _deps/glfw-src/CMakeLists.txt _deps/glfw-src/src/CMakeLists.txt _deps/glm-src/CMakeLists.txt _deps/glm-src/glm/CMakeLists.txt: phony
 
 
 #############################################

@@ -3,6 +3,7 @@
 #include "gfx/GLCheck.h"
 #include "gfx/Shader.h"
 #include "render/DebugLines.h"
+#include "render/LightManager.h"
 #include "render/SkyRenderer.h"
 #include "sim/Hash.h"
 #include "sim/LanternShape.h"
@@ -95,6 +96,11 @@ glm::mat4 lanternModel(const sim::Lantern& l) {
     return glm::scale(model, glm::vec3(l.size));
 }
 
+float lanternGlow(const sim::Lantern& l, const Params::LanternLook& look) {
+    // §5.5: the paper glow follows the candle's flicker, smoothed over ~50 ms.
+    return (1.0f + look.glowVariation * (2.0f * sim::hash01(l.seed ^ kGlowSalt) - 1.0f)) * l.flicker.glow;
+}
+
 LanternRenderer::~LanternRenderer() {
     if (instanceVbo_) glDeleteBuffers(1, &instanceVbo_);
 }
@@ -104,6 +110,7 @@ bool LanternRenderer::init(gfx::ShaderLibrary& shaders) {
     buildMeshes();
     shader_ = &shaders.create("lantern.vert", "lantern.frag");
     SkyRenderer::attach(*shader_);
+    LightManager::attach(*shader_);
     return shader_->valid();
 }
 
@@ -184,10 +191,7 @@ void LanternRenderer::prepare(const RenderContext& ctx) {
     for (const auto& entry : order_) {
         const sim::Lantern& l = lanterns[entry.second];
         const glm::vec3 tint = glm::mix(look.paperCream, look.paperOrange, sim::hash01(l.seed ^ kTintSalt));
-        // §5.5: the paper glow follows the candle's flicker, smoothed over ~50 ms.
-        const float glow =
-            (1.0f + look.glowVariation * (2.0f * sim::hash01(l.seed ^ kGlowSalt) - 1.0f)) * l.flicker.glow;
-        instances_.push_back({lanternModel(l), glm::vec4(tint, glow),
+        instances_.push_back({lanternModel(l), glm::vec4(tint, lanternGlow(l, look)),
                               glm::vec4(l.fade, sim::hash01(l.seed ^ kPatternSalt), 0.0f, 0.0f)});
     }
 
@@ -202,8 +206,11 @@ void LanternRenderer::setUniforms(const RenderContext& ctx, bool ditherFade) {
     const Params::LanternLook& look = ctx.params.lanternLook;
     shader_->use();
     shader_->set("uViewProj", ctx.viewProj);
+    shader_->set("uClipPlane", ctx.clipPlane);
     shader_->set("uCameraPos", ctx.cameraPos);
     shader_->set("uFogDensity", ctx.params.rendering.fogDensity);
+    shader_->set("uLightHeight", ctx.params.lights.height);
+    shader_->set("uLightsOnLanterns", ctx.params.lights.onLanterns);
     shader_->set("uGroundColor", ctx.params.rendering.waterDeepColor);
     shader_->set("uDitherFade", ditherFade ? 1 : 0);
     shader_->set("uCandleHeight", shape::kCandleHeight);
@@ -241,7 +248,8 @@ int LanternRenderer::drawPaper(const RenderContext& ctx, PaperSide side) {
     glDepthMask(far ? GL_TRUE : GL_FALSE);
     glEnable(GL_CULL_FACE);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    // Alpha accumulates as coverage ("over"), which the reflection target needs.
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     setUniforms(ctx, far);
     paper_.drawInstancedRange(far ? 0 : half, half, static_cast<GLsizei>(instances_.size()));
     glDisable(GL_BLEND);

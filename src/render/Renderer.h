@@ -9,7 +9,9 @@
 #include "render/FlowDebug.h"
 #include "render/LanternRenderer.h"
 #include "render/LanternTrails.h"
+#include "render/LightManager.h"
 #include "render/ParticleRenderer.h"
+#include "render/PlanarReflection.h"
 #include "render/PostProcess.h"
 #include "render/RenderContext.h"
 #include "render/ShorelineRenderer.h"
@@ -33,6 +35,8 @@ struct RenderStats {
     int flowArrows = 0;       // flow debug arrows drawn this frame
     int particleInstances = 0;     // particle sprites drawn this frame
     float particlePrepareMs = 0.0f; // CPU time to build and upload the sprite instances
+    float reflectionGpuMs = 0.0f;   // smoothed GPU time of the planar reflection pass (incl. blur)
+    int reflectionWidth = 0, reflectionHeight = 0; // reflection target size (0: off)
 };
 
 // Runs the frame's passes (§8 of the plan) into an RGBA16F scene FBO, then post-processes to the
@@ -49,8 +53,12 @@ public:
     const WaveCheckResult& waveCheckResult() const { return waveCheck_.result(); }
     void requestFlowCheck() { flowDebug_.requestCheck(); }
     const FlowCheckResult& flowCheckResult() const { return flowDebug_.checkResult(); }
+    const LightStats& lightStats() const { return lights_.stats(); }
+    // Blurred planar reflection target of the last frame (for the panel's preview).
+    GLuint reflectionTexture() const { return reflection_.texture(); }
 
 private:
+    int renderReflection(const RenderContext& ctx);
     void copyDepth(const RenderContext& ctx);
 
     gfx::Framebuffer hdr_;
@@ -66,7 +74,10 @@ private:
     WaveCheck waveCheck_;
     FlowDebug flowDebug_;
     LanternTrails trails_;
+    LightManager lights_;
+    PlanarReflection reflection_;
     PostProcess post_;
+    gfx::GpuTimer reflectionTimer_;
     gfx::GpuTimer sceneTimer_;
     gfx::GpuTimer postTimer_;
     RenderStats stats_;

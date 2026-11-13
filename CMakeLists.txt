@@ -83,7 +83,9 @@ add_executable(lanterns
     src/render/FlowDebug.cpp
     src/render/LanternRenderer.cpp
     src/render/LanternTrails.cpp
+    src/render/LightManager.cpp
     src/render/ParticleRenderer.cpp
+    src/render/PlanarReflection.cpp
     src/render/PostProcess.cpp
     src/render/Renderer.cpp
     src/render/ShorelineRenderer.cpp
