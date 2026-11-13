@@ -45,8 +45,10 @@ vec3 lanternLightsDiffuse(vec3 p, vec3 n, vec3 self) {
 // normals cannot produce single-pixel sparkle that flickers between frames (specular AA).
 vec3 lanternLightsSpecular(vec3 p, vec3 n, vec3 v, float shininess, float f0, float sigma2) {
     vec3 sum = vec3(0.0);
-    float rough = max(2.0 * max(sigma2, 0.0), 1e-4);
-    float shin = shininess / (1.0 + shininess * rough);
+    // Cap roughness so nearby lantern sparkle stays bright (streaks are mostly planar reflection;
+    // this adds a short glitter column under each lit lantern without washing out).
+    float rough = max(2.0 * min(max(sigma2, 0.0), 0.02), 1e-4);
+    float shin = shininess / (1.0 + shininess * rough * 0.5);
     float norm = (shin + 8.0) * INV_EIGHT_PI;
     norm = min(norm, 1.0 / (PI * rough));
     int count = lanternLightCount();

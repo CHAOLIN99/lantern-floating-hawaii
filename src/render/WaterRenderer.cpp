@@ -130,6 +130,12 @@ void WaterRenderer::bakeDetailNormals() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    // Grazing / stretched UVs on the outer rings otherwise pick a single mip and look blocky.
+    if (GLAD_GL_EXT_texture_filter_anisotropic) {
+        GLfloat maxAniso = 1.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maxAniso);
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(maxAniso, 8.0f));
+    }
     GL_CHECK(glGenerateMipmap(GL_TEXTURE_2D));
     glBindTexture(GL_TEXTURE_2D, 0);
 }
@@ -254,7 +260,7 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uWaterHalfSize", r.waterHalfSize);
     shader_->set("uTime", ctx.time);
     setShadeUniforms(*shader_, ctx);
-    shader_->set("uReflectMip", glm::vec4(r.reflectionMipScale, 0.0f, 0.0f, 0.0f));
+    shader_->set("uReflectMip", glm::vec4(r.reflectionMipScale, r.reflectionAniso, 0.0f, 0.0f));
 
     // Camera axes on the water plane, for the screen-space reflection offset.
     glm::vec2 right(ctx.view[0][0], ctx.view[2][0]);

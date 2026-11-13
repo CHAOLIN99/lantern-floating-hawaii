@@ -39,13 +39,13 @@ struct Params {
         float orbitPitchDeg = -25.0f;
         float orbitDistance = 25.0f;
 
-        // "High view" (orbit): looks down on the water ahead of the reference camera, to watch the
-        // flow and the lantern trails. Its camera XZ stays close to the reference camera's, so the
-        // play strip (anchored at the camera) covers the same water.
-        glm::vec3 highTarget{0.0f, 0.0f, -35.0f};
+        // "High view" (orbit): 30–60 m up, looking toward the horizon (pitch ~−15..−25°), so the
+        // horizon sits in the top third — not a nadir look-down. Camera XZ stays near the reference
+        // so the play strip still covers the same water.
+        glm::vec3 highTarget{0.0f, 0.0f, -90.0f};
         float highYawDeg = 0.0f;
-        float highPitchDeg = -65.0f;
-        float highDistance = 75.0f;
+        float highPitchDeg = -20.0f;
+        float highDistance = 130.0f; // height ≈ distance·sin(|pitch|) ≈ 44 m
 
         // "Follow lantern" (orbit): keeps the orbit target on one lantern near the camera, to watch
         // its flame up close while it bobs and drifts.
@@ -98,35 +98,40 @@ struct Params {
         float windDirDeg = 10.0f;
         float spreadDeg = 85.0f; // per-wave directions within ±spread, weighted cos² toward wind
         float steepness = 0.5f;  // Gerstner Q, lowered automatically so sum(Q k A) ≤ 0.6
-        float minWavelength = 0.3f; // m (log-uniform spectrum samples)
-        float maxWavelength = 30.0f;
+        float minWavelength = 0.6f; // m (log-uniform; finer scales are detail normals only)
+        float maxWavelength = 14.0f; // gentle swell from the ~3 m reference camera (no wall crest)
         float minAmplitude = 0.001f; // soft floor after the spectrum (m)
-        float maxAmplitude = 0.28f;  // soft clamp after the spectrum (m)
+        float maxAmplitude = 0.09f;  // soft clamp after the spectrum (m)
         float wavelengthJitter = 0.12f; // random ± fraction applied to each wavelength
         // JONSWAP spectrum → per-wave amplitude (instead of a straight log amplitude ramp).
-        float windSpeed = 6.5f;     // U10, m/s; peak ~25 m so swell sits inside 0.3–30 m
-        float jonswapGamma = 3.3f;  // peak enhancement
-        float spectrumScale = 1.0f; // overall energy into Gerstner amplitudes
+        float windSpeed = 4.5f;     // U10, m/s; calm-harbor peak inside 0.6–14 m
+        float jonswapGamma = 3.0f;  // peak enhancement
+        float spectrumScale = 0.55f; // overall energy into Gerstner amplitudes
         // Geometric anti-aliasing: each wave's amplitude fades to 0 between these distances from the
         // camera, measured in multiples of its own wavelength (CPU and GPU use the same fade).
         float fadeStartWavelengths = 10.0f;
         float fadeEndWavelengths = 20.0f;
 
         // Scrolling detail normals (look only; baked RG16F, not used by CPU buoyancy).
-        bool detailNormals = true;
-        float detailStrength = 0.22f;
-        float detailScale0 = 0.28f; // world-space UV scale, 1/m
-        float detailScale1 = 0.75f;
-        float detailScale2 = 1.8f;
-        float detailSpeed0 = 0.028f; // m/s of UV scroll along each layer's direction
-        float detailSpeed1 = 0.05f;
-        float detailSpeed2 = 0.085f;
-        float detailAngle0Deg = 18.0f; // scroll azimuth from -Z toward +X
-        float detailAngle1Deg = -48.0f;
-        float detailAngle2Deg = 72.0f;
-        float detailFadeStart = 25.0f; // m: full detail
-        float detailFadeEnd = 120.0f;  // m: detail gone; variance moves into σ²
-        float detailVariance = 1.0f;   // scales faded detail slope variance into σ²
+        // Layers use non-integer scale ratios and large relative rotations so the 256² tile does not
+        // line up into stripes/checks; strength stays low so large Gerstner waves dominate.
+        // Detail normals off by default: even at low strength the 256² bake read as a waffle /
+        // checkered grid on near/mid water (Step 2 regression). Gerstner spectrum + roughness
+        // carry the surface; re-enable in the UI if desired (rotated layers + mip/aniso are ready).
+        bool detailNormals = false;
+        float detailStrength = 0.012f;
+        float detailScale0 = 0.11f; // world-space UV scale, 1/m (tile ~9.1 m)
+        float detailScale1 = 0.31f; // ~2.82× layer 0 (non-integer)
+        float detailScale2 = 0.89f; // ~2.87× layer 1 (non-integer)
+        float detailSpeed0 = 0.018f; // m/s of UV scroll along each layer's direction
+        float detailSpeed1 = 0.033f;
+        float detailSpeed2 = 0.061f;
+        float detailAngle0Deg = 11.0f;  // UV + slope rotation from -Z toward +X
+        float detailAngle1Deg = -47.0f; // ~58° from layer 0
+        float detailAngle2Deg = 79.0f;  // ~126° from layer 0 / ~54° from layer 1
+        float detailFadeStart = 12.0f; // m: full detail
+        float detailFadeEnd = 70.0f;   // m: detail gone; variance moves into σ²
+        float detailVariance = 0.35f;  // scales faded detail slope variance into σ²
 
         bool showMarkers = true; // markers from the CPU-vs-GPU check
     } waves;
@@ -357,14 +362,14 @@ struct Params {
         float clipOffset = 0.3f;      // m: geometry above y = -this is kept (lanterns ride the wave troughs)
         // Screen-uv offset per unit of horizontal normal tilt: across the view and along it. The
         // larger vertical factor smears each light into the long vertical streaks of the photo.
-        float distortH = 0.04f;
-        float distortV = 0.25f;
-        float blurH = 1.0f; // separable Gaussian radius in texels of the reflection target
-        float blurV = 4.0f;
-        float strength = 2.5f; // scales the reflected objects (the sky reflection is analytic)
+        float distortH = 0.028f;
+        float distortV = 0.58f; // long vertical lantern streaks (photo key look)
+        float blurH = 0.7f; // separable Gaussian radius in texels of the reflection target
+        float blurV = 8.0f; // extra vertical smear in the reflection FBO itself
+        float strength = 4.8f; // scales the reflected objects (the sky reflection is analytic)
         // Lower bound on the Fresnel weight of reflected objects. The photo's camera is lower than the
         // reference shot's, so its near water reflects at more grazing angles than ours does.
-        float minFresnel = 0.15f;
+        float minFresnel = 0.32f;
         bool showTexture = false; // shows the reflection target in the panel
     } reflection;
 
@@ -400,8 +405,8 @@ struct Params {
         glm::vec3 color{1.0f, 0.6f, 0.25f};
         float height = 0.6f;  // light position above the float bottom, in lantern sizes (the glowing paper's middle)
         float coreRadius = 0.15f; // m: softens 1/d^2 near the light
-        float waterSpecular = 1.0f;
-        float waterShininess = 250.0f; // Blinn-Phong exponent on the water
+        float waterSpecular = 1.6f;
+        float waterShininess = 180.0f; // Blinn-Phong exponent on the water (softer column under lanterns)
         float onLanterns = 1.0f;       // diffuse light on neighbouring lanterns
     } lights;
 
@@ -414,48 +419,49 @@ struct Params {
         float bloomClamp = 64.0f; // caps very bright pixels before blurring
         float vignette = 0.25f;
 
-        glm::vec3 waterDeepColor{0.01f, 0.03f, 0.06f};
-        float fresnelF0 = 0.02f;
-        float fogDensity = 0.00025f; // 1/m
-        float reflectionSunScale = 0.5f; // scales the sun disc seen in the reflected sky
+        glm::vec3 waterDeepColor{0.006f, 0.02f, 0.055f}; // dark navy (photo / ocean_before)
+        float fresnelF0 = 0.018f;
+        float fogDensity = 0.00028f; // 1/m
+        float reflectionSunScale = 0.45f; // scales the sun disc seen in the reflected sky
         // Sun specular on the analytic wave normal. Intensity/glow scale the GGX glitter path;
         // the old Blinn-Phong powers are kept for the Reset defaults and unused once roughness is on.
-        float sunSpecIntensity = 6.0f;
+        float sunSpecIntensity = 14.0f;
         float sunSpecPower = 900.0f;
-        float sunGlowIntensity = 0.25f;
+        float sunGlowIntensity = 2.8f;
         float sunGlowPower = 40.0f;
 
         // Rough water reflections (Bruneton): filtered Gerstner slope variance → sky blur, wider sun
         // glitter, and mip-blurred planar streaks. Look only; not used by CPU buoyancy.
-        // Base is intentionally above a calm microfacet floor: resolved near waves still mirror the
-        // sky's thin bright horizon band into hard contour lines unless every facet has some blur.
-        float slopeVarianceBase = 0.012f;       // microfacet floor from wind
-        float slopeVarianceScale = 1.5f;        // scales σ² from footprint-filtered waves
-        float slopeVarianceDistance = 0.00006f; // extra σ² per meter of view distance
-        float skyRoughScale = 22.0f;            // maps √σ² → reflection-cone radius / blend
-        float reflectionMipScale = 24.0f;       // planar textureLod level ≈ this * √σ²
+        // Keep the floor low enough that mid-distance water stays dark navy (not muddy mauve from a
+        // huge sky-average cone), but still blur enough to kill thin horizon contour lines.
+        float slopeVarianceBase = 0.0025f;      // microfacet floor from wind
+        float slopeVarianceScale = 0.9f;        // scales σ² from footprint-filtered waves
+        float slopeVarianceDistance = 0.000015f; // extra σ² per meter of view distance
+        float skyRoughScale = 2.8f;             // maps √σ² → reflection-cone radius / blend
+        float reflectionMipScale = 4.0f;        // planar textureLod across-streak; along uses aniso taps
+        float reflectionAniso = 6.0f;           // vertical multi-tap stretch for lantern streaks
 
         // Ocean to the horizon (ocean realism Step 3): fullscreen far-water fill + mesh edge fade
         // + aerial fog that melts the sea into the sky's horizon color.
         bool farWater = true;
-        float meshEdgeFadeStart = 0.80f;     // fraction of waterHalfSize where the mesh starts fading
-        float horizonFogStrength = 0.85f;    // 0..1 extra fog toward the geometric horizon
-        float horizonFogAngleDeg = 4.0f;     // view-elevation blend width (degrees below horizon)
+        float meshEdgeFadeStart = 0.50f;     // wide blend so mesh/far shading never shows a ring
+        float horizonFogStrength = 0.75f;    // 0..1 extra fog toward the geometric horizon
+        float horizonFogAngleDeg = 3.5f;     // narrow soft join (wide angles flooded mid-water orange)
 
         // Lighting details that sell "real water" (ocean realism Step 4). Look only.
         // Crest SSS: warm/teal transmission on backlit steep faces. Deep color: lighter/greener
         // when looking down near the camera. Specular AA: screen-space normal variance → σ² so
         // single-pixel sun/lantern sparkles do not flicker between frames.
-        glm::vec3 waterSssColor{0.28f, 0.14f, 0.05f}; // warm amber; shader mixes in teal
-        float waterSssStrength = 1.6f;
-        float waterSssPower = 2.2f;       // backlit falloff (looking toward the sun)
-        float waterSssCrestPower = 1.5f;  // steeper faces (low n.y) transmit more
-        glm::vec3 waterDeepNadirColor{0.025f, 0.11f, 0.09f}; // lighter teal-green looking straight down
-        float waterDeepNadirStrength = 0.75f;
-        float waterDeepNadirPower = 1.25f;
-        float waterDeepNadirFadeM = 110.0f; // meters: nadir tint fades out with distance
-        float specularAaScale = 1.5f;      // scales dFdx/dFdy(n) variance into extra σ²
-        float specularAaClamp = 0.07f;     // max extra σ² from specular AA
+        glm::vec3 waterSssColor{0.16f, 0.09f, 0.04f}; // warm amber; shader mixes in teal
+        float waterSssStrength = 0.45f;
+        float waterSssPower = 2.5f;       // backlit falloff (looking toward the sun)
+        float waterSssCrestPower = 1.8f;  // steeper faces (low n.y) transmit more
+        glm::vec3 waterDeepNadirColor{0.01f, 0.04f, 0.07f}; // slight navy lift looking straight down
+        float waterDeepNadirStrength = 0.25f;
+        float waterDeepNadirPower = 1.8f;
+        float waterDeepNadirFadeM = 60.0f; // meters: nadir tint fades out with distance
+        float specularAaScale = 1.0f;      // scales dFdx/dFdy(n) variance into extra σ²
+        float specularAaClamp = 0.04f;     // max extra σ² from specular AA
 
         // Camera-centered water grid (changing these rebuilds the mesh): a high-detail inner patch
         // snapped to its cell size, then nested square rings that grow out to the half-size.

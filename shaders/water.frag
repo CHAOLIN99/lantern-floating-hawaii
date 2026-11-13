@@ -20,7 +20,7 @@ uniform vec2 uViewRightXZ;
 uniform vec2 uViewForwardXZ;
 uniform vec2 uReflectDistort;
 uniform vec2 uReflectWeight;
-uniform vec4 uReflectMip;
+uniform vec4 uReflectMip; // x: across mip scale, y: aniso vertical stretch, zw unused
 
 uniform vec2 uLightSpec;
 
@@ -36,10 +36,21 @@ uniform float uWaterHalfSize;
 
 out vec4 fragColor;
 
+// Sample the baked slope map in a rotated UV frame, then rotate the slope back to world XZ.
+// Rotating each layer independently stops the 256² tile from lining up into a grid.
+// textureGrad uses the rotated footprints so mip/aniso pick correctly on coarse outer rings.
 vec2 detailLayerSlope(float scale, float speed, float angle, float t) {
-    vec2 dir = vec2(sin(angle), -cos(angle));
-    vec2 uv = vWorldPos.xz * scale + dir * (speed * scale * t);
-    return texture(uDetailNormal, uv).rg;
+    float c = cos(angle);
+    float s = sin(angle);
+    vec2 p = vWorldPos.xz * scale;
+    vec2 uv = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+    uv += vec2(sin(angle), -cos(angle)) * (speed * scale * t);
+    vec2 dPdx = dFdx(vWorldPos.xz) * scale;
+    vec2 dPdy = dFdy(vWorldPos.xz) * scale;
+    vec2 duvdx = vec2(c * dPdx.x - s * dPdx.y, s * dPdx.x + c * dPdx.y);
+    vec2 duvdy = vec2(c * dPdy.x - s * dPdy.y, s * dPdy.x + c * dPdy.y);
+    vec2 local = textureGrad(uDetailNormal, uv, duvdx, duvdy).rg;
+    return vec2(c * local.x + s * local.y, -s * local.x + c * local.y);
 }
 
 void main() {
@@ -62,7 +73,9 @@ void main() {
     float detailSigma2 = 0.0;
     if (uDetailEnabled == 1) {
         float distKeep = 1.0 - smoothstep(uDetailFade.x, uDetailFade.y, dist);
-        float strength = uDetailScales.w;
+        // Soft near-camera falloff so the largest waves dominate close up (photo look).
+        float nearKeep = smoothstep(1.5, 8.0, dist);
+        float strength = uDetailScales.w * nearKeep;
         vec2 slope = vec2(0.0);
         float layerVar = uDetailFade.w;
         for (int i = 0; i < 3; ++i) {
@@ -70,7 +83,8 @@ void main() {
             float speed = uDetailSpeeds[i];
             float angle = uDetailAngles[i];
             float cellsPerPixel = footprint * scale;
-            float footKeep = 1.0 - smoothstep(0.25, 0.55, cellsPerPixel);
+            // Fade earlier so coarse outer-ring triangles never show a blocky texel grid.
+            float footKeep = 1.0 - smoothstep(0.12, 0.35, cellsPerPixel);
             float keep = distKeep * footKeep;
             vec2 s = detailLayerSlope(scale, speed, angle, uTime) * strength;
             slope += s * keep;
@@ -83,18 +97,52 @@ void main() {
     float sigma2 = max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = applySpecularAa(n, min(sigma2, 0.12));
 
-    float fresnel = fresnelSchlickRough(uF0, dot(n, v), sigma2);
+    // Blend geometric Fresnel toward the flat-water Fresnel so a swell face cannot paint a hard
+    // dark/orange silhouette seam across the frame (near/far cliff).
+    float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
+    float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
+    float fresnel = mix(Fgeom, Fflat, 0.55);
+    // Looking down at near water: keep troughs dark navy like the photo / ocean_before.
+    float lookDown = smoothstep(0.04, 0.42, v.y);
+    fresnel *= mix(1.0, 0.06, lookDown);
+    float distWarm = smoothstep(150.0, 550.0, dist) * 0.15;
+    fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
-    vec3 sky = skyColorRough(normalize(r), uReflectionSunScale, sigma2, uSlopeVar.w);
+    float skySeed = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 sky = skyColorRough(normalize(r), uReflectionSunScale, sigma2, uSlopeVar.w, skySeed);
+    // Mid-distance sky reflection was too hot (flat orange band / seam). Keep near cool and let
+    // horizon fog restore the warm join at true distance.
+    float skyDim = mix(0.62, 1.0, smoothstep(180.0, 700.0, dist));
+    sky *= mix(skyDim, 1.0, lookDown * 0.35);
     vec3 objects = vec3(0.0);
     if (uReflectionEnabled == 1) {
+        // Anisotropic planar reflection: sharp across the streak, long soft smear along screen Y
+        // (toward the camera under the reference shot) so every lantern keeps a bright vertical trail.
         vec2 tilt = vec2(dot(n.xz, uViewRightXZ), dot(n.xz, uViewForwardXZ));
         vec2 uv = gl_FragCoord.xy * uInvViewport + tilt * uReflectDistort;
-        float mip = uReflectMip.x * sqrt(sigma2);
-        vec4 planar = textureLod(uReflection, clamp(uv, 0.0, 1.0), mip);
-        sky *= 1.0 - clamp(planar.a, 0.0, 1.0);
-        objects = planar.rgb * (uReflectWeight.x * max(fresnel, uReflectWeight.y));
+        float sigma = sqrt(sigma2);
+        float mipAcross = uReflectMip.x * sigma * 0.2;
+        float stepY = max(uReflectMip.y, 0.0) * 0.011;
+        float weight = uReflectWeight.x * max(fresnel, uReflectWeight.y);
+        // Roughness stretches the streak; it must not dim it away.
+        weight *= 1.0 / (1.0 + 0.8 * sigma2);
+
+        vec4 center = textureLod(uReflection, clamp(uv, 0.0, 1.0), mipAcross);
+        vec3 sum = center.rgb;
+        float aSum = center.a;
+        // Additive vertical taps lengthen the streak without averaging the peak away.
+        for (int i = 1; i <= 4; ++i) {
+            float t = float(i);
+            float wt = 0.55 / t;
+            vec2 o = vec2(0.0, t * stepY);
+            vec4 a = textureLod(uReflection, clamp(uv + o, 0.0, 1.0), mipAcross);
+            vec4 b = textureLod(uReflection, clamp(uv - o, 0.0, 1.0), mipAcross);
+            sum += (a.rgb + b.rgb) * wt;
+            aSum += (a.a + b.a) * wt * 0.5;
+        }
+        objects = sum * weight;
+        sky *= 1.0 - clamp(center.a, 0.0, 1.0);
     }
 
     vec3 deep = oceanDeepColor(v, dist);
@@ -105,13 +153,18 @@ void main() {
     vec3 viewDir = -v;
     float fog = 1.0 - exp(-uFogDensity * dist);
     float ang = max(uHorizonFog.y, 1e-4);
-    float horizonMix = smoothstep(-ang, 0.0, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
+    float horizonMix = smoothstep(-ang, ang * 0.2, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
     fog = clamp(max(fog, horizonMix), 0.0, 1.0);
-    color = mix(color, skyFogColor(viewDir), fog);
+    vec3 fogSky = skyFogColor(viewDir);
+    vec3 fogLift = skyBase(normalize(vec3(viewDir.x, 0.12, viewDir.z)));
+    vec3 fogCol = mix(fogSky, fogLift, 0.4) * 0.72;
+    color = mix(color, fogCol, fog);
 
+    // Wide radial blend into the flat far-water shade so the displaced outer ring never leaves a
+    // hard color/brightness step (and so mid-distance shading stays continuous while the camera moves).
     float halfSize = max(uWaterHalfSize, 1.0);
     float radial = length(vRest - uCenter) / halfSize;
-    float edgeStart = clamp(uHorizonFog.z, 0.5, 0.99);
+    float edgeStart = clamp(uHorizonFog.z, 0.35, 0.99);
     float edgeFade = smoothstep(edgeStart, 1.0, radial);
     if (edgeFade > 0.0) {
         vec3 farPos = vec3(vRest.x, 0.0, vRest.y);

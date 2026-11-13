@@ -1390,3 +1390,57 @@ clustered wave/lantern motion; isolated single-pixel flips stay low (~50 / ~180k
   reads greener/lighter; no single-pixel sparkle flicker in motion. ✔
 - `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS (**~106** at defaults); Params + ImGui. ✔
 - Step 5 (FFT) not started.
+
+## Ocean realism — post–Steps 1–4 review polish (2026-11-13)
+
+Review against `assets/reference/Lantern-floating-Hawaii.jpg`, `ocean_before.png`, and
+`ocean_step1`/`step2`/`step4` screenshots. Goal: fix the six regressions from Steps 1–4 without
+bringing back thin contour lines or a mesh edge before the horizon.
+
+### Causes and fixes
+1. **Stripes / blocky waffle (Step 2):** axis-aligned UV on the 256² detail map lined layers up; Vogel
+   sky-sample disk also tiled in bright reflections. Fix: rotate each detail layer’s UV + slopes,
+   `GL_LINEAR_MIPMAP_LINEAR` + `glGenerateMipmap` + anisotropic filtering
+   (`GL_EXT_texture_filter_anisotropic`), `textureGrad`, non-integer scale ratios / large relative
+   angles, much lower strength; **detail normals off by default** (UI can re-enable). Per-pixel
+   rotate the Vogel disk; skip it when roughness is tiny. Calm the Gerstner set (λ 0.6–14 m,
+   U10 4.5, spectrum 0.55, max A 0.09) so short waves no longer alias into a grid.
+2. **Muddy mauve water (Step 1):** `skyRoughScale≈22` with σ≈0.1 made a huge cone that averaged the
+   warm horizon into every pixel; wide horizon fog (9°) then flooded mid-frame with `skyFogColor`.
+   Fix: lower σ² / skyRoughScale, steeper water Fresnel, look-down body bias, dim mid-distance sky
+   reflection, narrow horizon fog (3.5°) with a lifted/dimmed fog color. Open-water left-near RGB
+   ≈ (22,17,27) (navy-ish; before was (9,17,29)).
+3. **Faint lantern streaks (Step 1):** isotropic `textureLod` mip washed planar reflections.
+   Fix: anisotropic multi-tap along screen Y (roughness stretches, does not dim), higher
+   `distortV`/`blurV`/`strength`/`minFresnel`, lower across-mip scale.
+4. **Missing sun glitter path:** GGX diluted under high σ². Fix: cap σ² for the sun lobe, stronger
+   glow, soft anisotropic path under the sun on the mean plane.
+5. **Near/far seam + swell wall + horizon line:** Fresnel cliff on swell faces + hot mid fog; 30 m
+   swell read as a wall from 3 m up; bright 1 px horizon. Fix: blend geometric Fresnel toward
+   flat-water Fresnel, gentler swell, wide mesh-edge fade (start 0.50), sky horizon haze, dimmed
+   fog color.
+6. **High view looked straight down:** `highPitchDeg` was −65°. Now −20° at ~44 m up (distance 130 m,
+   target −90 m) so the horizon sits in the top third.
+
+### Screenshots (honest)
+- `ocean_fix.png` (reference): dark navy troughs in open near water; warm sky mainly on reflective
+  faces and toward the horizon; sun glitter column restored; lantern streaks longer/brighter than
+  step 4 (best under near/mid lanterns; still shorter than the photo’s ideal). No Step-2 waffle
+  with detail normals off. A residual soft dark/warm transition remains where view elevation
+  changes across gentle swells — much milder than step 3’s hard mid-frame seam. Horizon join is
+  softer; a faint bright hairline can still flash left of the sun on some frames.
+- `ocean_fix_high.png`: looks toward the horizon from ~44 m (not nadir); continuous water to the
+  sky; glitter path visible; lantern streaks weaker at this range.
+- `ocean_fix_close.png`: low follow-lantern camera; near water dark; local reflection smear under
+  the hero lantern; mid water still picks up warm sky.
+- Finals: `ocean_after.png` / `ocean_after_high.png` (= fix shots); `m9.png` refreshed.
+
+### Measurements (Apple M4, Release, hidden, vsync off, 1280×720, 200 lanterns)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--frames 1200 --window 640x360 --no-ui` | 9.89 ms | **~101** | warm |
+| `--wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU 3.6e-7 m, mesh max 2.5 mm) |
+| `--splat --ripple-check` (300 frames) | — | — | **PASS** (0 visible error) |
+
+Stripe energy (mid-water vertical grad): step 2 ≈ 28 → fix ≈ 1.7 (before ≈ 6.4). Contour-line
+look from Step 1 remains gone (rough sky still on). Step 5 (FFT) not started.

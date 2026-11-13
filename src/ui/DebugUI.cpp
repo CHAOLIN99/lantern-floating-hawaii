@@ -685,6 +685,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
             ImGui::SliderFloat("Distance variance", &r.slopeVarianceDistance, 0.0f, 0.0002f, "%.6f /m");
             ImGui::SliderFloat("Sky rough scale", &r.skyRoughScale, 0.0f, 40.0f);
             ImGui::SliderFloat("Reflection mip scale", &r.reflectionMipScale, 0.0f, 48.0f);
+            ImGui::SliderFloat("Reflection aniso", &r.reflectionAniso, 0.0f, 8.0f);
             ImGui::TreePop();
         }
         if (ImGui::TreeNode("Horizon fill (ocean step 3)")) {

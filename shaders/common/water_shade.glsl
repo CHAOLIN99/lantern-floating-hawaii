@@ -68,23 +68,35 @@ vec3 shadeOceanSurface(vec3 worldPos, vec3 n, float filteredSigma2, float detail
     float sigma2 = max(uSlopeVar.x + uSlopeVar.y * filteredSigma2 + detailSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = min(sigma2 + max(aaExtra, 0.0), 0.12);
 
-    float fresnel = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
+    float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
+    float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
+    float fresnel = mix(Fgeom, Fflat, 0.55);
+    float lookDown = smoothstep(0.04, 0.42, v.y);
+    fresnel *= mix(1.0, 0.06, lookDown);
+    float distWarm = smoothstep(150.0, 550.0, dist) * 0.15;
+    fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
-    vec3 sky = skyColorRough(normalize(r), discScale, sigma2, uSlopeVar.w);
+    float skySeed = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 sky = skyColorRough(normalize(r), discScale, sigma2, uSlopeVar.w, skySeed);
+    float skyDim = mix(0.62, 1.0, smoothstep(180.0, 700.0, dist));
+    sky *= mix(skyDim, 1.0, lookDown * 0.35);
 
     vec3 deep = oceanDeepColor(v, dist);
     // SSS lives in the body (not the mirror), so weight by (1 − fresnel).
     vec3 color = mix(deep, sky, fresnel) + crestSubsurface(n, v, worldPos.y) * (1.0 - fresnel) +
                  sunSpecularGGX(n, v, uF0, sigma2, uSunSpec.x, uSunSpec.z);
 
-    // Aerial perspective: exponential fog plus a horizon blend over the last few degrees so the
-    // sea melts into the sky's horizon color (fog color is already that azimuth's horizon sky).
-    // viewDir.y → 0 at the geometric horizon; more negative when looking steeply down.
+    // Aerial perspective: exponential fog plus a narrow horizon blend so the sea melts into the
+    // sky. Fog color is a dimmed/lifted horizon (not the raw hot band) so mid-frame water stays
+    // dark navy instead of a flat orange sheet. Soft smoothstep kills a 1 px bright horizon line.
     vec3 viewDir = -v; // eye → surface
     float fog = 1.0 - exp(-uFogDensity * dist);
     float ang = max(uHorizonFog.y, 1e-4);
-    float horizonMix = smoothstep(-ang, 0.0, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
+    float horizonMix = smoothstep(-ang, ang * 0.2, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
     fog = clamp(max(fog, horizonMix), 0.0, 1.0);
-    return mix(color, skyFogColor(viewDir), fog);
+    vec3 fogSky = skyFogColor(viewDir);
+    vec3 fogLift = skyBase(normalize(vec3(viewDir.x, 0.12, viewDir.z)));
+    vec3 fogCol = mix(fogSky, fogLift, 0.4) * 0.72;
+    return mix(color, fogCol, fog);
 }
