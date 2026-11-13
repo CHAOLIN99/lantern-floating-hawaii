@@ -68,9 +68,11 @@ Color over life is four HDR stops evaluated on the GPU. Blending is additive (`G
 
 Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection pass → sky → shoreline → water → lantern solids → city lights → paper (far) → fire → far glow → paper (near) → smoke → bloom → ACES → sRGB.
 
-**Planar reflection** is half-resolution with a clip plane, then a separable blur. The water samples it with a screen-space offset that stretches more vertically than horizontally, which turns each lantern into the photo’s long wobbly streak. The analytic sky reflection from the Gerstner normals fills uncovered water; the planar target carries lanterns, shoreline, and city lights.
+**Planar reflection** is half-resolution with a clip plane, then a separable blur, then a mip chain. The water samples it with a screen-space offset that stretches more vertically than horizontally (lantern streaks), and with a `textureLod` bias from surface roughness so far streaks soften.
 
-**LightManager** picks the 16 nearest lit lanterns each frame into a UBO. Intensity follows smoothed flicker; a distance band fades lights in and out of the set. Water gets Blinn-Phong specular from those lights; lantern wood and paper get Lambert from neighbours.
+**Rough water (ocean realism Step 1).** Per-pixel slope variance σ² combines a wind floor, the variance of Gerstner waves filtered out by the footprint AA (Bruneton), and a distance term. That σ² blurs the analytic sky reflection over a cone, drives a GGX sun glitter lobe (wide path instead of a sharp highlight), and softens Fresnel at grazing angles so the sky’s thin bright horizon band no longer paints hard orange contour lines on every wave facet. Tunables live under Rendering → Water roughness.
+
+**LightManager** picks the 16 nearest lit lanterns each frame into a UBO. Intensity follows smoothed flicker; a distance band fades lights in and out of the set. Water gets Blinn-Phong specular from those lights (sun on water is GGX); lantern wood and paper get Lambert from neighbours.
 
 **Paper** is cream-to-orange tinted, with transmitted candle glow brightest on the lower middle of each panel, a faint fibre pattern, and optional glyph bands. A local near-flame window thins the paper and boosts emissive only around the wick. Bloom (5-level dual-filter style chain) and ACES tone mapping keep the HDR candle and sun from clipping to chalk.
 
@@ -78,16 +80,13 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 ## 6. Performance
 
-Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera, 10 s of sim time (`--frames 600`). Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After the candle-fire polish pass:
+Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera, 10 s of sim time (`--frames 600`). Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Step 1 (rough reflections):
 
 | Lanterns | Fire + smoke (alive) | Far glow | Avg frame | FPS |
 |---:|---:|---:|---:|---:|
-| 50 | ~1,800 | 0 | 7.3 ms | ~138 |
-| 100 | ~2,220 | 0 | 4.2 ms | ~236 |
-| 200 (default) | ~2,400 | 80 | 4.6 ms | ~218 |
-| 500 | ~2,420 | 380 | 5.7 ms | ~176 |
+| 200 (default, warm) | ~2,400 | 80 | 5.9–7.2 ms | ~140–170 |
 
-With LOD, fire/smoke counts stay near the near+mid budget even at 500 lanterns. The §13 budget is 16.6 ms (60 FPS); defaults sit around **4.6 ms (~218 FPS)** at the target resolution. Absolute GPU timers on this machine jump between a fast and a slow clock state between runs (the 50-lantern row above landed in the slower state); every measured run stayed above 60 FPS at 1280×720.
+With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~140–170 FPS** at the target resolution after Step 1’s sky-cone samples and mipmap generation. Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720.
 
 CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms per frame (two fixed steps), inside the 3 ms sim budget. Containment culls are ~0–3 particles over a 10 s run at defaults (≪ 1 % of emitted).
 
@@ -97,9 +96,9 @@ CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms 
 
 **Matches.** Low camera over dark water; orange horizon under a dusky cloud band; dark shoreline with city lights on the right; many warm cube lanterns denser toward the horizon; paper glowing from inside; long vertical reflection streaks; soft bloom on lanterns and sun.
 
-**Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path. Fire is omitted from the reflection pass (paper glow carries it). Scrolling detail normals on the water were never added. Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
+**Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path. Fire is omitted from the reflection pass (paper glow carries it). The water mesh is still a finite grid, so a high view toward the horizon can show where the ocean ends (ocean realism Step 3). Scrolling detail normals and a richer wave spectrum are still pending (Steps 2 / 5). Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
 
-**Stretch / future work** (not required for this submission): hero canoe lantern, shared wind on flame and drift, embers, burn-out and re-release, FFT ocean mode, and interactive continuous PNG frame dump beyond the scripted `--demo` recorder used for the video.
+**Stretch / future work**: ocean realism Steps 2–5 (more random waves + detail normals, horizon fill, lighting polish, optional FFT), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
 
 ---
 

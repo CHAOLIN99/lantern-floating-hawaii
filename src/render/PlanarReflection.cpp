@@ -55,30 +55,40 @@ RenderContext PlanarReflection::begin(const RenderContext& ctx) {
 int PlanarReflection::end(const Params::Reflection& p, gfx::FullscreenTriangle& fullscreen) {
     glDisable(GL_CLIP_DISTANCE0);
     glFrontFace(GL_CCW);
-    if (!blur_->valid() || (p.blurH <= 0.0f && p.blurV <= 0.0f)) return 0;
 
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_BLEND);
-    const glm::vec2 texel(1.0f / static_cast<float>(target_.width()), 1.0f / static_cast<float>(target_.height()));
-    blur_->use();
-    blur_->set("uSource", 0);
-    blur_->set("uMode", kBlurGaussian);
-    blur_->set("uTexel", texel);
-    glActiveTexture(GL_TEXTURE0);
+    int draws = 0;
+    const bool doBlur = blur_->valid() && (p.blurH > 0.0f || p.blurV > 0.0f);
+    if (doBlur) {
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        const glm::vec2 texel(1.0f / static_cast<float>(target_.width()),
+                              1.0f / static_cast<float>(target_.height()));
+        blur_->use();
+        blur_->set("uSource", 0);
+        blur_->set("uMode", kBlurGaussian);
+        blur_->set("uTexel", texel);
+        glActiveTexture(GL_TEXTURE0);
 
-    blurTemp_.bind();
-    blur_->set("uAxis", glm::vec2(1.0f, 0.0f));
-    blur_->set("uRadius", std::max(p.blurH, 0.0f));
+        blurTemp_.bind();
+        blur_->set("uAxis", glm::vec2(1.0f, 0.0f));
+        blur_->set("uRadius", std::max(p.blurH, 0.0f));
+        glBindTexture(GL_TEXTURE_2D, target_.colorTexture());
+        fullscreen.draw();
+
+        target_.bind();
+        blur_->set("uAxis", glm::vec2(0.0f, 1.0f));
+        blur_->set("uRadius", std::max(p.blurV, 0.0f));
+        glBindTexture(GL_TEXTURE_2D, blurTemp_.colorTexture());
+        fullscreen.draw();
+        draws = 2;
+    }
+
+    // Mip chain so the water can soft-blur far / rough planar streaks with textureLod (Step 1).
     glBindTexture(GL_TEXTURE_2D, target_.colorTexture());
-    fullscreen.draw();
-
-    target_.bind();
-    blur_->set("uAxis", glm::vec2(0.0f, 1.0f));
-    blur_->set("uRadius", std::max(p.blurV, 0.0f));
-    glBindTexture(GL_TEXTURE_2D, blurTemp_.colorTexture());
-    fullscreen.draw();
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glBindTexture(GL_TEXTURE_2D, 0);
-    return 2;
+    return draws;
 }
 
 } // namespace render

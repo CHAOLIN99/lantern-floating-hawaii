@@ -98,6 +98,20 @@ Only if Steps 1–4 still look too regular:
 - Use the FFT output for **normals and small displacement only**. Large waves stay Gerstner so lantern buoyancy and `--wave-check` don't change.
 - This is the plan's existing stretch goal "FFT ocean"; add a UI toggle between Gerstner-only and Gerstner + FFT.
 
+### Step 6 — Clicked ripples look like water, not jelly
+**Why it looks like jelly now** (`shaders/ripple_step.frag`, `Params::Ripples`):
+- The ripple field solves the plain wave equation, where **every wavelength travels at the same speed** (c = 1.2 m/s). Real water is **dispersive**: in deep water long waves run faster than short ones (phase speed √(g/k)), and very short capillary waves run faster again. That is why a stone dropped in water makes a **train of many thin rings** that spreads out and gets wider over time. With no dispersion, a click makes one smooth ring that keeps its shape, which looks like a wobbling gel.
+- The mouse splat is a **wide, deep, smooth bump** (Gaussian σ = 0.6 m, 10 cm deep), so it only holds long wavelengths: one big soft swell instead of sharp small ripples.
+- The splat is added as **height**, so the whole patch jumps instantly. Real impacts push the water's **vertical velocity** and the dip forms over a few frames.
+
+**Fix — iWave (Tessendorf, "Interactive Water Surfaces", 2004)**:
+- Replace the Laplacian update with the iWave update: `h_new = h·(2 − α·dt) − h_prev·(1 − α·dt)·… − g·dt²·(G ∗ h)`, where G is the precomputed **vertical-derivative kernel** of the deep-water dispersion relation ω² = g·k (radius 6 → 13×13 taps; fold it into 4 symmetric weights per ring to save fetches). Follow the paper's update form exactly; α is a small velocity damping (≈ 0.3–1 /s). Works fine in a fragment shader on GL 4.1. Optionally add the surface-tension term (ω² = g·k + (σ/ρ)·k³) in the kernel so the shortest ripples run fast and ring outward ahead of the swell.
+- Use a **smaller field with finer texels** near the camera for the clicks (for example 32 m with 512² → 6 cm texels), or a second high-resolution field only around the clicked point if performance requires.
+- **Splats**: narrow (σ ≈ 0.08–0.15 m), shallow (1–3 cm), applied as a **downward velocity impulse** over 1–2 steps, not as a height jump. Lantern bob splats likewise small.
+- Keep the field's absorbing edges, re-centering, and lantern readback working; `--ripple-check` must still pass (update its tolerance only if the new scheme needs it, and explain why in `NOTES.md`).
+- In the water shader, ripple normals should use the finer texels and feed their slope variance into σ² (Step 1) when they get too small to see.
+- **Accept when**: a click makes a fast-spreading **train of several thin concentric rings** with the outer rings moving faster and getting wider, the center settles in about 2–4 s, nothing looks like one big bouncing blob, and lanterns near the click bob a little. Save a frame sequence (e.g. 0.3 s, 1 s, 2 s after a click with `--splat`) as `docs/screenshots/ripple_after_*.png`.
+
 ### General requirements for all steps
 - All new settings go in `Params` and get controls in the ImGui **Waves** / **Rendering** sections (roughness, detail strength, spectrum wind speed, horizon fog).
 - Keep ≥ 60 FPS at 1280×720 with 200 lanterns; measure and record in `NOTES.md`.

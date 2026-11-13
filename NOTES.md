@@ -1223,3 +1223,45 @@ This pass makes the candle fire the readable course topic again without breaking
 
 `--wave-check` and `--ripple-check` still PASS. Demo regenerated: `docs/demo.mp4` (75.0 s).
 Screenshots: `docs/screenshots/m9.png`, `docs/screenshots/fire_close.png`. Report §3 / §6 updated.
+
+## Ocean realism — Step 1: rough water reflections (2026-11-13)
+
+Spec: `docs/research/ocean_realism.md` §3 Step 1. Goal: remove the thin bright orange contour
+lines caused by a perfect-mirror sky reflection of the horizon band.
+
+### What changed
+- **`gerstnerNormalVariance`** (`waves.glsl`): same analytic normal as before, plus filtered slope
+  variance σ² ≈ Σ ½(k A)² for waves the footprint AA removes (Bruneton: lost detail → roughness).
+- **Per-pixel σ²** in `water.frag`: `base + scale · filtered + distance · viewDist` (clamped). Detail
+  normals (Step 2) will add into the same term later.
+- **Rough sky reflection** (`skyColorRough` in `lighting.glsl`): Vogel disk of `skyBase` samples
+  around a centered `skyColor`, with a minimum cone so even near resolved waves cannot mirror the
+  sky’s thin bright band as a hard edge; blends toward horizon/`lifted` sky with roughness.
+- **GGX sun glitter** (`sunSpecularGGX`): replaces Blinn-Phong on the water; α² ≈ 2 σ², plus a soft
+  secondary glow so the sun leaves a wide path. Roughness-aware Schlick Fresnel flattens grazing.
+- **Planar reflection mipmaps**: after the separable blur, `glGenerateMipmap` +
+  `GL_LINEAR_MIPMAP_LINEAR`; water samples with `textureLod(..., mipScale · √σ²)` so far streaks soften.
+- **Params / UI** (`Params::Rendering`, Rendering → Water roughness): `slopeVarianceBase` (0.012),
+  `slopeVarianceScale` (1.5), `slopeVarianceDistance` (6e-5 /m), `skyRoughScale` (22),
+  `reflectionMipScale` (24). Look only — CPU buoyancy / `--wave-check` unchanged.
+
+### Measurements (Apple M4, Release, hidden window, vsync off, reference, 1280×720)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--frames 600 --window 640x360 --no-ui` (200 lanterns) | 7.15 ms | ~140 | warm |
+| `--frames 1200 --window 640x360 --no-ui` | 5.89 ms | ~170 | warm |
+| `--wave-check` (60 frames) | — | — | **PASS** (CPU vs GPU 7.6e-7 m, mesh max 7.1 mm) |
+| `--splat --ripple-check` (300 frames) | 5.93 ms | ~168 | **PASS** (0 visible error) |
+
+≥ 60 FPS kept (~140–170 at defaults). Contour-line energy in the mid-water band dropped sharply
+(before → after vertical gradient p95 ≈ 67 → 22 on the reference shot).
+
+### Screenshots
+- Before: `docs/screenshots/ocean_before.png`, `ocean_before_high.png` (elevated view toward horizon)
+- After Step 1: `docs/screenshots/ocean_step1.png`, `ocean_step1_high.png`
+
+### Accept (Step 1)
+- Thin orange contour lines gone in the reference shot; reflections soft/continuous. ✔
+- Sun glitter path widened; lantern streaks remain vertical, softer with distance. ✔
+- `--wave-check` / `--ripple-check` PASS; no warnings; Params + ImGui controls. ✔
+- Steps 2–5 not started (more waves / detail normals, horizon fill, lighting polish, FFT).

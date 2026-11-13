@@ -659,6 +659,14 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         ImGui::SliderFloat("Specular power", &r.sunSpecPower, 10.0f, 5000.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
         ImGui::SliderFloat("Sun glow", &r.sunGlowIntensity, 0.0f, 5.0f);
         ImGui::SliderFloat("Glow power", &r.sunGlowPower, 1.0f, 500.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
+        if (ImGui::TreeNode("Water roughness (ocean step 1)")) {
+            ImGui::SliderFloat("Slope variance base", &r.slopeVarianceBase, 0.0f, 0.05f, "%.4f");
+            ImGui::SliderFloat("Filtered-wave scale", &r.slopeVarianceScale, 0.0f, 4.0f);
+            ImGui::SliderFloat("Distance variance", &r.slopeVarianceDistance, 0.0f, 0.0002f, "%.6f /m");
+            ImGui::SliderFloat("Sky rough scale", &r.skyRoughScale, 0.0f, 40.0f);
+            ImGui::SliderFloat("Reflection mip scale", &r.reflectionMipScale, 0.0f, 48.0f);
+            ImGui::TreePop();
+        }
         if (ImGui::TreeNode("Water grid (rebuilds mesh)")) {
             ImGui::SliderFloat("Cell size", &r.waterCellSize, 0.05f, 2.0f, "%.3f m", ImGuiSliderFlags_Logarithmic);
             ImGui::SliderInt("Inner cells", &r.waterInnerCells, 16, 1024);

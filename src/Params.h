@@ -398,11 +398,22 @@ struct Params {
         float fresnelF0 = 0.02f;
         float fogDensity = 0.00025f; // 1/m
         float reflectionSunScale = 0.5f; // scales the sun disc seen in the reflected sky
-        // Sun specular on the analytic wave normal: a sharp highlight and a wide glow (Blinn-Phong).
+        // Sun specular on the analytic wave normal. Intensity/glow scale the GGX glitter path;
+        // the old Blinn-Phong powers are kept for the Reset defaults and unused once roughness is on.
         float sunSpecIntensity = 6.0f;
         float sunSpecPower = 900.0f;
         float sunGlowIntensity = 0.25f;
         float sunGlowPower = 40.0f;
+
+        // Rough water reflections (Bruneton): filtered Gerstner slope variance → sky blur, wider sun
+        // glitter, and mip-blurred planar streaks. Look only; not used by CPU buoyancy.
+        // Base is intentionally above a calm microfacet floor: resolved near waves still mirror the
+        // sky's thin bright horizon band into hard contour lines unless every facet has some blur.
+        float slopeVarianceBase = 0.012f;       // microfacet floor from wind
+        float slopeVarianceScale = 1.5f;        // scales σ² from footprint-filtered waves
+        float slopeVarianceDistance = 0.00006f; // extra σ² per meter of view distance
+        float skyRoughScale = 22.0f;            // maps √σ² → reflection-cone radius / blend
+        float reflectionMipScale = 24.0f;       // planar textureLod level ≈ this * √σ²
 
         // Camera-centered water grid (changing these rebuilds the mesh): a high-detail inner patch
         // snapped to its cell size, then nested square rings that grow out to the half-size.

@@ -150,6 +150,9 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uFogDensity", r.fogDensity);
     shader_->set("uReflectionSunScale", r.reflectionSunScale);
     shader_->set("uSunSpec", glm::vec4(r.sunSpecIntensity, r.sunSpecPower, r.sunGlowIntensity, r.sunGlowPower));
+    shader_->set("uSlopeVar", glm::vec4(r.slopeVarianceBase, r.slopeVarianceScale, r.slopeVarianceDistance,
+                                        r.skyRoughScale));
+    shader_->set("uReflectMip", glm::vec4(r.reflectionMipScale, 0.0f, 0.0f, 0.0f));
 
     // Camera axes on the water plane, for the screen-space reflection offset.
     glm::vec2 right(ctx.view[0][0], ctx.view[2][0]);

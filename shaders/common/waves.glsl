@@ -46,27 +46,37 @@ vec3 gerstnerDisplace(vec2 x0) {
     return p;
 }
 
-// WaveModel::normal. `distanceFade` = 1 gives the normal of the rendered geometry (what the CPU
-// computes); 0 keeps distant waves in the shading. `footprint` (world size of a pixel, 0 = off)
-// removes waves too short to be resolved by the pixel.
-vec3 gerstnerNormal(vec2 x0, float footprint, float distanceFade) {
+// WaveModel::normal plus Bruneton filtered-slope variance. `distanceFade` = 1 matches the rendered
+// geometry (CPU); 0 keeps distant waves in the shading. `footprint` (world size of a pixel, 0 = off)
+// removes waves too short to resolve; their slope variance (~½(k A)² each) is returned in .w so the
+// fragment shader can turn lost detail into BRDF roughness instead of a perfect mirror.
+vec4 gerstnerNormalVariance(vec2 x0, float footprint, float distanceFade) {
     vec2 rel = x0 - uWaveOrigin.xy;
     float dist = length(rel);
     vec3 tx = vec3(1.0, 0.0, 0.0);
     vec3 tz = vec3(0.0, 0.0, 1.0);
+    float sigma2 = 0.0;
     int n = waveCount();
     for (int i = 0; i < n; ++i) {
         vec4 dk = uWaveDirK[i];
         vec4 s = uWaveShape[i];
-        float f = mix(1.0, waveDistanceFade(s.z, dist), distanceFade) * waveFootprintFade(s.z, footprint);
-        float ka = dk.z * dk.w * f;
+        float keep = waveFootprintFade(s.z, footprint);
+        float kaFull = dk.z * dk.w;
+        // Energy of waves the footprint filter removes becomes roughness (not discarded).
+        sigma2 += 0.5 * kaFull * kaFull * (1.0 - keep);
+        float f = mix(1.0, waveDistanceFade(s.z, dist), distanceFade) * keep;
+        float ka = kaFull * f;
         float theta = dk.z * dot(dk.xy, rel) + s.y;
         float c = cos(theta);
         float qs = s.x * ka * sin(theta);
         tx += vec3(-qs * dk.x * dk.x, ka * dk.x * c, -qs * dk.x * dk.y);
         tz += vec3(-qs * dk.x * dk.y, ka * dk.y * c, -qs * dk.y * dk.y);
     }
-    return normalize(cross(tz, tx));
+    return vec4(normalize(cross(tz, tx)), sigma2);
+}
+
+vec3 gerstnerNormal(vec2 x0, float footprint, float distanceFade) {
+    return gerstnerNormalVariance(x0, footprint, distanceFade).xyz;
 }
 
 // WaveModel::sample: rest position whose displaced point lies over world position p.
