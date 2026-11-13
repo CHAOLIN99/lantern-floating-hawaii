@@ -3,6 +3,7 @@
 #include "Params.h"
 #include "gfx/Camera.h"
 #include "render/Renderer.h"
+#include "sim/LanternSim.h"
 #include "sim/WaveModel.h"
 #include "ui/DebugUI.h"
 
@@ -22,6 +23,7 @@ struct AppOptions {
     int frames = 60;
     bool referenceCamera = false;
     bool hideUi = false;
+    int lanternCount = 0; // > 0 overrides Params::Lanterns::count
     bool waveCheck = false; // screenshot mode: run the CPU-vs-GPU wave check on the last frame
 };
 
@@ -61,6 +63,7 @@ private:
     Params params_;
     gfx::Camera camera_;
     sim::WaveModel waves_;
+    sim::LanternSim lanterns_;
     DebugUI ui_;
     FrameStats stats_;
 

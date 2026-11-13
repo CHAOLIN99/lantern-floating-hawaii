@@ -15,6 +15,7 @@ bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
     bool ok = sky_.init(shaders);
     ok = shore_.init(shaders, params.shore) && ok;
     ok = water_.init(shaders, params.rendering) && ok;
+    ok = lanterns_.init(shaders) && ok;
     ok = grid_.init(shaders, params.rendering) && ok;
     ok = lines_.init(shaders) && ok;
     ok = waveCheck_.init(shaders) && ok;
@@ -46,11 +47,15 @@ void Renderer::render(const RenderContext& ctx) {
         waveCheck_.run(ctx, water_, hdr_, fullscreen_);
         draws += WaveCheck::kPoints + 1;
     }
+    lanterns_.prepare(ctx);
+    draws += lanterns_.drawSolid(ctx);
     draws += shore_.drawLights(ctx);
+    draws += lanterns_.drawPaper(ctx);
     if (ctx.params.rendering.showGrid) draws += grid_.draw(ctx);
 
     lines_.clear();
     if (ctx.params.waves.showMarkers) waveCheck_.addMarkers(ctx, lines_);
+    if (ctx.params.lanternPhysics.showCollisionCircles) lanterns_.addCollisionCircles(ctx, lines_);
     draws += lines_.draw(ctx, kMarkerFadeDistance);
     glDisable(GL_DEPTH_TEST);
     sceneTimer_.end();
@@ -64,6 +69,7 @@ void Renderer::render(const RenderContext& ctx) {
     stats_.postGpuMs = postTimer_.smoothedMs();
     stats_.waterVertices = water_.vertexCount();
     stats_.waterTriangles = water_.triangleCount();
+    stats_.lanternInstances = lanterns_.instanceCount();
 }
 
 } // namespace render

@@ -2,6 +2,7 @@
 
 #include "gfx/Camera.h"
 #include "render/WaveCheck.h"
+#include "sim/LanternSim.h"
 #include "sim/WaveModel.h"
 
 #include <imgui.h>
@@ -147,10 +148,98 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
     }
 }
 
+void drawFlow(Params::Flow& f) {
+    if (resetButton("flow")) f = Params::Flow{};
+    ImGui::SliderFloat("Drift speed", &f.driftSpeed, 0.0f, 1.0f, "%.3f m/s");
+    ImGui::SliderFloat("Drift direction", &f.driftDirDeg, -180.0f, 180.0f, "%.0f deg");
+}
+
+void drawLanternPhysics(Params::LanternPhysics& p, Params::Lanterns& l, const sim::LanternStats& s) {
+    if (resetButton("lanternPhysics")) p = Params::LanternPhysics{};
+    ImGui::SeparatorText("Buoyancy and tilt");
+    ImGui::SliderFloat("Buoyancy k", &p.buoyancyK, 1.0f, 200.0f, "%.1f 1/s^2", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("Damping ratio", &p.buoyancyDamping, 0.05f, 2.0f);
+    ImGui::SliderFloat("Draft", &p.draft, 0.0f, 1.0f, "%.2f of float");
+    ImGui::SliderFloat("Tilt k", &p.tiltK, 1.0f, 200.0f, "%.1f 1/s^2", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("Tilt damping", &p.tiltDamping, 0.05f, 2.0f);
+    ImGui::SliderFloat("Tilt limit", &p.tiltLimitDeg, 0.0f, 45.0f, "%.1f deg");
+    ImGui::SliderFloat("Tilt ref size", &p.tiltRefSize, 0.05f, 1.0f, "%.2f m");
+    ImGui::SeparatorText("Drift");
+    ImGui::SliderFloat("Drag", &p.drag, 0.05f, 10.0f, "%.2f 1/s", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("Wander speed", &p.wanderSpeed, 0.0f, 0.3f, "%.3f m/s");
+    ImGui::SliderFloat("Wander frequency", &p.wanderFrequency, 0.001f, 0.5f, "%.3f Hz", ImGuiSliderFlags_Logarithmic);
+    ImGui::SeparatorText("Collisions");
+    ImGui::Checkbox("Collisions", &p.collisions);
+    ImGui::SameLine();
+    ImGui::Checkbox("Show circles", &p.showCollisionCircles);
+    ImGui::SliderInt("Iterations", &p.collisionIterations, 1, 8);
+    ImGui::SliderFloat("Radius", &p.collisionRadius, 0.3f, 1.5f, "%.2f x size");
+    ImGui::SliderFloat("Restitution", &p.restitution, 0.0f, 1.0f);
+
+    if (ImGui::TreeNode("Spawning and recycling")) {
+        if (resetButton("lanterns")) {
+            const int count = l.count;
+            const unsigned seed = l.seed;
+            l = Params::Lanterns{};
+            l.count = count;
+            l.seed = seed;
+        }
+        ImGui::SliderFloat("Min size", &l.minSize, 0.1f, 1.0f, "%.2f m");
+        ImGui::SliderFloat("Max size", &l.maxSize, 0.1f, 1.0f, "%.2f m");
+        ImGui::SliderFloat("Far size scale", &l.farSizeScale, 0.3f, 1.0f);
+        ImGui::SliderFloat("Strip length", &l.stripLength, 50.0f, 1000.0f, "%.0f m");
+        ImGui::SliderFloat("Strip width", &l.stripWidth, 20.0f, 400.0f, "%.0f m");
+        ImGui::SliderFloat("Strip back", &l.stripBack, 0.0f, 50.0f, "%.0f m");
+        ImGui::SliderFloat("Spawn near", &l.spawnNear, 0.5f, 30.0f, "%.1f m");
+        ImGui::SliderFloat("Spawn falloff", &l.spawnFalloff, 0.0f, 2.0f);
+        ImGui::SliderFloat("Entry depth", &l.entryDepth, 0.0f, 10.0f, "%.1f m");
+        ImGui::SliderFloat("Wedge half-width", &l.spawnWedgeHalfWidth, 0.0f, 30.0f, "%.1f m");
+        ImGui::SliderFloat("Wedge slope", &l.spawnWedgeSlope, 0.0f, 3.0f);
+        ImGui::SliderFloat("Min life", &l.minLife, 1.0f, 120.0f, "%.0f s");
+        ImGui::SliderFloat("Mean life", &l.meanLife, 5.0f, 1200.0f, "%.0f s", ImGuiSliderFlags_Logarithmic);
+        ImGui::SliderFloat("Fade time", &l.fadeTime, 0.05f, 5.0f, "%.2f s");
+        ImGui::TreePop();
+    }
+
+    ImGui::SeparatorText("Readout");
+    ImGui::Text("%d lanterns: %d fading in, %d recycling; %lld respawned", s.count, s.fadingIn, s.recycling,
+                s.respawns);
+    const ImVec4 color = s.overlapPairs == 0 ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+    ImGui::TextColored(color, "Overlapping pairs: %d (deepest %.1f mm)", s.overlapPairs, s.maxOverlap * 1000.0f);
+    ImGui::Text("Worst since respawn: %.1f mm, in %lld steps", s.maxOverlapEver * 1000.0f, s.overlapStepsEver);
+    ImGui::Text("Contact pair-steps resolved since respawn: %lld", s.contactsEver);
+    ImGui::Text("By distance: <20 m %d, 20-80 m %d, >80 m %d", s.bands[0], s.bands[1], s.bands[2]);
+    ImGui::Text("Mean drift along current: %.3f m/s", s.meanDriftAlong);
+    ImGui::Text("Tilt: mean %.1f, max %.1f deg", s.meanTiltDeg, s.maxTiltDeg);
+    ImGui::Text("Vertical speed rms %.3f m/s, |y - target| %.1f mm", s.rmsVelY, s.meanSurfaceGap * 1000.0f);
+}
+
+void drawLanternLook(Params::LanternLook& l) {
+    if (resetButton("lanternLook")) l = Params::LanternLook{};
+    ImGui::SeparatorText("Paper");
+    hdrColor("Cream tint", l.paperCream);
+    hdrColor("Orange tint", l.paperOrange);
+    hdrColor("Candle color", l.candleColor);
+    ImGui::SliderFloat("Glow", &l.glow, 0.0f, 30.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("Glow radius", &l.glowRadius, 0.1f, 2.0f, "%.2f x size");
+    ImGui::SliderFloat("Glow variation", &l.glowVariation, 0.0f, 0.5f);
+    ImGui::SliderFloat("Paper alpha", &l.paperAlpha, 0.0f, 1.0f);
+    ImGui::SliderFloat("Paper albedo", &l.paperAlbedo, 0.0f, 1.0f);
+    ImGui::SliderFloat("Fibre", &l.fibre, 0.0f, 1.0f);
+    ImGui::SliderFloat("Text chance", &l.textChance, 0.0f, 1.0f);
+    ImGui::SeparatorText("Wood and light");
+    hdrColor("Float color", l.floatColor);
+    hdrColor("Frame color", l.frameColor);
+    ImGui::SliderFloat("Ambient", &l.ambient, 0.0f, 3.0f);
+    ImGui::SliderFloat("Sun diffuse", &l.sunDiffuse, 0.0f, 3.0f);
+    ImGui::SliderFloat("Candle on wood", &l.candleOnWood, 0.0f, 3.0f);
+}
+
 } // namespace
 
 void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& camera, const sim::WaveModel& waves,
-                   const render::WaveCheckResult& waveCheck, const std::string& shaderStatus, UiActions& actions) {
+                   const render::WaveCheckResult& waveCheck, const sim::LanternStats& lanterns,
+                   const std::string& shaderStatus, UiActions& actions) {
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(380.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Lanterns");
@@ -163,14 +252,24 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::Text("GPU: scene %.3f ms, post %.3f ms", stats.sceneGpuMs, stats.postGpuMs);
         ImGui::Text("Draw calls: %d (+ ImGui)", stats.drawCalls);
         ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
-        ImGui::Text("Sim: %d steps this frame, %.3f ms", stats.substeps, stats.simMs);
+        ImGui::Text("Lanterns: %d simulated, %d drawn", lanterns.count, stats.lanternInstances);
+        ImGui::Text("Sim: %d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs, lanterns.stepMs);
         ImGui::Text("Sim time: %.2f s  (%lld steps)", stats.simTime, stats.totalSteps);
         ImGui::Text("Framebuffer %dx%d  (window %dx%d)", stats.framebufferW, stats.framebufferH, stats.windowW,
                     stats.windowH);
     }
 
     if (ImGui::CollapsingHeader("Scene")) {
-        if (resetButton("scene")) params.scene = Params::Scene{};
+        if (resetButton("scene")) {
+            params.scene = Params::Scene{};
+            params.lanterns.count = Params::Lanterns{}.count;
+            params.lanterns.seed = Params::Lanterns{}.seed;
+        }
+        ImGui::SliderInt("Lantern count", &params.lanterns.count, 20, 500);
+        int lanternSeed = static_cast<int>(params.lanterns.seed);
+        if (ImGui::InputInt("Lantern seed", &lanternSeed)) params.lanterns.seed = static_cast<unsigned>(std::max(lanternSeed, 0));
+        ImGui::SameLine();
+        if (ImGui::Button("Respawn all")) actions.respawnLanterns = true;
         ImGui::SliderFloat("Time scale", &params.scene.timeScale, 0.0f, 3.0f);
         ImGui::Checkbox("Paused (Space)", &params.scene.paused);
         ImGui::SliderFloat("Sun height", &params.scene.sunElevationDeg, -5.0f, 60.0f, "%.1f deg");
@@ -197,7 +296,12 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::Text("Yaw %.1f  Pitch %.1f deg", glm::degrees(camera.yaw()), glm::degrees(camera.pitch()));
     }
 
-    if (ImGui::CollapsingHeader("Waves", ImGuiTreeNodeFlags_DefaultOpen)) drawWaves(params.waves, waves, waveCheck, actions);
+    if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, waves, waveCheck, actions);
+    if (ImGui::CollapsingHeader("Flow")) drawFlow(params.flow);
+    if (ImGui::CollapsingHeader("Lantern physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawLanternPhysics(params.lanternPhysics, params.lanterns, lanterns);
+    }
+    if (ImGui::CollapsingHeader("Lantern look")) drawLanternLook(params.lanternLook);
     if (ImGui::CollapsingHeader("Sky")) drawSky(params.sky);
     if (ImGui::CollapsingHeader("Shoreline")) drawShore(params.shore);
 

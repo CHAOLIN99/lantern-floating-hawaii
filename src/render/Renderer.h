@@ -6,6 +6,7 @@
 #include "gfx/Mesh.h"
 #include "render/DebugGridRenderer.h"
 #include "render/DebugLines.h"
+#include "render/LanternRenderer.h"
 #include "render/PostProcess.h"
 #include "render/RenderContext.h"
 #include "render/ShorelineRenderer.h"
@@ -25,6 +26,7 @@ struct RenderStats {
     int drawCalls = 0;
     int waterVertices = 0;
     int waterTriangles = 0;
+    int lanternInstances = 0; // lanterns drawn this frame
 };
 
 // Runs the frame's passes (§8 of the plan) into an RGBA16F scene FBO, then post-processes to the
@@ -46,6 +48,7 @@ private:
     SkyRenderer sky_;
     ShorelineRenderer shore_;
     WaterRenderer water_;
+    LanternRenderer lanterns_;
     DebugGridRenderer grid_;
     DebugLines lines_;
     WaveCheck waveCheck_;

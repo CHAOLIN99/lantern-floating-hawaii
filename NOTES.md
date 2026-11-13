@@ -321,3 +321,184 @@ Wave check results (`--wave-check`, 13 runs across the reference and orbit views
 - No visible grid swimming: by construction (snapped inner patch, see the limits above). ✔
 - 60+ FPS: ~376 FPS at 1280×720, ~163 FPS at 2560×1440. ✔
 - `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔
+
+## M3 — Lanterns float, no fire yet (2026-11-12)
+
+### What was done
+- **`sim::LanternSim`** (`src/sim/LanternSim.*`) runs inside the fixed 1/120 s step. Per lantern it keeps
+  the §5.4 state (position, XZ and vertical velocity, tilt orientation quaternion, angular velocity, yaw,
+  size, seed, age, life, fade). The steps follow §5.4 in order:
+  1. **Buoyancy**: the float's 4 corners (1.3 × size wide, rotated by the yaw) are sampled with
+     `WaveModel::height`, the same search and wave function the GPU mesh uses. The target is the mean
+     corner height minus the draft (half of the 0.06 × size float). The spring-damper uses k = 40 and damping
+     ratio 0.7 (c = 2√k · 0.7), integrated with semi-implicit Euler.
+  2. **Tilt**: the least-squares plane through the 4 corners gives the surface normal. The tilt is a
+     horizontal rotation vector (axis × angle), driven toward the normal by a spring-damper (k = 40,
+     ratio 0.7). The target is scaled by min(0.25 m / size, 1) so bigger floats tilt less, and both the
+     target and the state are limited to 20°. The quaternion is built from the rotation vector.
+  3. **Drift**: `velXZ += (u − velXZ) · drag · dt` with drag 1.5 /s. Here u is the constant current (new
+     `Params::Flow`: 0.15 m/s, direction 0° = straight away from the reference camera) plus a per-lantern
+     wander of 0.03 m/s (two seeded sines at about 0.03 Hz).
+  4. **Collisions**: **`sim::SpatialHash`** (`src/sim/SpatialHash.*`) hashes 1 m cells into a
+     power-of-two bucket table and fills it with a counting sort. It allocates nothing once its arrays have
+     grown. Queries visit the 3×3 cells around a point and skip duplicate buckets. Each overlapping pair is
+     pushed apart by half the overlap each, and the approaching part of the relative velocity is cancelled
+     with restitution 0.1. Default 3 iterations; the cell grows if the largest contact distance needs it.
+  5. **Recycling**: a lantern starts fading out once it leaves the play strip (120 m × 400 m ahead of the
+     camera along the current, plus 10 m behind) or its age passes its life. It respawns when its fade
+     reaches 0, and fades in over 1 s (§5.4).
+  Yaw stays at each lantern's random initial value. The vorticity-driven spin belongs to the flow field (M4).
+- **Measurements** (`sim::LanternStats`, shown in the panel and printed by `--screenshot` runs):
+  - overlapping pairs after the step and the deepest overlap, the worst overlap since the last respawn,
+    and the contact pair-steps resolved;
+  - mean drift speed along the current;
+  - mean and max tilt, rms vertical speed, and mean |y − target|;
+  - lantern counts by distance band (< 20 m, 20–80 m, > 80 m);
+  - CPU time per step.
+- **`render::LanternRenderer`** (`src/render/LanternRenderer.*`, `shaders/lantern.*`,
+  `shaders/common/lantern.glsl`) builds one unit-size mesh and draws every lantern with instancing. Each
+  instance carries a model matrix (translate · tilt · yaw · scale) plus tint, glow, fade, and a random value,
+  in a VBO streamed (orphaned) every frame. `gfx::Mesh` gained `setInstanceAttribs` and `drawInstanced`.
+  - Mesh: the float (1.3 × 0.06 box), 12 frame beams 0.03 wide around a body 1.15 × as tall as it is wide,
+    and 4 paper side panels set 0.015 inside the frame's outer faces (top open). The proportions live in
+    `src/sim/LanternShape.h`, shared by the sim and the renderer.
+  - Draw calls: floats and frames in 1 opaque instanced draw, after the water. Paper panels in 1
+    alpha-blended draw (alpha 0.85, depth test on, no depth write), after the city lights. Instances are
+    sorted back to front each frame.
+  - Paper: the per-lantern tint lies between cream (1.0, 0.85, 0.6) and orange (1.0, 0.6, 0.3). The
+    emissive term is tint × candle color × glow × falloff from the candle at (0, 0.15 · size, 0). The
+    falloff is squashed vertically, so the lower middle of each panel is brightest, as in the photo. A
+    faint fibre pattern (footprint-filtered `fbm2`) modulates it, and 35 % of the panels get a column of
+    dark glyph blocks (the optional §7.1 text band, faded out once a glyph is smaller than a few pixels).
+    The outside also gets diffuse sky and sun light.
+  - Wood (float and frame): hemisphere ambient (the sky in the facing direction, blending toward the water
+    color for downward faces), a weak sun term, and the candle light on faces that see the candle.
+  - The glow is constant (no flicker until M5). Fog matches the water's.
+  - Debug view: "Show circles" draws each lantern's collision circle on the water, red while it overlaps.
+- **Shared lighting**: `common/lighting.glsl` gained `sunVisibility`, `sunDiffuse`, and
+  `hemisphereAmbient`. `sunSpecular` now uses `sunVisibility` (same result as before).
+- **`WaveModel`** exposes `phasesAt(t)` and `height(xz, phases)`, so the 800 corner queries in a step share
+  one phase computation. `sample()` uses the same search (`findRest`). The wave check still passes:
+  CPU vs GPU 7e-7 m, mesh max 8.6 mm.
+- **UI**:
+  - Scene: lantern count (20–500), lantern seed, "Respawn all".
+  - New **Flow** section: drift speed and direction.
+  - New **Lantern physics** section (open by default): every physics value, a "Spawning and recycling"
+    subsection, and the readout listed under Measurements.
+  - New **Lantern look** section: paper, candle, and wood colors and strengths.
+  - Performance: lanterns simulated and drawn, and the lantern step time.
+  - Waves now starts collapsed.
+- **CLI**: `--lanterns <N>` overrides the count. Screenshot runs print two `[Lanterns]` lines.
+
+### Decisions
+- **Buoyancy and tilt damp the velocity relative to the surface**: `velY += (k (target − y) +
+  c (d target/dt − velY)) dt`, and the same for tilt. The plan's form damps the absolute velocity. With k = 40,
+  that makes a float lag the 12 m swell by about 30°, a mean gap of 35 mm between float and water (measured).
+  Water drag acts on the relative velocity, and with it the mean gap is 8–11 mm. That is about the
+  CPU-vs-mesh error of the wave grid (M2: up to 8.6 mm). k and the damping ratio keep the plan's defaults.
+- **Collision radius 0.92 × size instead of 0.6 · √2 = 0.85 × size.** 0.92 is the float's half-diagonal.
+  With 0.85, two rotated floats could overlap by up to 0.14 × size at the corners while the circles still
+  cleared each other. 0.92 also covers the top of the body at the measured max tilt.
+- **Where lanterns spawn, and why the respawn rule is non-trivial.** The plan asks for "denser and smaller
+  with distance" and recycling "near the camera side".
+  - My first version respawned recycled lanterns with the same distribution as the initial ones. After
+    200 s the foreground had emptied: the current moves a lantern through the first 15 m in about 100 s,
+    shorter than its life.
+  - The current fix comes from the steady state of the 1D drift-death balance v ρ' = S − ρ/τ:
+    - **Target density.** ρ(d) ∝ d^−0.8 along the strip, starting 4 m ahead.
+    - **Beyond d\* = v p τ ≈ 20 m.** Respawns are placed by rejection sampling with the source
+      S ∝ ρ (1 − v p τ / d).
+    - **Closer than d\*.** No placement can keep the falloff there, because lanterns drift out faster
+      than they die. About 46 % of respawns instead go to an entry zone 1–4 m in front of the camera
+      (mostly below the reference view) and drift into view. Their rate makes the inflow, thinned by
+      deaths over the decay length v τ, meet the target at d\*.
+    - **Initial placement** samples the same steady-state profile, so there is no transient.
+  - **Lifespans are memoryless**: 10 s + an exponential with mean 155 s (mean 165 s). With uniform lives
+    (my first try: 90–240 s), every lantern born near the camera died after drifting 13–36 m, which drained
+    the 20–80 m band (64 → 45).
+  - I verified the scheme with a small 1D Python model before porting it.
+  - Lateral placement: inside a wedge (half-width 3 m + 0.8 · d, capped at the 60 m strip half-width) that
+    follows the reference view's field of view. Sizes are uniform in 0.25–0.45 m, scaled down to 75 % at
+    the far end.
+- **Popping.** Spawning and recycling both fade over 1 s:
+  - The emissive glow ramps with the fade (§5.4), and the paper's alpha does too.
+  - The opaque float and frame dissolve with a 4×4 ordered dither, so they keep writing depth.
+  - New lanterns start at rest on the surface (height and tilt already at their targets), so they don't
+    bounce.
+- **Candle color.** The paper's emissive term is multiplied by a warm candle color (1.0, 0.6, 0.25), the
+  §7.5 light color. With only the plan's paper tints, the bright paper tone-mapped to neutral white in test
+  renders. The photo's lanterns are cream-orange.
+- **Play-strip anchor**: the camera's XZ, oriented along the current rather than the view, so turning the
+  camera doesn't recycle anything. Moving the camera does recycle lanterns that fall outside the strip, with
+  the fade.
+- **Paper ordering inside one instanced draw.** Each instance's 4 inward-facing panels come before its 4
+  outward-facing panels in the index buffer, with back-face culling. Primitives rasterize in order, so a
+  lantern's far panels (seen from inside) blend before its near panels in a single draw call. Sorting the
+  instances back to front orders the lanterns themselves.
+- Material constants that aren't parameters (glow vertical squash, inner-face boost, fibre frequency, glyph
+  layout and ink transmission, hash salts) are `#define`s in `common/lantern.glsl`. The candle height comes
+  from `LanternShape.h` as a uniform.
+
+### Deviations / known limits
+- Yaw spin from vorticity (§5.4 step 4) is not in M3. It needs the curl-noise flow field from M4.
+- The lanterns don't show up in the water yet. Their reflections and point lights come in M6, so in M3 the
+  water near a lantern stays dark.
+- Lanterns beyond about 250 m are a pixel or less at 1280×720 and can shimmer. The far-tier glow billboards
+  in M8 replace them.
+- `LanternSim::sync` drops lanterns off the end of the list when the count is lowered in the UI, so those
+  vanish without a fade. Raising the count fades the new ones in. Changing the lantern seed takes effect on
+  "Respawn all".
+- Retina (2560×1440) frame times vary a lot between single runs on this machine. The first run after an idle
+  period is 2–4× slower in both CPU and GPU time, which looks like clocks ramping up. The table below uses
+  back-to-back warm runs.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, reference camera, warm runs)
+| Run | Framebuffer | Avg frame time | FPS | GPU scene | GPU post | Lantern step |
+|---|---|---|---|---|---|---|
+| `--frames 600 --window 640x360 --no-ui` (200 lanterns) | 1280×720 | 3.12–3.21 ms | ~315 | 1.62 ms | 0.12 ms | 0.19 ms |
+| same, `--lanterns 500` | 1280×720 | 3.91 ms | ~256 | 1.77 ms | 0.09 ms | 0.47 ms |
+| `--frames 600 --no-ui` (200 lanterns) | 2560×1440 | 6.5–16 ms | 62–153 | 4.0–10.5 ms | 1.1–2.8 ms | 0.18 ms |
+| same, `--lanterns 500` | 2560×1440 | 7.7–7.9 ms | ~128 | 4.5–5.3 ms | 1.15–1.27 ms | 0.47 ms |
+
+At 2560×1440 the GPU time swings by more than 2× between identical runs, in both directions. For example,
+200 lanterns has measured slower than 500 in back-to-back runs. The workload doesn't explain that, so it
+looks like clock or power state. The best runs match the 720p results scaled by pixel count; every run is
+above 60 FPS.
+
+The lanterns add about 0.1 ms of GPU time at 1280×720 (scene 1.54 → 1.62 ms vs. M2) and 2 instanced draw
+calls (16 draw calls per frame in total). Two fixed steps per frame cost about 0.4 ms of CPU for 200 lanterns, within the 3 ms simulation
+budget (§13), which also has to cover the particles from M5.
+
+Long runs (`--window 320x180`; the sim is deterministic, so these are exact):
+| Sim time | Respawns | Contact pair-steps resolved | Overlapping pairs after any step | Lanterns < 20 m / 20–80 m / > 80 m |
+|---|---|---|---|---|
+| 5 s | 0 | 0 | 0 | 43 / 58 / 99 |
+| 100 s | 108 | 2,444 | 0 | 38 / 60 / 102 |
+| 200 s | 229 | 7,665 | 0 | 45 / 55 / 100 |
+| 400 s | 477 | 10,193 | 0 | 45 / 52 / 103 |
+| 600 s | 736 | 18,472 | 0 | 47 / 59 / 94 |
+
+With 500 lanterns, 100 s of sim time had 279 respawns and resolved 6,347 contact pair-steps, with no
+overlap left after any step. The bands held 66 / 143 / 291 lanterns.
+
+### Acceptance check (M3)
+- Clean Release build (`--clean-first`): **0 warnings, 0 errors**. The Debug build ran with `GL_CHECK` active
+  and collision circles on, and reported no GL errors. ✔
+- Procedural instanced lantern mesh with paper material and a constant glow: see `docs/screenshots/m3.png`
+  (reference shot after 10 s). The lanterns are warm cream-orange with brighter lower halves, dark thin
+  frames, dark floats, and glyph bands on some panels. ✔
+- **200 lanterns bob and tilt believably with the waves**:
+  - rms vertical speed 0.24–0.30 m/s, the scale of the swell's own vertical motion;
+  - mean tilt 2.6–3.1°, max 11–17°, within the 20° limit;
+  - mean gap to the surface 8–11 mm.
+  A temporary close-up camera showed the floats sitting in the water at the waterline. ✔
+- **Drift slowly toward the horizon**: the mean velocity along the current is 0.149–0.151 m/s (target
+  0.15). ✔
+- **Never overlap**: 0 overlapping pairs (tolerance 1 mm) after every step of every run, including 600 s
+  (18k contacts resolved) and 500 lanterns. The panel shows the live count, and "Show circles" shows them
+  on the water. ✔
+- **Recycle without popping**: every spawn and recycle fades over 1 s (glow ramp, paper alpha, dithered
+  wood). A frame taken mid-fade showed dimmed, dissolving lanterns and no hard edge. The density by
+  distance band stays within about ±15 % of its starting value over 600 s, so the foreground doesn't
+  empty. ✔
+- `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔

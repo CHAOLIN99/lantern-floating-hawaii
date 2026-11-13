@@ -47,6 +47,8 @@ public:
     static constexpr float kMaxSteepnessSum = 0.9f; // sum(Q k A) limit that keeps the surface from looping
     static constexpr float kGravity = 9.81f;
 
+    using Phases = std::array<float, kMaxWaves>;
+
     // Regenerates the wave set if any wave parameter changed since the last call.
     void configure(const Params::Waves& params);
 
@@ -57,6 +59,10 @@ public:
 
     // Height and normal of the surface above world position `worldXZ` at time `t` (§5.1 search).
     WaveSample sample(glm::vec2 worldXZ, float t) const;
+    // Per-wave phases at time `t`. Many queries at the same time can share one result.
+    Phases phasesAt(float t) const;
+    // Surface height above `worldXZ` (same search as sample(), without the normal).
+    float height(glm::vec2 worldXZ, const Phases& ph) const;
     // Displaced surface point for rest position x0 (GLSL: gerstnerDisplace).
     glm::vec3 displace(glm::vec2 x0, float t) const;
     // Analytic geometric normal at rest position x0 (GLSL: gerstnerNormal with distance fade).
@@ -71,10 +77,8 @@ public:
     bool steepnessClamped() const { return clamped_; }
 
 private:
-    using Phases = std::array<float, kMaxWaves>;
-
     void generate(const Params::Waves& p);
-    Phases phasesAt(float t) const;
+    glm::vec2 findRest(glm::vec2 worldXZ, const Phases& ph) const;
     float fade(const GerstnerWave& w, float dist) const;
     glm::vec3 displace(glm::vec2 x0, const Phases& ph) const;
     glm::vec3 normal(glm::vec2 x0, const Phases& ph) const;

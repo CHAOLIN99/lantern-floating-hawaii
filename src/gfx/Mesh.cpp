@@ -48,6 +48,31 @@ void Mesh::draw() const {
     glBindVertexArray(0);
 }
 
+void Mesh::setInstanceAttribs(GLuint buffer, GLsizei stride, std::initializer_list<VertexAttrib> attribs) {
+    if (!vao_) return;
+    glBindVertexArray(vao_);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    for (const VertexAttrib& a : attribs) {
+        glEnableVertexAttribArray(a.index);
+        GL_CHECK(glVertexAttribPointer(a.index, a.components, a.type, a.normalized, stride,
+                                       reinterpret_cast<const void*>(a.offset)));
+        glVertexAttribDivisor(a.index, 1);
+    }
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+void Mesh::drawInstanced(GLsizei instances) const {
+    if (!vao_ || instances <= 0) return;
+    glBindVertexArray(vao_);
+    if (ebo_) {
+        GL_CHECK(glDrawElementsInstanced(primitive_, count_, GL_UNSIGNED_INT, nullptr, instances));
+    } else {
+        GL_CHECK(glDrawArraysInstanced(primitive_, 0, count_, instances));
+    }
+    glBindVertexArray(0);
+}
+
 void Mesh::destroy() {
     if (ebo_) glDeleteBuffers(1, &ebo_);
     if (vbo_) glDeleteBuffers(1, &vbo_);

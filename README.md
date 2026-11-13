@@ -4,15 +4,20 @@ CS 655 final project: a sunset ocean with floating paper lanterns, built in C++1
 (particle fire and smoke, Gerstner waves, flow field, ripples). The full spec is in
 [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md); progress and decisions are logged in [`NOTES.md`](NOTES.md).
 
-**Current state: milestone M2 (Gerstner ocean).** The sea is a sum of 8 Gerstner waves, animated on the
-GPU and evaluated by the same function on the CPU (for lantern buoyancy in M3). The parameters go through
-one uniform block. The water is a camera-centered grid: a fine inner patch snapped to its cell size, plus
-rings out to 4 km. Waves fade out with distance. Shading uses per-pixel analytic normals, Fresnel, sky
-reflection, and sun specular. A built-in check compares the CPU heights with the GPU wave function and the
-rendered mesh at 100 points. From M1: the procedural sunset sky, the shoreline with city lights, and HDR
-bloom + ACES tone mapping. From M0: the fixed-timestep loop and the orbit/fly camera.
+**Current state: milestone M3 (lanterns float, no fire yet).**
+- **Lanterns**: 200 procedural paper lanterns, drawn with instancing and lit by a constant inner glow.
+- **Physics**: each lantern bobs and tilts on the waves with spring-damper buoyancy and tilt, using the
+  same Gerstner function as the GPU. It drifts slowly toward the horizon on a constant current with a little
+  wander. A spatial hash resolves collisions, so lanterns never overlap.
+- **Recycling**: a lantern fades out when it leaves the play strip or reaches the end of its life, then
+  fades back in elsewhere. Respawns are placed so the density, which is higher toward the horizon, stays
+  steady over time.
 
-![M2 reference shot](docs/screenshots/m2.png)
+From M2: the 8-wave Gerstner ocean (camera-centered grid, analytic normals, Fresnel, sky reflection, sun
+specular) and the CPU-vs-GPU wave check. From M1: the procedural sunset sky, the shoreline with city lights,
+and HDR bloom + ACES tone mapping. From M0: the fixed-timestep loop and the orbit/fly camera.
+
+![M3 reference shot](docs/screenshots/m3.png)
 
 ## Requirements
 
@@ -46,15 +51,24 @@ started from any directory and shaders can be edited live (press F5).
 | `--camera reference\|orbit` | Start camera (default `orbit`) |
 | `--window <W>x<H>` | Window size in screen points (default `1280x720`; the framebuffer is 2× on Retina) |
 | `--no-ui` | Start with the ImGui panel hidden (F1 toggles it) |
+| `--lanterns <N>` | Number of lanterns (default 200) |
 | `--wave-check` | Screenshot mode: run the CPU-vs-GPU wave check on the last frame, print the result, exit with code 3 if it fails |
 | `--help` | Usage |
 
 In screenshot mode each frame advances the simulation by exactly 1/60 s (so output is deterministic) and
 vsync is off. At exit the app prints the average frame time, smoothed GPU times for the scene and
-post-processing passes, the draw-call count, and the water grid size. Examples:
+post-processing passes, the draw-call count, and the water grid size. It also prints two `[Lanterns]`
+lines:
+- the count, how many are fading in or recycling, respawns so far, lanterns per distance band, and the step
+  time;
+- contacts resolved, overlaps (now and worst over the run), mean drift speed, tilt, vertical speed, and mean
+  distance from the water surface.
+
+Examples:
 
 ```sh
-./build/lanterns --screenshot docs/screenshots/m2.png --frames 300 --camera reference --no-ui
+./build/lanterns --screenshot docs/screenshots/m3.png --frames 600 --camera reference --no-ui
+./build/lanterns --screenshot out.png --frames 36000 --camera reference --no-ui --window 320x180   # 10 min of sim time
 ./build/lanterns --screenshot docs/screenshots/m2_check.png --frames 300 --camera reference --wave-check
 ./build/lanterns --screenshot out.png --frames 600 --camera reference --window 640x360   # 1280x720 framebuffer on Retina
 ```
@@ -83,15 +97,19 @@ panel's **Camera** section.
 
 | Section | Controls |
 |---|---|
-| Performance | FPS, frame-time graph, GPU time (scene / post), draw calls, water grid size, sim steps, framebuffer size |
-| Scene | time scale, pause, sun height and angle |
+| Performance | FPS, frame-time graph, GPU time (scene / post), draw calls, water grid size, lanterns drawn, sim steps and lantern step time, framebuffer size |
+| Scene | time scale, pause, sun height and angle, lantern count and seed, **Respawn all** |
+| Flow | drift speed and direction of the current |
+| Lantern physics | buoyancy and tilt springs (stiffness, damping ratio, draft, tilt limit), drag, wander, collisions (on/off, iterations, radius, restitution, **Show circles**); *Spawning and recycling* (sizes, play strip, spawn falloff and wedge, lifespans, fade time); live readout (overlaps, contacts, drift, tilt, distance bands, respawns) |
+| Lantern look | paper tints, candle color and glow, glow radius and variation, paper alpha / albedo / fibre / text, wood colors, ambient, sun, and candle-on-wood strengths |
 | Camera | reference shot / orbit view, orbit vs. fly, FOV, fly speed, look sensitivity |
 | Waves | amplitude / wavelength scale, wind direction and spread, steepness Q, wave count, seed + Randomize, Σ Q k A readout; spectrum ranges and distance fade; table of generated waves; **CPU vs GPU check** (button, markers toggle, PASS/FAIL and errors) |
 | Sky | gradient colors and elevations, sun disc / halo / glow, cloud band, coverage, drift, lighting |
 | Shoreline | layout (seed, arc, distance, height, light count; rebuilds the mesh), colors, haze, city-light intensity / size / flicker |
 | Rendering | exposure, bloom strength / threshold / knee / radius, vignette, deep-water color, Fresnel F0, fog density, sun in reflection, sun specular and glow, water grid layout (rebuilds the mesh), wireframe water, debug grid, vsync, reload shaders, screenshot |
 
-Scene, Camera, Sky, Shoreline, and Rendering start collapsed; click a header to open it.
+Performance and Lantern physics start open; the other sections start collapsed. Click a header to open
+one.
 
 ## Layout
 
@@ -100,10 +118,15 @@ src/App.*            window, main loop, fixed timestep (1/120 s, ≤ 8 substeps)
 src/Params.h         all tweakable values (one struct per UI section)
 src/gfx/             Shader (+ #include, hot reload), Mesh, Framebuffer, GpuTimer, Camera, GL_CHECK, Screenshot
 src/sim/WaveModel.*  Gerstner waves on the CPU (height/normal queries); twin of shaders/common/waves.glsl
+src/sim/LanternSim.* lantern buoyancy, tilt, drift, collisions, recycling, and statistics
+src/sim/SpatialHash.* uniform-grid hash (counting sort, no per-step allocation) for collision queries
+src/sim/LanternShape.h, Hash.h  lantern proportions shared with the renderer; integer hash helpers
 src/render/          Renderer (pass order), Sky, Shoreline (+ city lights), Water (grid + WaveBlock UBO),
-                     WaveCheck (CPU vs GPU check), DebugLines, PostProcess (bloom + ACES), DebugGrid
+                     LanternRenderer (instanced lantern mesh), WaveCheck (CPU vs GPU check), DebugLines,
+                     PostProcess (bloom + ACES), DebugGrid
 src/ui/DebugUI.*     ImGui panel
-shaders/             GLSL 410 core; shared code in shaders/common/ (noise, sky, waves, lighting, bloom, tonemap)
+shaders/             GLSL 410 core; shared code in shaders/common/ (noise, sky, waves, lighting, lantern,
+                     bloom, tonemap)
 external/glad/       generated GL 4.1 core loader
 docs/screenshots/    milestone screenshots
 ```
@@ -113,8 +136,10 @@ docs/screenshots/    milestone screenshots
 1. Upload the `SkyBlock` uniform buffer (sun, sky colors, clouds), shared by the sky, water, and shoreline
    shaders, and the `WaveBlock` uniform buffer (Gerstner waves, phases for this frame, fade origin).
 2. Draw into an RGBA16F scene buffer with a depth texture: sky (fullscreen, depth 1), shoreline ridge, the
-   Gerstner water grid (per-pixel analytic normals, Fresnel sky reflection, sun specular, horizon fog), then
-   additive city-light sprites and debug lines (wave-check markers).
+   Gerstner water grid (per-pixel analytic normals, Fresnel sky reflection, sun specular, horizon fog), the
+   lanterns' floats and frames (one opaque instanced draw), additive city-light sprites, the lanterns' paper
+   (one alpha-blended instanced draw, sorted back to front, glowing), and debug lines (wave-check markers,
+   collision circles).
 3. Bloom: a soft-threshold bright pass, then a 5-level downsample/upsample chain.
 4. Composite: scene + bloom, then exposure, vignette, ACES tone mapping, sRGB, and dither, into the window.
 5. ImGui.

@@ -93,6 +93,80 @@ struct Params {
         bool showMarkers = true; // markers from the CPU-vs-GPU check
     } waves;
 
+    // Surface current that carries the lanterns (§5.2). M3 has the steady drift only.
+    struct Flow {
+        float driftSpeed = 0.15f; // m/s
+        float driftDirDeg = 0.0f; // azimuth from -Z toward +X: straight away from the reference camera
+    } flow;
+
+    // Lantern population, spawning, and recycling (§5.4).
+    struct Lanterns {
+        int count = 200; // 20..500
+        unsigned seed = 1;
+        float minSize = 0.25f; // m, edge of the paper body
+        float maxSize = 0.45f;
+        float farSizeScale = 0.75f; // size multiplier for lanterns spawned at the far end of the strip
+        // Play area: a strip anchored at the camera XZ, pointing along the drift direction.
+        float stripLength = 400.0f; // m ahead of the camera
+        float stripWidth = 120.0f;  // m
+        float stripBack = 10.0f;    // m behind the camera
+        // Target density along the strip ~ d^-falloff for distance d ahead of the camera (1 = equal
+        // counts per doubling of distance); near the camera, where the current empties the water
+        // faster than that can be kept, it follows an inflow instead (see LanternSim.cpp). Respawns
+        // are placed so the steady state matches: some deeper in the strip, the rest in an entry
+        // zone `entryDepth` m deep in front of `spawnNear` (mostly below the reference view), from
+        // where they drift into view. The lateral offset stays inside a wedge that widens with d.
+        float spawnNear = 4.0f; // m
+        float spawnFalloff = 0.8f;
+        float entryDepth = 3.0f; // m
+        float spawnWedgeHalfWidth = 3.0f; // m at the camera
+        float spawnWedgeSlope = 0.8f;     // extra half-width per meter of distance
+        // Lifespan = minLife + an exponential with mean (meanLife - minLife). Memoryless deaths keep
+        // the steady-state density that the respawn placement is computed for.
+        float minLife = 10.0f;  // s
+        float meanLife = 165.0f; // s
+        float fadeTime = 1.0f; // s, fade in after a spawn and out before a recycle
+    } lanterns;
+
+    struct LanternPhysics {
+        float buoyancyK = 40.0f;      // 1/s^2
+        float buoyancyDamping = 0.7f; // damping ratio: c = 2 sqrt(k) * ratio
+        float draft = 0.5f;           // submerged fraction of the float's height
+        float tiltK = 40.0f;          // 1/s^2
+        float tiltDamping = 0.7f;
+        float tiltLimitDeg = 20.0f;
+        float tiltRefSize = 0.25f; // lanterns bigger than this tilt less (target tilt scaled by ref / size)
+        float drag = 1.5f;         // 1/s
+        float wanderSpeed = 0.03f; // m/s, per-lantern random wander on top of the current
+        float wanderFrequency = 0.03f; // Hz
+        bool collisions = true;
+        int collisionIterations = 3;
+        // Collision radius in units of size. The plan's 0.6 sqrt(2) = 0.85 is smaller than the float's
+        // half-diagonal (0.65 sqrt(2) = 0.92), which let rotated floats overlap at the corners.
+        float collisionRadius = 0.92f;
+        float restitution = 0.1f;
+        bool showCollisionCircles = false;
+    } lanternPhysics;
+
+    // Lantern materials (§7.1). Glow is constant until the flicker arrives in M5.
+    struct LanternLook {
+        glm::vec3 paperCream{1.0f, 0.85f, 0.6f}; // per-lantern tint is picked between these two
+        glm::vec3 paperOrange{1.0f, 0.6f, 0.3f};
+        glm::vec3 candleColor{1.0f, 0.6f, 0.25f}; // warm candle light (the §7.5 light color)
+        float glow = 5.0f;          // HDR candle light transmitted through the paper
+        float glowRadius = 0.45f;   // falloff distance from the candle, in lantern sizes
+        float glowVariation = 0.15f; // +- per-lantern glow
+        float paperAlpha = 0.85f;
+        float paperAlbedo = 0.6f;
+        float fibre = 0.25f;        // strength of the paper fibre pattern
+        float textChance = 0.35f;   // chance that a panel carries a column of dark glyphs
+        glm::vec3 floatColor{0.09f, 0.055f, 0.03f};
+        glm::vec3 frameColor{0.035f, 0.022f, 0.015f};
+        float ambient = 1.0f;       // hemisphere sky/water light
+        float sunDiffuse = 1.0f;
+        float candleOnWood = 1.0f;  // candle light on the float and the frame's inner faces
+    } lanternLook;
+
     // Distant shoreline ridge on the right with city lights at its base.
     struct Shore {
         // Layout: changing any of these rebuilds the meshes.

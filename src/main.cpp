@@ -13,6 +13,7 @@ void printUsage(const char* exe) {
                 "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
                 "  --camera <reference|orbit>  start camera (default orbit)\n"
                 "  --window <W>x<H>         window size in screen points (default 1280x720)\n"
+                "  --lanterns <N>           lantern count (default 200)\n"
                 "  --no-ui                  start with the ImGui panel hidden (F1 toggles it)\n"
                 "  --wave-check             screenshot mode: run the CPU-vs-GPU wave check on the last\n"
                 "                           frame, print it, and exit with code 3 if it fails\n"
@@ -61,6 +62,8 @@ int main(int argc, char** argv) {
                 return 2;
             }
         } else if (arg == "--window" && hasValue && parseSize(argv[i + 1], opts.windowWidth, opts.windowHeight)) {
+            ++i;
+        } else if (arg == "--lanterns" && hasValue && parsePositiveInt(argv[i + 1], opts.lanternCount)) {
             ++i;
         } else if (arg == "--no-ui") {
             opts.hideUi = true;

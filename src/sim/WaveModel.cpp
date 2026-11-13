@@ -138,13 +138,22 @@ glm::vec3 WaveModel::displace(glm::vec2 x0, float t) const { return displace(x0,
 glm::vec3 WaveModel::normal(glm::vec2 x0, float t) const { return normal(x0, phasesAt(t)); }
 
 // GLSL: gerstnerFindRest. Fixed-point search for the rest position that lands on worldXZ.
-WaveSample WaveModel::sample(glm::vec2 worldXZ, float t) const {
-    const Phases ph = phasesAt(t);
+glm::vec2 WaveModel::findRest(glm::vec2 worldXZ, const Phases& ph) const {
     glm::vec2 x0 = worldXZ;
     for (int i = 0; i < kSearchIterations; ++i) {
         const glm::vec3 p = displace(x0, ph);
         x0 -= glm::vec2(p.x, p.z) - worldXZ;
     }
+    return x0;
+}
+
+float WaveModel::height(glm::vec2 worldXZ, const Phases& ph) const {
+    return displace(findRest(worldXZ, ph), ph).y;
+}
+
+WaveSample WaveModel::sample(glm::vec2 worldXZ, float t) const {
+    const Phases ph = phasesAt(t);
+    const glm::vec2 x0 = findRest(worldXZ, ph);
     const glm::vec3 p = displace(x0, ph);
     WaveSample s{};
     s.height = p.y;

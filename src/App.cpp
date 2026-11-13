@@ -56,6 +56,7 @@ bool App::init() {
                 glGetString(GL_SHADING_LANGUAGE_VERSION));
 
     if (capture) params_.rendering.vsync = false;
+    if (options_.lanternCount > 0) params_.lanterns.count = options_.lanternCount;
     vsyncApplied_ = params_.rendering.vsync;
     glfwSwapInterval(vsyncApplied_ ? 1 : 0);
 
@@ -136,6 +137,8 @@ int App::run() {
         glfwPollEvents();
         processInput(static_cast<float>(realDt));
         updateWaves();
+        const glm::vec3 cam = camera_.position();
+        lanterns_.sync(params_, waves_, static_cast<float>(stats_.simTime), glm::vec2(cam.x, cam.z));
         if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
         advanceSimulation(capture ? kScreenshotFrameDt : std::min(realDt, kMaxFrameDt));
         updateFrameStats(realDt);
@@ -171,6 +174,16 @@ int App::run() {
             std::printf("[Sim] %lld fixed steps, sim time %.3f s\n", stats_.totalSteps, stats_.simTime);
             std::printf("[Water] grid %d vertices, %d triangles; %zu waves, sum(Q k A) = %.3f\n", rs.waterVertices,
                         rs.waterTriangles, waves_.waves().size(), waves_.steepnessSum());
+            const sim::LanternStats& ls = lanterns_.stats();
+            std::printf("[Lanterns] %d (%d drawn, %d fading in, %d recycling), %lld respawned; by distance "
+                        "<20 m: %d, 20-80 m: %d, >80 m: %d; step %.3f ms\n",
+                        ls.count, rs.lanternInstances, ls.fadingIn, ls.recycling, ls.respawns, ls.bands[0],
+                        ls.bands[1], ls.bands[2], ls.stepMs);
+            std::printf("[Lanterns] %lld contact pair-steps resolved; overlaps now %d (max %.2f mm), worst over run %.2f mm "
+                        "in %lld steps; drift %.4f m/s; tilt mean %.2f max %.2f deg; rms vy %.4f m/s; "
+                        "mean |y - target| %.2f mm\n",
+                        ls.contactsEver, ls.overlapPairs, ls.maxOverlap * 1000.0f, ls.maxOverlapEver * 1000.0f,
+                        ls.overlapStepsEver, ls.meanDriftAlong, ls.meanTiltDeg, ls.maxTiltDeg, ls.rmsVelY, ls.meanSurfaceGap * 1000.0f);
             if (options_.waveCheck) {
                 const render::WaveCheckResult& w = renderer_->waveCheckResult();
                 std::printf("[WaveCheck] %s: %d points, CPU vs GPU max %.2e m; vs rendered mesh: %d covered, "
@@ -255,6 +268,7 @@ void App::advanceSimulation(double frameDt) {
 void App::stepSimulation(double dt) {
     stats_.simTime += dt;
     ++stats_.totalSteps;
+    lanterns_.step(params_, waves_, static_cast<float>(stats_.simTime), static_cast<float>(dt));
 }
 
 void App::updateFrameStats(double realDt) {
@@ -279,7 +293,7 @@ void App::render() {
     camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
     const glm::mat4 view = camera_.view();
     const glm::mat4 proj = camera_.projection();
-    const render::RenderContext ctx{params_, waves_, view, proj, proj * view, camera_.position(),
+    const render::RenderContext ctx{params_, waves_, lanterns_, view, proj, proj * view, camera_.position(),
                                     static_cast<float>(stats_.simTime), fbW, fbH};
     renderer_->render(ctx);
 
@@ -289,6 +303,7 @@ void App::render() {
     stats_.drawCalls = rs.drawCalls;
     stats_.waterVertices = rs.waterVertices;
     stats_.waterTriangles = rs.waterTriangles;
+    stats_.lanternInstances = rs.lanternInstances;
 }
 
 void App::drawUi() {
@@ -297,7 +312,10 @@ void App::drawUi() {
     ImGui::NewFrame();
 
     UiActions actions;
-    if (showUi_) ui_.draw(params_, stats_, camera_, waves_, renderer_->waveCheckResult(), shaderStatus_, actions);
+    if (showUi_) {
+        ui_.draw(params_, stats_, camera_, waves_, renderer_->waveCheckResult(), lanterns_.stats(), shaderStatus_,
+                 actions);
+    }
 
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -317,6 +335,7 @@ void App::handleUiActions(const UiActions& a) {
     if (a.saveScreenshot) screenshotRequested_ = true;
     if (a.runWaveCheck) renderer_->requestWaveCheck();
     if (a.clearWaveCheck) renderer_->clearWaveCheck();
+    if (a.respawnLanterns) lanterns_.requestRespawnAll();
 }
 
 void App::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {

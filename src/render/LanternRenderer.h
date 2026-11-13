@@ -1,0 +1,63 @@
+#pragma once
+
+#include "gfx/Mesh.h"
+#include "render/RenderContext.h"
+
+#include <glad/gl.h>
+#include <glm/glm.hpp>
+
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace gfx {
+class Shader;
+class ShaderLibrary;
+} // namespace gfx
+
+namespace render {
+
+class DebugLines;
+
+// Procedural paper lanterns (§7.1), all drawn with instancing from one unit-size mesh: a flat
+// wooden float, a frame of 12 thin beams, and 4 paper side panels. Paper is drawn in a separate
+// alpha-blended pass, back to front; inside each instance the panels seen from the inside come
+// before the ones seen from the outside, so one draw keeps a lantern's own layers in order.
+class LanternRenderer {
+public:
+    LanternRenderer() = default;
+    ~LanternRenderer();
+    LanternRenderer(const LanternRenderer&) = delete;
+    LanternRenderer& operator=(const LanternRenderer&) = delete;
+
+    bool init(gfx::ShaderLibrary& shaders);
+    // Sorts the visible lanterns back to front and streams their instance data. Once per frame.
+    void prepare(const RenderContext& ctx);
+    // Floats and frames, opaque. Returns the draw-call count.
+    int drawSolid(const RenderContext& ctx);
+    // Paper panels, alpha-blended, after the opaque scene. Returns the draw-call count.
+    int drawPaper(const RenderContext& ctx);
+    // Collision circles on the water (green; red while overlapping another lantern).
+    void addCollisionCircles(const RenderContext& ctx, DebugLines& lines) const;
+
+    int instanceCount() const { return static_cast<int>(instances_.size()); }
+
+private:
+    struct Instance {
+        glm::mat4 model;    // translation * tilt * yaw * uniform scale by the lantern size
+        glm::vec4 tintGlow; // rgb: paper tint, w: per-lantern glow multiplier
+        glm::vec4 misc;     // x: fade (presence), y: random value in [0, 1), zw: unused
+    };
+
+    void buildMeshes();
+    void setUniforms(const RenderContext& ctx, bool paperPass);
+
+    gfx::Mesh solid_;
+    gfx::Mesh paper_;
+    GLuint instanceVbo_ = 0;
+    std::vector<Instance> instances_;
+    std::vector<std::pair<float, uint32_t>> order_; // (squared camera distance, lantern index)
+    gfx::Shader* shader_ = nullptr;
+};
+
+} // namespace render

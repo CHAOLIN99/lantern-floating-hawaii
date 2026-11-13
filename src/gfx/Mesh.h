@@ -28,6 +28,9 @@ public:
                 std::initializer_list<VertexAttrib> attribs, const uint32_t* indices = nullptr,
                 size_t indexCount = 0);
     void draw() const;
+    // Adds per-instance attributes (divisor 1) sourced from `buffer`, which the caller owns and fills.
+    void setInstanceAttribs(GLuint buffer, GLsizei stride, std::initializer_list<VertexAttrib> attribs);
+    void drawInstanced(GLsizei instances) const;
     void destroy();
 
     GLuint vao() const { return vao_; }
