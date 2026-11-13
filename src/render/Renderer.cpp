@@ -61,6 +61,7 @@ void Renderer::render(const RenderContext& ctx, const fx::LodManager& lod) {
     draws += sky_.draw(ctx, fullscreen_);
     draws += shore_.drawRidge(ctx);
     draws += water_.draw(ctx, reflectionTex);
+    draws += water_.drawFar(ctx, fullscreen_);
     if (waveCheck_.pending()) {
         waveCheck_.run(ctx, water_, hdr_, fullscreen_);
         draws += WaveCheck::kPoints + 1;

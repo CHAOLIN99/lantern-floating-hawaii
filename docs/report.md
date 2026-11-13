@@ -66,13 +66,15 @@ Color over life is four HDR stops evaluated on the GPU. Blending is additive (`G
 
 ## 5. Rendering
 
-Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection pass → sky → shoreline → water → lantern solids → city lights → paper (far) → fire → far glow → paper (near) → smoke → bloom → ACES → sRGB.
+Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection pass → sky → shoreline → water mesh → far-water fill → lantern solids → city lights → paper (far) → fire → far glow → paper (near) → smoke → bloom → ACES → sRGB.
 
 **Planar reflection** is half-resolution with a clip plane, then a separable blur, then a mip chain. The water samples it with a screen-space offset that stretches more vertically than horizontally (lantern streaks), and with a `textureLod` bias from surface roughness so far streaks soften.
 
 **Rough water (ocean realism Step 1).** Per-pixel slope variance σ² combines a wind floor, the variance of Gerstner waves filtered out by the footprint AA (Bruneton), and a distance term. That σ² blurs the analytic sky reflection over a cone, drives a GGX sun glitter lobe (wide path instead of a sharp highlight), and softens Fresnel at grazing angles so the sky’s thin bright horizon band no longer paints hard orange contour lines on every wave facet. Tunables live under Rendering → Water roughness.
 
 **Wave spectrum + detail normals (ocean realism Step 2).** The Gerstner set uses JONSWAP amplitudes and a wide cos² wind lobe so crests are no longer a few repeating parallel ridges. Three scrolling layers sample a 256² RG16F detail-normal map baked at startup; they fade with distance and pixel footprint, and their lost slope variance feeds the same σ² as Step 1. Controls live under Waves → JONSWAP / Detail normals.
+
+**Horizon fill (ocean realism Step 3).** A fullscreen far-water pass ray-intersects y = 0 for pixels beyond the finite Gerstner mesh, shading with normals + roughness only and writing plane depth. The mesh’s outer 20% blends into that shade; sky rays below the geometric horizon use a matching cheap fallback; aerial fog pulls far water toward the sky’s horizon color over the last few degrees of view elevation. Controls live under Rendering → Horizon fill.
 
 **LightManager** picks the 16 nearest lit lanterns each frame into a UBO. Intensity follows smoothed flicker; a distance band fades lights in and out of the set. Water gets Blinn-Phong specular from those lights (sun on water is GGX); lantern wood and paper get Lambert from neighbours.
 
@@ -82,13 +84,13 @@ Main scene goes to an **RGBA16F** FBO with depth. Order (simplified): reflection
 
 ## 6. Performance
 
-Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–2 (rough reflections + JONSWAP / detail normals):
+Measured on an **Apple M4**, macOS, Release build, hidden window, vsync off, **1280×720** framebuffer (`--window 640x360`), reference camera. Defaults: 200 lanterns, LOD 40/80, 16 lights, ripples and reflection on. After ocean realism Steps 1–3 (rough reflections + JONSWAP / detail normals + horizon fill):
 
 | Lanterns | Fire + smoke (alive) | Far glow | Avg frame | FPS |
 |---:|---:|---:|---:|---:|
-| 200 (default, warm, `--frames 1200`) | ~2,400 | 80 | 7.7 ms | **~129** |
+| 200 (default, warm, `--screenshot … --frames 1200`) | ~2,400 | 80 | 8.5 ms | **~118** |
 
-With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~129 FPS** at the target resolution after Step 2’s 28-wave Gerstner sum and detail-normal samples. Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720.
+With LOD, fire/smoke counts stay near the near+mid budget. The §13 budget is 16.6 ms (60 FPS); defaults sit around **~118 FPS** at the target resolution after Step 3’s far-water pass. Absolute GPU timers on this machine still jump between a fast and a slow clock state; every measured run stayed above 60 FPS at 1280×720.
 
 CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms per frame (two fixed steps), inside the 3 ms sim budget. Containment culls are ~0–3 particles over a 10 s run at defaults (≪ 1 % of emitted).
 
@@ -98,9 +100,9 @@ CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms 
 
 **Matches.** Low camera over dark water; orange horizon under a dusky cloud band; dark shoreline with city lights on the right; many warm cube lanterns denser toward the horizon; paper glowing from inside; long vertical reflection streaks; soft bloom on lanterns and sun.
 
-**Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path. Fire is omitted from the reflection pass (paper glow carries it). The water mesh is still a finite grid, so a high view toward the horizon can show where the ocean ends (ocean realism Step 3). Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
+**Limits.** The planar mirror is at y = 0, so a lantern on a crest can sit slightly above its streak. Streaks are weaker inside the sun glitter path. Fire is omitted from the reflection pass (paper glow carries it). Eddies are gentle weaves rather than closed loops at the default drift. Retina (2560×1440) timings vary with GPU clock state.
 
-**Stretch / future work**: ocean realism Steps 3–5 (horizon fill, lighting polish, optional FFT), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
+**Stretch / future work**: ocean realism Steps 4–5 (crest subsurface / specular AA, optional FFT), plus earlier stretch ideas (hero canoe, wind, embers, burn-out, continuous frame dump).
 
 ---
 

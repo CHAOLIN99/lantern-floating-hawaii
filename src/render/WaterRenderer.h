@@ -8,6 +8,7 @@
 #include <glad/gl.h>
 
 namespace gfx {
+class FullscreenTriangle;
 class Shader;
 class ShaderLibrary;
 } // namespace gfx
@@ -34,12 +35,17 @@ public:
     // Rebuilds the grid first if its layout parameters changed. `reflection` is the planar reflection
     // texture (0: sky reflection only). Returns the draw-call count.
     int draw(const RenderContext& ctx, GLuint reflection);
+    // Fullscreen far-water fill for rays that hit y = 0 beyond the mesh (ocean realism Step 3).
+    // Depth-tested so mesh-covered pixels stay; call immediately after draw().
+    int drawFar(const RenderContext& ctx, gfx::FullscreenTriangle& fullscreen);
     // Draws the same grid (same center and vertex shader input) with another program that uses
     // water.vert; the caller has bound `shader` and set its uViewProj.
     void drawSurface(gfx::Shader& shader, const RenderContext& ctx) const;
 
     // Connects a shader that includes common/waves.glsl to the WaveBlock binding point.
     static void attach(gfx::Shader& shader);
+    // Shared water-shade uniforms (deep color, fog, roughness, horizon fog) for sky / far water.
+    static void setShadeUniforms(gfx::Shader& shader, const RenderContext& ctx);
 
     int vertexCount() const { return vertexCount_; }
     int triangleCount() const { return triangleCount_; }
@@ -56,6 +62,7 @@ private:
     float detailSlopeVar_ = 0.0f;
     gfx::Mesh grid_;
     gfx::Shader* shader_ = nullptr;
+    gfx::Shader* farShader_ = nullptr;
     float builtCell_ = 0.0f;
     int builtInner_ = 0;
     float builtStretch_ = 0.0f;

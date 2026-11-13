@@ -1305,3 +1305,48 @@ peakiness **102 → 33** (before Step 2 → after), so the old repeating paralle
   multiple scales (Gerstner spectrum + scrolling detail). ✔
 - `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS (~129 at defaults); Params + ImGui. ✔
 - Steps 3–5 not started (horizon fill, lighting polish, FFT).
+
+## Ocean realism — Step 3: ocean reaches the horizon (2026-11-13)
+
+Spec: `docs/research/ocean_realism.md` §3 Step 3. Goal: remove the visible edge where the
+finite water mesh ends before the geometric horizon.
+
+### What changed
+- **Far-water pass** (`shaders/far_water.frag` + `sky.vert`, after the Gerstner mesh): fullscreen
+  ray ∩ y = 0 for pixels below the geometric horizon that the mesh did not cover; shades with
+  Gerstner normals + roughness only (no displacement); writes plane depth. Option (a) from the
+  research note.
+- **Mesh edge fade**: over the last 20% of `waterHalfSize` (`meshEdgeFadeStart = 0.80`), the mesh
+  color blends toward the same flat-plane far shade so the displaced outer ring does not leave a
+  hard ring against the fill.
+- **Sky below horizon**: `sky.frag` uses a cheap Fresnel/horizon-fog match to far water (no `dFdx`
+  in divergent branches — that hung the Metal GL driver). The far-water pass does the real shading
+  for uncovered pixels.
+- **Aerial perspective**: shared `shadeOceanSurface` in `common/water_shade.glsl` adds a horizon
+  elevation fog (last few degrees of view angle → sky horizon color) on top of the existing
+  exponential fog, so the sea melts into the sky like the reference photo.
+- **Params / UI** (Rendering → Horizon fill): `farWater`, `meshEdgeFadeStart`, `horizonFogStrength`
+  (0.85), `horizonFogAngleDeg` (4°).
+
+### Measurements (Apple M4, Release, hidden window, vsync off, reference, 1280×720)
+| Run | Avg frame | FPS | Notes |
+|---|---:|---:|---|
+| `--screenshot … --frames 1200 --window 640x360 --no-ui` (200 lanterns) | 8.49 ms | **~118** | warm |
+| `--screenshot … --frames 600` reference / high | 9.21 / 9.54 ms | ~109 / ~105 | |
+| `--screenshot … --wave-check` (60 frames) | 9.80 ms | ~102 | **PASS** (CPU vs GPU 7.7e-7 m, mesh max 5.4 mm) |
+| `--screenshot … --splat --ripple-check` (300 frames) | 8.74 ms | ~114 | **PASS** (0 visible error) |
+
+Horizon continuity (open-water strip left of the sun, reference camera): step 2 dropped
+L ≈ 195 → 94 over ~5 rows at the sea/sky join; step 3 fades L ≈ 201 → 140 over ~40 rows.
+High view: the bright sky-through-gap band at the old mesh edge is gone (row-220 open-water
+L ≈ 248 → ≈ 33, continuous dark far water). Draw calls 29 (+1 far-water pass).
+
+### Screenshots
+- After Step 3: `docs/screenshots/ocean_step3.png`, `ocean_step3_high.png`
+- Compare with `ocean_before*.png`, `ocean_step2*.png`, and `assets/reference/Lantern-floating-Hawaii.jpg`
+
+### Accept (Step 3)
+- No line, gap, or color step where sea meets sky from the reference camera; high view no longer
+  shows the mesh ending before the horizon; soft glowing horizon blend. ✔
+- `--wave-check` / `--ripple-check` PASS; ≥ 60 FPS (**~118** at defaults); Params + ImGui. ✔
+- Steps 4–5 not started (lighting polish, FFT).

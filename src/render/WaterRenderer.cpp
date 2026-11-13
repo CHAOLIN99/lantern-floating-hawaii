@@ -1,6 +1,7 @@
 #include "render/WaterRenderer.h"
 
 #include "gfx/GLCheck.h"
+#include "gfx/Mesh.h"
 #include "gfx/Shader.h"
 #include "render/LightManager.h"
 #include "render/SkyRenderer.h"
@@ -52,7 +53,10 @@ bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r
     SkyRenderer::attach(*shader_);
     LightManager::attach(*shader_);
     attach(*shader_);
-    return shader_->valid();
+    farShader_ = &shaders.create("sky.vert", "far_water.frag");
+    SkyRenderer::attach(*farShader_);
+    attach(*farShader_);
+    return shader_->valid() && farShader_->valid();
 }
 
 void WaterRenderer::bakeDetailNormals() {
@@ -131,6 +135,20 @@ void WaterRenderer::bakeDetailNormals() {
 }
 
 void WaterRenderer::attach(gfx::Shader& shader) { shader.bindUniformBlock("WaveBlock", kWaveBinding); }
+
+void WaterRenderer::setShadeUniforms(gfx::Shader& shader, const RenderContext& ctx) {
+    const Params::Rendering& r = ctx.params.rendering;
+    shader.set("uCameraPos", ctx.cameraPos);
+    shader.set("uDeepColor", r.waterDeepColor);
+    shader.set("uF0", r.fresnelF0);
+    shader.set("uFogDensity", r.fogDensity);
+    shader.set("uReflectionSunScale", r.reflectionSunScale);
+    shader.set("uSunSpec", glm::vec4(r.sunSpecIntensity, r.sunSpecPower, r.sunGlowIntensity, r.sunGlowPower));
+    shader.set("uSlopeVar", glm::vec4(r.slopeVarianceBase, r.slopeVarianceScale, r.slopeVarianceDistance,
+                                      r.skyRoughScale));
+    shader.set("uHorizonFog",
+               glm::vec4(r.horizonFogStrength, glm::radians(r.horizonFogAngleDeg), r.meshEdgeFadeStart, 0.0f));
+}
 
 void WaterRenderer::uploadWaves(const sim::WaveBlock& block) {
     glBindBuffer(GL_UNIFORM_BUFFER, ubo_);
@@ -224,16 +242,11 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     if (r.wireframeWater) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     shader_->use();
     shader_->set("uViewProj", ctx.viewProj);
-    shader_->set("uCenter", gridCenter(ctx));
-    shader_->set("uCameraPos", ctx.cameraPos);
+    const glm::vec2 center = gridCenter(ctx);
+    shader_->set("uCenter", center);
+    shader_->set("uWaterHalfSize", r.waterHalfSize);
     shader_->set("uTime", ctx.time);
-    shader_->set("uDeepColor", r.waterDeepColor);
-    shader_->set("uF0", r.fresnelF0);
-    shader_->set("uFogDensity", r.fogDensity);
-    shader_->set("uReflectionSunScale", r.reflectionSunScale);
-    shader_->set("uSunSpec", glm::vec4(r.sunSpecIntensity, r.sunSpecPower, r.sunGlowIntensity, r.sunGlowPower));
-    shader_->set("uSlopeVar", glm::vec4(r.slopeVarianceBase, r.slopeVarianceScale, r.slopeVarianceDistance,
-                                        r.skyRoughScale));
+    setShadeUniforms(*shader_, ctx);
     shader_->set("uReflectMip", glm::vec4(r.reflectionMipScale, 0.0f, 0.0f, 0.0f));
 
     // Camera axes on the water plane, for the screen-space reflection offset.
@@ -276,6 +289,22 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     if (r.wireframeWater) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    return 1;
+}
+
+int WaterRenderer::drawFar(const RenderContext& ctx, gfx::FullscreenTriangle& fullscreen) {
+    const Params::Rendering& r = ctx.params.rendering;
+    if (!r.farWater || !farShader_ || !farShader_->valid()) return 0;
+
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
+    farShader_->use();
+    farShader_->set("uInvProj", glm::inverse(ctx.proj));
+    farShader_->set("uInvView", glm::inverse(ctx.view));
+    farShader_->set("uViewProj", ctx.viewProj);
+    setShadeUniforms(*farShader_, ctx);
+    fullscreen.draw();
     return 1;
 }
 

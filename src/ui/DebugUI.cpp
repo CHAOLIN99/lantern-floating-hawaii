@@ -687,6 +687,13 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
             ImGui::SliderFloat("Reflection mip scale", &r.reflectionMipScale, 0.0f, 48.0f);
             ImGui::TreePop();
         }
+        if (ImGui::TreeNode("Horizon fill (ocean step 3)")) {
+            ImGui::Checkbox("Far water pass", &r.farWater);
+            ImGui::SliderFloat("Mesh edge fade start", &r.meshEdgeFadeStart, 0.5f, 0.99f, "%.2f");
+            ImGui::SliderFloat("Horizon fog strength", &r.horizonFogStrength, 0.0f, 1.0f);
+            ImGui::SliderFloat("Horizon fog angle", &r.horizonFogAngleDeg, 0.5f, 12.0f, "%.1f deg");
+            ImGui::TreePop();
+        }
         if (ImGui::TreeNode("Water grid (rebuilds mesh)")) {
             ImGui::SliderFloat("Cell size", &r.waterCellSize, 0.05f, 2.0f, "%.3f m", ImGuiSliderFlags_Logarithmic);
             ImGui::SliderInt("Inner cells", &r.waterInnerCells, 16, 1024);

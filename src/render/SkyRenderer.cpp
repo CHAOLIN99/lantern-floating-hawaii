@@ -3,6 +3,7 @@
 #include "gfx/GLCheck.h"
 #include "gfx/Mesh.h"
 #include "gfx/Shader.h"
+#include "render/WaterRenderer.h"
 
 #include <cmath>
 
@@ -63,6 +64,8 @@ int SkyRenderer::draw(const RenderContext& ctx, gfx::FullscreenTriangle& fullscr
     shader_->use();
     shader_->set("uInvProj", glm::inverse(ctx.proj));
     shader_->set("uInvView", glm::inverse(ctx.view));
+    shader_->set("uFarWaterInSky", ctx.params.rendering.farWater ? 1 : 0);
+    WaterRenderer::setShadeUniforms(*shader_, ctx);
     fullscreen.draw();
     glDepthMask(GL_TRUE);
     return 1;

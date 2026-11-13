@@ -435,6 +435,13 @@ struct Params {
         float skyRoughScale = 22.0f;            // maps √σ² → reflection-cone radius / blend
         float reflectionMipScale = 24.0f;       // planar textureLod level ≈ this * √σ²
 
+        // Ocean to the horizon (ocean realism Step 3): fullscreen far-water fill + mesh edge fade
+        // + aerial fog that melts the sea into the sky's horizon color.
+        bool farWater = true;
+        float meshEdgeFadeStart = 0.80f;     // fraction of waterHalfSize where the mesh starts fading
+        float horizonFogStrength = 0.85f;    // 0..1 extra fog toward the geometric horizon
+        float horizonFogAngleDeg = 4.0f;     // view-elevation blend width (degrees below horizon)
+
         // Camera-centered water grid (changing these rebuilds the mesh): a high-detail inner patch
         // snapped to its cell size, then nested square rings that grow out to the half-size.
         float waterCellSize = 0.25f;  // m
