@@ -49,9 +49,9 @@ struct Params {
 
         // "Follow lantern" (orbit): keeps the orbit target on one lantern near the camera, to watch
         // its flame up close while it bobs and drifts.
-        float followYawDeg = 25.0f;
-        float followPitchDeg = -10.0f;
-        float followDistance = 1.4f;
+        float followYawDeg = 28.0f;
+        float followPitchDeg = -8.0f;
+        float followDistance = 0.95f; // close enough that the candle and teardrop flame read clearly
     } camera;
 
     // Procedural sunset sky (linear HDR colors). Uploaded as the SkyBlock UBO.
@@ -195,14 +195,20 @@ struct Params {
         glm::vec3 paperOrange{1.0f, 0.6f, 0.3f};
         glm::vec3 candleColor{1.0f, 0.6f, 0.25f}; // warm candle light (the §7.5 light color)
         float glow = 5.5f;          // HDR candle light transmitted through the paper, at flicker 1
-        float glowRadius = 0.45f;   // falloff distance from the candle, in lantern sizes
+        float glowRadius = 0.38f;   // falloff distance from the candle, in lantern sizes
         float glowVariation = 0.15f; // +- per-lantern glow
-        float paperAlpha = 0.85f;
+        float paperAlpha = 0.70f;   // base opacity of the outward paper panels
+        // Near the wick the paper thins and gets a brighter local emissive spot so the flame reads
+        // through without washing the whole panel white.
+        float paperAlphaNearFlame = 0.18f;
+        float flameWindow = 0.36f;    // lantern sizes: radius of the thinner / brighter patch
+        float flameSpotBoost = 1.2f;  // extra emissive multiply at the wick (falls off with flameWindow)
         float paperAlbedo = 0.6f;
         float fibre = 0.25f;        // strength of the paper fibre pattern
         float textChance = 0.35f;   // chance that a panel carries a column of dark glyphs
         glm::vec3 floatColor{0.09f, 0.055f, 0.03f};
         glm::vec3 frameColor{0.035f, 0.022f, 0.015f};
+        glm::vec3 candleWaxColor{0.14f, 0.09f, 0.05f}; // dark wax body under the flame (readable through paper)
         float ambient = 1.0f;       // hemisphere sky/water light
         float sunDiffuse = 1.0f;
         float candleOnWood = 1.0f;  // candle light on the float and the frame's inner faces
@@ -229,8 +235,8 @@ struct Params {
         int midCount = 80;  // reduced fire rate, bigger sprites, no smoke
         // The rest are far: one flicker-scaled glow billboard inside the paper, no particles.
         float blendTime = 0.5f; // s
-        float midSpawnRate = 15.0f; // particles/s per mid-tier lantern at flicker 1
-        float midSpriteScale = 1.8f; // mid-tier sprites are this times the near birth size
+        float midSpawnRate = 18.0f; // particles/s per mid-tier lantern at flicker 1
+        float midSpriteScale = 1.6f; // mid-tier sprites are this times the near birth size
         // Far-tier glow billboard (lantern sizes for diameter; HDR intensity).
         float farGlowSize = 0.35f;
         float farGlowIntensity = 2.2f;
@@ -244,34 +250,38 @@ struct Params {
         bool enabled = true;
         int capacity = 20000;    // shared particle pool size (fire + smoke; changing it clears the pool)
         float flameSize = 1.0f;  // scales emitter speeds, forces, and sprite sizes together
-        float spawnRate = 60.0f; // particles/s per near-tier lantern at flicker 1
-        float lifeMin = 0.35f;   // s
-        float lifeMax = 0.6f;
-        float upSpeedMin = 0.25f; // initial rise speed
-        float upSpeedMax = 0.4f;
-        float sideSpeed = 0.04f;  // random initial sideways speed (max)
-        float wickRadius = 0.012f; // particles start within this radius of the wick
-        float buoyancy = 1.5f;     // upward acceleration (along world up, so the flame stays upright)
-        float turbulence = 0.6f;   // sideways curl-noise acceleration (rms), grows toward the tip
-        float turbulenceFrequency = 8.0f; // noise cells per lantern size
-        float turbulenceSpeed = 3.0f;     // how fast the noise rises through the flame (cells/s)
-        float centerPull = 30.0f;  // spring toward the lantern's vertical axis (teardrop shape), 1/s^2
-        float sideDrag = 2.0f;     // damping of sideways velocity, 1/s
-        float spriteSize = 0.08f; // sprite diameter at birth (x flicker), lantern sizes
-        float growth = 1.6f;       // peak size at mid-life, multiple of the birth size; then shrinks to 0
-        float topFraction = 0.8f;  // above this fraction of the inner height particles age faster
-        float topAgeRate = 4.0f;
+        float spawnRate = 70.0f; // particles/s per near-tier lantern at flicker 1
+        float lifeMin = 0.40f;   // s
+        float lifeMax = 0.70f;
+        float upSpeedMin = 0.32f; // initial rise speed
+        float upSpeedMax = 0.55f;
+        float sideSpeed = 0.045f; // random initial sideways speed (max)
+        float wickRadius = 0.016f; // particles start within this radius of the wick
+        float buoyancy = 2.4f;     // upward acceleration (along world up, so the flame stays upright)
+        float turbulence = 1.2f;   // sideways curl-noise acceleration (rms), grows toward the tip
+        float turbulenceFrequency = 7.0f; // noise cells per lantern size
+        float turbulenceSpeed = 4.0f;     // how fast the noise rises through the flame (cells/s)
+        float centerPull = 45.0f;  // spring toward the lantern's vertical axis (teardrop shape), 1/s^2
+        float sideDrag = 2.6f;     // damping of sideways velocity, 1/s
+        float spriteSize = 0.17f; // sprite diameter at birth (x flicker), lantern sizes
+        float growth = 1.7f;       // peak size at mid-life, multiple of the birth size; then shrinks to 0
+        float topFraction = 0.70f; // above this fraction of the inner height particles age faster
+        float topAgeRate = 3.5f;
+        // Containment uses this fraction of the sprite diameter as a core radius (not the full
+        // stretched bound), so large soft sprites are not culled the moment they are born.
+        float containmentCore = 0.15f;
 
-        // Look.
-        glm::vec3 color0{4.0f, 3.4f, 1.6f};  // life 0: white-yellow
-        glm::vec3 color1{3.0f, 1.6f, 0.4f};  // stop1: yellow-orange
-        glm::vec3 color2{1.6f, 0.45f, 0.08f}; // stop2: orange-red
-        glm::vec3 color3{0.35f, 0.05f, 0.01f}; // life 1: dark red (alpha 0)
-        float stop1 = 0.3f;
-        float stop2 = 0.65f;      // alpha fades out from here to the end of life
-        float intensity = 1.2f;  // per-sprite brightness (sprites add up)
-        float stretch = 1.35f;    // sprites are this much taller than wide
-        float softDistance = 0.02f; // m, soft-particle fade against the scene depth
+        // Look. Keep the core warm-yellow (not HDR-white) so additive overlap still leaves an
+        // orange/red tip after ACES; intensity is high enough to punch through the paper window.
+        glm::vec3 color0{3.6f, 2.8f, 1.0f};  // life 0: warm white-yellow core
+        glm::vec3 color1{3.2f, 1.3f, 0.22f}; // stop1: yellow-orange
+        glm::vec3 color2{2.4f, 0.4f, 0.05f}; // stop2: orange-red tip (boosted so it survives paper+ACES)
+        glm::vec3 color3{0.7f, 0.08f, 0.01f}; // life 1: dark red (alpha 0)
+        float stop1 = 0.16f;
+        float stop2 = 0.42f;      // alpha fades out from here to the end of life
+        float intensity = 2.6f;  // per-sprite brightness (sprites add up; must punch through paper)
+        float stretch = 1.75f;    // sprites are this much taller than wide (teardrop)
+        float softDistance = 0.0f; // soft fade off for fire: float/candle depth was eating the base
         float minPixels = 1.5f;   // smaller sprites are enlarged to this diameter with their energy conserved
     } fire;
 

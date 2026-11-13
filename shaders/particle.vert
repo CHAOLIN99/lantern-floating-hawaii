@@ -1,5 +1,7 @@
 #version 410 core
 
+#include "common/particles.glsl"
+
 // Instanced camera-facing particle quads (ParticleRenderer).
 layout(location = 0) in vec2 aCorner;   // quad corner in [-1, 1]^2
 layout(location = 1) in vec4 iPosSize;  // xyz: world center, w: diameter (m)
@@ -28,7 +30,16 @@ void main() {
     float grow = clamp(uMinPixels / max(pixels, 1e-6), 1.0, max(iMisc.z / max(size, 1e-6), 1.0));
     float drawSize = size * grow;
 
-    vec3 offset = (uCameraRight * aCorner.x + uCameraUp * (aCorner.y * uStretch)) * (0.5 * drawSize);
+    // Fire sprites are bottom-anchored on the particle (the wick): the whole stretched height grows
+    // upward along the camera up axis. That keeps the teardrop above the wax/float so depth testing
+    // against those solids does not clip away most of the flame. Smoke and far glow stay centered.
+    vec3 offset;
+    if (abs(iMisc.w - PARTICLE_MODE_FIRE) < 0.5) {
+        float y = (aCorner.y * 0.5 + 0.5) * uStretch * drawSize; // 0 at the wick, stretch*D at the tip
+        offset = uCameraRight * (aCorner.x * 0.5 * drawSize) + uCameraUp * y;
+    } else {
+        offset = (uCameraRight * aCorner.x + uCameraUp * (aCorner.y * uStretch)) * (0.5 * drawSize);
+    }
     vWorldPos = center + offset;
     vUV = aCorner;
     vLife = iMisc.x;

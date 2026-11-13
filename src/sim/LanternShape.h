@@ -12,5 +12,7 @@ constexpr float kBodyHeight = 1.15f;
 constexpr float kBeamWidth = 0.03f;
 constexpr float kPaperInset = 0.015f;  // paper sits this far inside the frame's outer faces
 constexpr float kCandleHeight = 0.15f; // §6.2: the wick is at lantern-local (0, 0.15 size, 0)
+constexpr float kCandleRadius = 0.085f; // dark wax body under the flame (half-width of the box)
+constexpr float kCandleTopGap = 0.008f; // wax top sits this far below the wick
 
 } // namespace sim::lantern_shape

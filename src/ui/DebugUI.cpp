@@ -299,12 +299,16 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Glow radius", &l.glowRadius, 0.1f, 2.0f, "%.2f x size");
     ImGui::SliderFloat("Glow variation", &l.glowVariation, 0.0f, 0.5f);
     ImGui::SliderFloat("Paper alpha", &l.paperAlpha, 0.0f, 1.0f);
+    ImGui::SliderFloat("Paper alpha near flame", &l.paperAlphaNearFlame, 0.0f, 1.0f);
+    ImGui::SliderFloat("Flame window", &l.flameWindow, 0.05f, 1.0f, "%.2f x size");
+    ImGui::SliderFloat("Flame spot boost", &l.flameSpotBoost, 0.0f, 6.0f);
     ImGui::SliderFloat("Paper albedo", &l.paperAlbedo, 0.0f, 1.0f);
     ImGui::SliderFloat("Fibre", &l.fibre, 0.0f, 1.0f);
     ImGui::SliderFloat("Text chance", &l.textChance, 0.0f, 1.0f);
     ImGui::SeparatorText("Wood and light");
     hdrColor("Float color", l.floatColor);
     hdrColor("Frame color", l.frameColor);
+    hdrColor("Candle wax", l.candleWaxColor);
     ImGui::SliderFloat("Ambient", &l.ambient, 0.0f, 3.0f);
     ImGui::SliderFloat("Sun diffuse", &l.sunDiffuse, 0.0f, 3.0f);
     ImGui::SliderFloat("Candle on wood", &l.candleOnWood, 0.0f, 3.0f);
@@ -347,10 +351,11 @@ void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fir
         ImGui::SliderFloat("Turbulence speed", &f.turbulenceSpeed, 0.0f, 20.0f, "%.1f cells/s");
         ImGui::SliderFloat("Center pull", &f.centerPull, 0.0f, 200.0f, "%.0f 1/s^2");
         ImGui::SliderFloat("Side drag", &f.sideDrag, 0.0f, 20.0f, "%.1f 1/s");
-        ImGui::SliderFloat("Sprite size", &f.spriteSize, 0.01f, 0.2f, "%.3f sizes");
+        ImGui::SliderFloat("Sprite size", &f.spriteSize, 0.01f, 0.35f, "%.3f sizes");
         ImGui::SliderFloat("Growth", &f.growth, 1.0f, 3.0f, "%.2f x at mid-life");
         ImGui::SliderFloat("Top fraction", &f.topFraction, 0.3f, 1.0f, "%.2f of inner height");
         ImGui::SliderFloat("Top age rate", &f.topAgeRate, 1.0f, 10.0f);
+        ImGui::SliderFloat("Containment core", &f.containmentCore, 0.0f, 0.5f, "%.2f x diameter");
         ImGui::TreePop();
     }
     if (ImGui::TreeNode("Color over life")) {
@@ -360,7 +365,7 @@ void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fir
         hdrColor("Life 1", f.color3);
         ImGui::SliderFloat("Stop 1 at", &f.stop1, 0.01f, 0.98f, "%.2f of life");
         ImGui::SliderFloat("Stop 2 at", &f.stop2, 0.02f, 0.99f, "%.2f of life");
-        ImGui::SliderFloat("Intensity", &f.intensity, 0.0f, 2.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+        ImGui::SliderFloat("Intensity", &f.intensity, 0.0f, 8.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
         ImGui::SliderFloat("Stretch", &f.stretch, 1.0f, 3.0f, "%.2f x tall");
         ImGui::SliderFloat("Soft distance", &f.softDistance, 0.0f, 0.2f, "%.3f m");
         ImGui::SliderFloat("Min sprite size", &f.minPixels, 0.0f, 4.0f, "%.1f px @720p");

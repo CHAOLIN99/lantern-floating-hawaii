@@ -138,7 +138,11 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
     const float bottom = innerBottom();
     const float top = innerTop();
     const float topAgeY = bottom + p.topFraction * (top - bottom);
-    const float reachScale = 0.5f * std::max(p.stretch, 1.0f);
+    // Fire sprites are bottom-anchored and grow upward by stretch*diameter, so the reach readout
+    // uses that upward extent. Containment still uses a small core around the particle center.
+    const float reachUp = std::max(p.stretch, 1.0f);
+    const float reachSideScale = 0.5f;
+    const float coreScale = std::clamp(p.containmentCore, 0.0f, 0.5f);
     float reachSide = 0.0f, reachTop = 0.0f;
 
     auto forces = [&](const Particle& q) {
@@ -157,11 +161,14 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
     auto keep = [&](const Particle& q) {
         if (q.owner < 0 || static_cast<size_t>(q.owner) >= ls.size()) return false;
         if (ls[static_cast<size_t>(q.owner)].seed != q.ownerSeed) return false;
-        const float r = reachScale * diameter(q);
-        const float side = std::max(std::fabs(q.pos.x), std::fabs(q.pos.z)) + r;
-        if (side > halfWidth || q.pos.y - r < bottom || q.pos.y + r > top) return false;
-        reachSide = std::max(reachSide, side / halfWidth);
-        reachTop = std::max(reachTop, (q.pos.y + r) / top);
+        const float d = diameter(q);
+        const float core = coreScale * d;
+        const float side = std::max(std::fabs(q.pos.x), std::fabs(q.pos.z)) + core;
+        if (side > halfWidth || q.pos.y - core < bottom || q.pos.y + core > top) return false;
+        const float sideR = reachSideScale * d;
+        const float upR = reachUp * d;
+        reachSide = std::max(reachSide, (std::max(std::fabs(q.pos.x), std::fabs(q.pos.z)) + sideR) / halfWidth);
+        reachTop = std::max(reachTop, (q.pos.y + upR) / top);
         return true;
     };
     auto safeForces = [&](const Particle& q) {

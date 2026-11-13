@@ -1189,3 +1189,37 @@ Demo summary: 4 mouse splats, 7 ripple recenters, 0 overlaps, spacing ratio min 
   `docs/demo.mp4` (75.0 s). Spot-checked frames at t ≈ 5 / 18 / 30 / 42 / 55 s. ✔
 - `docs/report.md` with screenshots and the performance table. ✔
 - `docs/screenshots/m9.png` saved; `--screenshot` / `--camera reference` still exit 0. ✔
+
+## Fire polish — visible candle flames (2026-11-13)
+
+### What changed
+Near-tier flames in close-ups (`m8_close.png` era) read as a tiny white dot behind opaque paper.
+This pass makes the candle fire the readable course topic again without breaking M9 checks.
+
+- **Bigger teardrop**: near spawn 70/s, sprite diameter 0.17 (peak ×1.7), stretch 1.75, buoyancy 2.4,
+  intensity 2.6, warmer HDR stops so the tip stays orange/red after ACES. Target visual height
+  ≈ 0.3–0.4 of inner paper height (measured ~0.35–0.38 on `fire_close.png`).
+- **Bottom-anchored fire sprites** (`particle.vert`): the stretched quad grows *up* from the wick so
+  depth testing against the float/wax no longer clips away the lower half of the flame.
+- **Containment uses a core radius** (`Fire::containmentCore`, default 0.15× diameter) instead of the
+  full stretched sprite bound. Culls dropped from ~12 % of emitted to ≪ 1 % (typically 0–3 over 10 s
+  at defaults; ~0.4 % across the 75 s demo including the flame-size UI sweep to 2.2×).
+- **Soft-particle fade off for fire** (`softDistance = 0`): the float/candle depth was eating the base.
+  Smoke still soft-fades.
+- **Paper window**: base alpha 0.70, near-flame alpha 0.18, local spot boost, and a UV wax silhouette
+  that dims emissive over the candle projection so the dark wax reads through without bleaching the
+  whole panel.
+- **Dark wax candle** mesh on the float (`LANTERN_MAT_CANDLE`, radius 0.085, top just under the wick).
+- **Follow camera** distance 0.95 m (was 1.4 m) so flame + candle are checkable with `--camera lantern`.
+- Mid-tier: 18/s, sprite scale 1.6× (still small bright points). Far tier unchanged.
+
+### Measurements (Apple M4, Release, `--window 640x360 --no-ui`, reference, 600 frames)
+| Lanterns | Alive (fire+smoke) | Avg frame | FPS | Culled (10 s) |
+|---:|---:|---:|---:|---:|
+| 50 | ~1,800 | 7.3 ms | ~138 | 3 |
+| 100 | ~2,220 | 4.2 ms | ~236 | 3 |
+| 200 | ~2,400 | 4.6 ms | ~218 | 1 |
+| 500 | ~2,420 | 5.7 ms | ~176 | 0 |
+
+`--wave-check` and `--ripple-check` still PASS. Demo regenerated: `docs/demo.mp4` (75.0 s).
+Screenshots: `docs/screenshots/m9.png`, `docs/screenshots/fire_close.png`. Report §3 / §6 updated.

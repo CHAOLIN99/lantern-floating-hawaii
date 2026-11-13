@@ -5,6 +5,8 @@
 #define LANTERN_MAT_FLOAT 0
 #define LANTERN_MAT_FRAME 1
 #define LANTERN_MAT_PAPER 2
+#define LANTERN_MAT_CANDLE 3
+#define LANTERN_BODY_HEIGHT 1.15 // matches sim::lantern_shape::kBodyHeight
 
 #define PAPER_GLOW_VERTICAL_SCALE 0.8 // squashes the candle falloff vertically (bright lower halves)
 #define PAPER_INNER_BOOST 1.3         // inner paper faces see the candle directly

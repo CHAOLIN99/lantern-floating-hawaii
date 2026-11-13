@@ -26,6 +26,7 @@ namespace shape = sim::lantern_shape;
 constexpr float kMatFloat = 0.0f;
 constexpr float kMatFrame = 1.0f;
 constexpr float kMatPaper = 2.0f;
+constexpr float kMatCandle = 3.0f;
 
 constexpr uint32_t kTintSalt = 0x68e31da4u;
 constexpr uint32_t kGlowSalt = 0xb5297a4du;
@@ -138,6 +139,12 @@ void LanternRenderer::buildMeshes() {
                        kMatFrame);
         }
     }
+    // Dark wax candle on the float, top just below the wick so the flame has a visible source.
+    {
+        const float cr = shape::kCandleRadius;
+        const float cTop = shape::kCandleHeight - shape::kCandleTopGap;
+        solid.box(glm::vec3(-cr, fh, -cr), glm::vec3(cr, std::max(cTop, fh + 0.01f), cr), kMatCandle);
+    }
     createMesh(solid_, solid);
 
     // Paper: the 4 inward-facing quads first, then the 4 outward-facing ones (see the class comment).
@@ -214,14 +221,20 @@ void LanternRenderer::setUniforms(const RenderContext& ctx, bool ditherFade) {
     shader_->set("uGroundColor", ctx.params.rendering.waterDeepColor);
     shader_->set("uDitherFade", ditherFade ? 1 : 0);
     shader_->set("uCandleHeight", shape::kCandleHeight);
+    shader_->set("uCandleBase", shape::kFloatHeight);
+    shader_->set("uCandleRadius", shape::kCandleRadius);
     shader_->set("uCandleColor", look.candleColor * look.glow);
     shader_->set("uGlowRadius", look.glowRadius);
     shader_->set("uPaperAlpha", look.paperAlpha);
+    shader_->set("uPaperAlphaNearFlame", look.paperAlphaNearFlame);
+    shader_->set("uFlameWindow", look.flameWindow);
+    shader_->set("uFlameSpotBoost", look.flameSpotBoost);
     shader_->set("uPaperAlbedo", look.paperAlbedo);
     shader_->set("uFibre", look.fibre);
     shader_->set("uTextChance", look.textChance);
     shader_->set("uFloatColor", look.floatColor);
     shader_->set("uFrameColor", look.frameColor);
+    shader_->set("uCandleWaxColor", look.candleWaxColor);
     shader_->set("uAmbient", look.ambient);
     shader_->set("uSunDiffuse", look.sunDiffuse);
     shader_->set("uCandleOnWood", look.candleOnWood);

@@ -21,14 +21,20 @@ uniform float uFogDensity;
 uniform vec3 uGroundColor;  // hemisphere ambient from below (the water)
 uniform int uDitherFade;    // 1: fade by ordered dither (passes that write depth), 0: fade through alpha
 uniform float uCandleHeight; // lantern-local
+uniform float uCandleBase;   // top of the float / bottom of the wax
+uniform float uCandleRadius; // wax half-width (lantern sizes)
 uniform vec3 uCandleColor;  // HDR candle light (color * glow) transmitted through the paper
 uniform float uGlowRadius;
 uniform float uPaperAlpha;
+uniform float uPaperAlphaNearFlame; // thinner paper near the wick so the flame shows through
+uniform float uFlameWindow;         // lantern sizes: radius of the near-flame paper window
+uniform float uFlameSpotBoost;      // extra emissive at the wick (local glow spot)
 uniform float uPaperAlbedo;
 uniform float uFibre;
 uniform float uTextChance;
 uniform vec3 uFloatColor;
 uniform vec3 uFrameColor;
+uniform vec3 uCandleWaxColor;
 uniform float uAmbient;
 uniform float uSunDiffuse;
 uniform float uCandleOnWood;
@@ -64,15 +70,36 @@ void main() {
         float fibre = 1.0 + uFibre * (2.0 * fibreNoise - 1.0);
         float ink = paperInk(vUV, seed, vPart.y, uTextChance) * inkResolved;
         bool inner = dot(vLocalNormal.xz, vLocalPos.xz) < 0.0; // faces the candle
-        vec3 emissive = candle * fibre * mix(1.0, INK_TRANSMISSION, ink) * (inner ? PAPER_INNER_BOOST : 1.0);
+        // Local window around the wick: thinner paper + brighter glow spot (not a full-panel wash).
+        vec3 toWick = vLocalPos - vec3(0.0, uCandleHeight, 0.0);
+        toWick.y *= PAPER_GLOW_VERTICAL_SCALE;
+        float nearFlame = 1.0 - smoothstep(0.0, max(uFlameWindow, 1e-4), length(toWick));
+        float spot = nearFlame * nearFlame;
+        // Dim + thin the paper over the wax's projection on the panel (UV), so the dark candle
+        // reads through instead of being washed out by transmitted glow. Panel UV y is 0 at the
+        // float and 1 at the top rail; the wax fills the bottom-center of that map.
+        float bodyH = max(uCandleHeight - uCandleBase, 1e-4);
+        float waxV1 = bodyH / LANTERN_BODY_HEIGHT;
+        // Widen past the geometric radius: perspective shifts the wax projection on the near panel.
+        float waxU = 1.0 - smoothstep(uCandleRadius * 1.1, uCandleRadius * 3.0, abs(vUV.x - 0.5));
+        float waxV = smoothstep(-0.02, 0.0, vUV.y) * (1.0 - smoothstep(waxV1 * 0.7, waxV1 + 0.08, vUV.y));
+        float waxSilhouette = waxU * waxV;
+        vec3 emissive = candle * fibre * mix(1.0, INK_TRANSMISSION, ink) * (inner ? PAPER_INNER_BOOST : 1.0) *
+                        (1.0 + uFlameSpotBoost * spot) * mix(1.0, 0.05, waxSilhouette);
         vec3 diffuse = vTintGlow.rgb * uPaperAlbedo * mix(1.0, INK_ALBEDO, ink) * light;
         color = diffuse + emissive;
-        alpha = uPaperAlpha * (uDitherFade == 1 ? 1.0 : fade);
+        float paperA = mix(uPaperAlpha, uPaperAlphaNearFlame, max(nearFlame, waxSilhouette));
+        alpha = paperA * (uDitherFade == 1 ? 1.0 : fade);
     } else {
-        vec3 albedo = material == LANTERN_MAT_FLOAT ? uFloatColor : uFrameColor;
+        vec3 albedo = material == LANTERN_MAT_FLOAT
+                          ? uFloatColor
+                          : (material == LANTERN_MAT_CANDLE ? uCandleWaxColor : uFrameColor);
         vec3 toCandle = normalize(vec3(0.0, uCandleHeight, 0.0) - vLocalPos);
         float candleCos = max(dot(normalize(vLocalNormal), toCandle), 0.0);
-        color = albedo * (light + candle * candleCos * uCandleOnWood);
+        // The wax body stays mostly dark so it reads as a candle under the flame; a little top light
+        // keeps it from disappearing into the float.
+        float waxLit = material == LANTERN_MAT_CANDLE ? 0.35 : 1.0;
+        color = albedo * (light + candle * candleCos * uCandleOnWood * waxLit);
         alpha = 1.0;
     }
 

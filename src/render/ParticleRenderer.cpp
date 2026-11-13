@@ -19,7 +19,7 @@ namespace render {
 
 namespace {
 
-constexpr float kMaxFireDiameter = 0.5f; // lantern sizes
+constexpr float kMaxFireDiameter = 0.7f; // lantern sizes (near-tier teardrop sprites can peak ~0.3)
 constexpr float kReferenceHeight = 720.0f;
 constexpr float kModeFire = 0.0f;
 constexpr float kModeSmoke = 1.0f;
