@@ -32,6 +32,7 @@ public:
 
     GLint uniformLocation(const char* name);
     void set(const char* name, int v);
+    void set(const char* name, const glm::ivec2& v);
     void set(const char* name, float v);
     void set(const char* name, const glm::vec2& v);
     void set(const char* name, const glm::vec3& v);

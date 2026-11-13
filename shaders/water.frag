@@ -5,6 +5,7 @@
 #include "common/lighting.glsl"
 #include "common/lights.glsl"
 #include "common/waves.glsl"
+#include "common/ripple.glsl"
 
 in vec3 vWorldPos;
 in vec2 vRest;

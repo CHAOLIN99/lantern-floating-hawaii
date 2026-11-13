@@ -167,6 +167,7 @@ GLint Shader::uniformLocation(const char* name) {
 }
 
 void Shader::set(const char* name, int v) { glUniform1i(uniformLocation(name), v); }
+void Shader::set(const char* name, const glm::ivec2& v) { glUniform2i(uniformLocation(name), v.x, v.y); }
 void Shader::set(const char* name, float v) { glUniform1f(uniformLocation(name), v); }
 void Shader::set(const char* name, const glm::vec2& v) { glUniform2fv(uniformLocation(name), 1, glm::value_ptr(v)); }
 void Shader::set(const char* name, const glm::vec3& v) { glUniform3fv(uniformLocation(name), 1, glm::value_ptr(v)); }

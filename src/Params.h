@@ -298,6 +298,28 @@ struct Params {
         bool showTexture = false; // shows the reflection target in the panel
     } reflection;
 
+    // Interactive ripple height field (§5.3): a damped 2D wave equation on a GPU texture that follows
+    // the camera. Lanterns and mouse clicks disturb it; the water and the lanterns' buoyancy read it.
+    struct Ripples {
+        bool enabled = true;
+        float waveSpeed = 1.2f; // c, m/s (lowered automatically if c dt / dx would exceed the CFL limit)
+        float damping = 0.995f; // per fixed step
+        // Lanterns push the water by their vertical motion: a Gaussian of peak -strength * vy * dt
+        // (a float moving down raises the water it displaces) and radius `lanternSplatRadius` * size.
+        float lanternSplat = 0.25f;
+        float lanternSplatRadius = 0.65f;
+        // A left click on the water drops a Gaussian depression (a stone falling in).
+        float mouseSplatRadius = 0.6f; // m, Gaussian sigma
+        float mouseSplatDepth = 0.1f;  // m
+        bool feedLanterns = true; // lanterns add the read-back ripple height to their buoyancy target
+        // Placement: the field's center follows a point this far ahead of the camera, jumping by whole
+        // texels once that point is more than `recenterDistance` away.
+        float aheadDistance = 16.0f;   // m
+        float recenterDistance = 8.0f; // m
+        float fadeWidth = 4.0f;        // m: ripples fade out over this width at the visible region's rim
+        bool showTexture = false;      // preview of the field in the panel
+    } ripples;
+
     // Lantern point lights (§7.5): the nearest lit lanterns light the water (specular) and the
     // neighbouring lanterns' wood and paper (diffuse).
     struct Lights {
