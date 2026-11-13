@@ -21,6 +21,7 @@ struct Lantern {
     glm::vec3 angVel{0.0f}; // tilt angular velocity (horizontal axis), rad/s
     glm::vec2 tilt{0.0f};   // tilt as a rotation vector: XZ of axis * angle, rad
     float yaw = 0.0f;       // rad about +Y
+    float yawRate = 0.0f;   // rad/s, driven by the flow's vorticity
     float size = 0.35f;     // paper body edge, m
     float targetY = 0.0f;   // buoyancy target of the last step (mean corner height minus draft)
     glm::vec2 targetTilt{0.0f}; // tilt target of the last step
@@ -29,6 +30,7 @@ struct Lantern {
     float life = 0.0f;      // s
     float fade = 0.0f;      // 0..1 presence: ramps up after a spawn and down before a recycle
     bool recycling = false; // fading out; respawned once fade reaches 0
+    float respawnDepth = -1.0f; // >= 0: left the strip over a side edge, respawn this far ahead (m)
 };
 
 struct LanternStats {
@@ -52,19 +54,42 @@ struct LanternStats {
     // Lanterns by distance ahead of the camera along the current: < 20 m, 20-80 m, > 80 m.
     static constexpr float kBandEdges[2] = {20.0f, 80.0f};
     int bands[3] = {0, 0, 0};
+
+    // Flow response.
+    float swirlRms = 0.0f;       // rms of |lantern velocity - uniform current (drift + Stokes)|, m/s
+    float meanYawRateDeg = 0.0f; // mean |yaw rate|, deg/s
+    float maxYawRateDeg = 0.0f;
+
+    // Spacing (M4 clumping check), measured every kSpacingInterval steps: the mean distance from
+    // each lantern to its nearest neighbour, over all lanterns and over those < kBandEdges[1] ahead
+    // ("near"). The baseline is the first measurement after a respawn-all or a count change; the
+    // ratios to it are tracked as min/max since then.
+    static constexpr int kSpacingInterval = 12; // steps (0.1 s)
+    static constexpr int kSpacingHistory = 180; // 1 s samples of the all-lantern ratio for the plot
+    bool spacingValid = false;
+    float nnMean = 0.0f, nnMeanNear = 0.0f;   // m
+    float nnStart = 0.0f, nnStartNear = 0.0f; // baseline, m
+    float nnStartTime = 0.0f;                 // sim time of the baseline, s
+    float nnRatioMin = 1.0f, nnRatioMax = 1.0f;
+    float nnNearRatioMin = 1.0f, nnNearRatioMax = 1.0f;
+    float spacingHistory[kSpacingHistory] = {};
+    int spacingHistoryCount = 0;  // samples written so far (the ring holds the last kSpacingHistory)
+    int spacingHistoryOffset = 0; // next write position
 };
 
-// Lantern dynamics (§5.4): buoyancy and tilt from the waves (spring-dampers), drift with the current,
-// soft collisions through a spatial hash, and recycling inside a play strip that follows the camera.
-// Yaw spin from the flow's vorticity arrives with the flow field in M4.
+class FlowField;
+
+// Lantern dynamics (§5.4): buoyancy and tilt from the waves (spring-dampers), drift with the
+// current (§5.2 flow field), yaw spin from the flow's vorticity, soft collisions through a spatial
+// hash, and recycling inside a play strip that follows the camera.
 class LanternSim {
 public:
     // Matches the lantern count to the params (spawning or dropping lanterns) and carries out a
     // requested respawn. Call once per frame before the fixed steps; `anchorXZ` is the camera XZ.
-    void sync(const Params& params, const WaveModel& waves, float t, glm::vec2 anchorXZ);
+    void sync(const Params& params, const WaveModel& waves, const FlowField& flow, float t, glm::vec2 anchorXZ);
     void requestRespawnAll() { respawnAll_ = true; }
     // One fixed step ending at time `t`.
-    void step(const Params& params, const WaveModel& waves, float t, float dt);
+    void step(const Params& params, const WaveModel& waves, const FlowField& flow, float t, float dt);
 
     const std::vector<Lantern>& lanterns() const { return lanterns_; }
     // Whether lantern i overlapped another one after the last step (for the collision-circle view).
@@ -78,12 +103,16 @@ private:
     };
 
     SurfaceFit fitSurface(const Lantern& l, const WaveModel& waves, const WaveModel::Phases& ph) const;
-    void spawn(size_t i, const Params& params, const WaveModel& waves, const WaveModel::Phases& ph, bool initial);
+    void spawn(size_t i, const Params& params, const WaveModel& waves, const FlowField& flow,
+               const WaveModel::Phases& ph, float t, bool initial);
     bool isFree(glm::vec2 xz, float radius, size_t self, float radiusScale) const;
-    bool outsideStrip(const Lantern& l, const Params& params) const;
+    enum class StripExit { None, End, Side };
+    StripExit stripExit(const Lantern& l, const Params& params, glm::vec2 dir) const;
     void rebuildHash(float cellSize);
     void resolveCollisions(const Params::LanternPhysics& phys, float cellSize);
-    void measure(const Params& params, float cellSize);
+    void measure(const Params& params, const FlowField& flow, float cellSize);
+    void measureSpacing(glm::vec2 dir, float t);
+    void resetSpacingBaseline();
 
     std::vector<Lantern> lanterns_;
     std::vector<glm::vec2> points_;
@@ -93,6 +122,8 @@ private:
     glm::vec2 anchor_{0.0f};
     bool initialized_ = false;
     bool respawnAll_ = false;
+    int stepsSinceSpacing_ = 0;
+    int spacingSamples_ = 0; // spacing measurements since the baseline
     LanternStats stats_;
 };
 

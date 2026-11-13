@@ -34,6 +34,14 @@ struct Params {
         float orbitYawDeg = 30.0f;
         float orbitPitchDeg = -25.0f;
         float orbitDistance = 25.0f;
+
+        // "High view" (orbit): looks down on the water ahead of the reference camera, to watch the
+        // flow and the lantern trails. Its camera XZ stays close to the reference camera's, so the
+        // play strip (anchored at the camera) covers the same water.
+        glm::vec3 highTarget{0.0f, 0.0f, -35.0f};
+        float highYawDeg = 0.0f;
+        float highPitchDeg = -65.0f;
+        float highDistance = 75.0f;
     } camera;
 
     // Procedural sunset sky (linear HDR colors). Uploaded as the SkyBlock UBO.
@@ -93,10 +101,29 @@ struct Params {
         bool showMarkers = true; // markers from the CPU-vs-GPU check
     } waves;
 
-    // Surface current that carries the lanterns (§5.2). M3 has the steady drift only.
+    // Surface current that carries the lanterns (§5.2): u = drift + curl swirl + Stokes drift.
     struct Flow {
         float driftSpeed = 0.15f; // m/s
         float driftDirDeg = 0.0f; // azimuth from -Z toward +X: straight away from the reference camera
+        // Divergence-free swirl s * curl(psi(x f, z f, t tau)), psi = 3D simplex noise. The curl is
+        // normalized by its rms magnitude, so `curlStrength` is the rms swirl speed.
+        float curlStrength = 0.25f;  // s, m/s
+        float curlFrequency = 0.05f; // f, 1/m
+        float curlTimeScale = 0.05f; // tau: how fast the eddy pattern changes
+        unsigned curlSeed = 1;
+        float stokesMultiplier = 1.0f; // times sum(omega k A^2 D) of the wave set
+
+        // Debug view: arrows of u on the water, on a grid snapped to the spacing.
+        bool showArrows = false;
+        float arrowSpacing = 2.5f;     // m
+        float arrowExtent = 50.0f;     // m, half-size of the arrow grid
+        float arrowSeconds = 4.0f;     // arrow length = |u| * this
+        float arrowFadeDistance = 90.0f; // m
+
+        // Debug view: the recent path of every lantern (recorded all the time, drawn when shown).
+        bool showTrails = false;
+        float trailSeconds = 40.0f;  // trail length in sim time
+        float trailInterval = 0.5f;  // s between recorded points
     } flow;
 
     // Lantern population, spawning, and recycling (§5.4).
@@ -139,6 +166,10 @@ struct Params {
         float drag = 1.5f;         // 1/s
         float wanderSpeed = 0.03f; // m/s, per-lantern random wander on top of the current
         float wanderFrequency = 0.03f; // Hz
+        // Yaw spin: the yaw rate relaxes toward yawSpin * vorticity of the flow at the lantern
+        // (0.5 = the local rotation rate of the water itself) at `yawDamping` per second.
+        float yawSpin = 0.5f;
+        float yawDamping = 0.5f; // 1/s
         bool collisions = true;
         int collisionIterations = 3;
         // Collision radius in units of size. The plan's 0.6 sqrt(2) = 0.85 is smaller than the float's

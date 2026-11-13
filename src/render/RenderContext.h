@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 
 namespace sim {
+class FlowField;
 class LanternSim;
 class WaveModel;
 } // namespace sim
@@ -15,6 +16,7 @@ namespace render {
 struct RenderContext {
     const Params& params;
     const sim::WaveModel& waves; // origin already set to this frame's camera XZ
+    const sim::FlowField& flow;
     const sim::LanternSim& lanterns;
     glm::mat4 view;
     glm::mat4 proj;

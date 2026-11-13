@@ -57,6 +57,9 @@ bool App::init() {
 
     if (capture) params_.rendering.vsync = false;
     if (options_.lanternCount > 0) params_.lanterns.count = options_.lanternCount;
+    if (options_.lanternSeed > 0) params_.lanterns.seed = static_cast<unsigned>(options_.lanternSeed);
+    if (options_.flowArrows) params_.flow.showArrows = true;
+    if (options_.trails) params_.flow.showTrails = true;
     vsyncApplied_ = params_.rendering.vsync;
     glfwSwapInterval(vsyncApplied_ ? 1 : 0);
 
@@ -82,10 +85,10 @@ bool App::init() {
     }
 
     showUi_ = !options_.hideUi;
-    if (options_.referenceCamera) {
-        applyReferenceCamera();
-    } else {
-        applyOrbitCamera();
+    switch (options_.camera) {
+    case StartCamera::Reference: applyReferenceCamera(); break;
+    case StartCamera::High: applyHighCamera(); break;
+    case StartCamera::Orbit: applyOrbitCamera(); break;
     }
 
     glfwGetCursorPos(window_, &lastCursorX_, &lastCursorY_);
@@ -119,6 +122,11 @@ void App::applyOrbitCamera() {
     camera_.setOrbit(c.orbitTarget, glm::radians(c.orbitYawDeg), glm::radians(c.orbitPitchDeg), c.orbitDistance);
 }
 
+void App::applyHighCamera() {
+    const Params::Camera& c = params_.camera;
+    camera_.setOrbit(c.highTarget, glm::radians(c.highYawDeg), glm::radians(c.highPitchDeg), c.highDistance);
+}
+
 int App::run() {
     if (!init()) return 1;
 
@@ -138,8 +146,9 @@ int App::run() {
         processInput(static_cast<float>(realDt));
         updateWaves();
         const glm::vec3 cam = camera_.position();
-        lanterns_.sync(params_, waves_, static_cast<float>(stats_.simTime), glm::vec2(cam.x, cam.z));
+        lanterns_.sync(params_, waves_, flow_, static_cast<float>(stats_.simTime), glm::vec2(cam.x, cam.z));
         if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
+        if (capture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
         advanceSimulation(capture ? kScreenshotFrameDt : std::min(realDt, kMaxFrameDt));
         updateFrameStats(realDt);
 
@@ -160,38 +169,7 @@ int App::run() {
             gfx::saveFramebufferPng(gfx::timestampedScreenshotPath(), fbW, fbH);
         }
         if (capture && frame >= options_.frames) {
-            glFinish();
-            const double end = glfwGetTime();
-            const int timed = frame - kPerfWarmupFrames;
-            if (timed > 0) {
-                const double ms = (end - perfStart) * 1000.0 / timed;
-                std::printf("[Perf] %d frames timed, avg %.3f ms/frame (%.1f FPS), framebuffer %dx%d\n", timed, ms,
-                            1000.0 / ms, fbW, fbH);
-            }
-            const render::RenderStats& rs = renderer_->stats();
-            std::printf("[GPU] scene %.3f ms, post %.3f ms, %d draw calls\n", rs.sceneGpuMs, rs.postGpuMs,
-                        rs.drawCalls);
-            std::printf("[Sim] %lld fixed steps, sim time %.3f s\n", stats_.totalSteps, stats_.simTime);
-            std::printf("[Water] grid %d vertices, %d triangles; %zu waves, sum(Q k A) = %.3f\n", rs.waterVertices,
-                        rs.waterTriangles, waves_.waves().size(), waves_.steepnessSum());
-            const sim::LanternStats& ls = lanterns_.stats();
-            std::printf("[Lanterns] %d (%d drawn, %d fading in, %d recycling), %lld respawned; by distance "
-                        "<20 m: %d, 20-80 m: %d, >80 m: %d; step %.3f ms\n",
-                        ls.count, rs.lanternInstances, ls.fadingIn, ls.recycling, ls.respawns, ls.bands[0],
-                        ls.bands[1], ls.bands[2], ls.stepMs);
-            std::printf("[Lanterns] %lld contact pair-steps resolved; overlaps now %d (max %.2f mm), worst over run %.2f mm "
-                        "in %lld steps; drift %.4f m/s; tilt mean %.2f max %.2f deg; rms vy %.4f m/s; "
-                        "mean |y - target| %.2f mm\n",
-                        ls.contactsEver, ls.overlapPairs, ls.maxOverlap * 1000.0f, ls.maxOverlapEver * 1000.0f,
-                        ls.overlapStepsEver, ls.meanDriftAlong, ls.meanTiltDeg, ls.maxTiltDeg, ls.rmsVelY, ls.meanSurfaceGap * 1000.0f);
-            if (options_.waveCheck) {
-                const render::WaveCheckResult& w = renderer_->waveCheckResult();
-                std::printf("[WaveCheck] %s: %d points, CPU vs GPU max %.2e m; vs rendered mesh: %d covered, "
-                            "max %.4f m, mean %.4f m; search residual max %.2e m\n",
-                            w.passed() ? "PASS" : "FAIL", w.points, w.maxGpuError, w.meshPoints,
-                            w.maxMeshError, w.meanMeshError, w.maxResidual);
-                if (!w.passed()) exitCode = 3;
-            }
+            exitCode = printSummary(perfStart, frame, fbW, fbH);
             glReadBuffer(GL_BACK);
             if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
             break;
@@ -200,6 +178,62 @@ int App::run() {
     }
 
     shutdown();
+    return exitCode;
+}
+
+int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
+    int exitCode = 0;
+    glFinish();
+    const double end = glfwGetTime();
+    const int timed = frame - kPerfWarmupFrames;
+    if (timed > 0) {
+        const double ms = (end - perfStart) * 1000.0 / timed;
+        std::printf("[Perf] %d frames timed, avg %.3f ms/frame (%.1f FPS), framebuffer %dx%d\n", timed, ms,
+                    1000.0 / ms, fbW, fbH);
+    }
+    const render::RenderStats& rs = renderer_->stats();
+    std::printf("[GPU] scene %.3f ms, post %.3f ms, %d draw calls\n", rs.sceneGpuMs, rs.postGpuMs, rs.drawCalls);
+    std::printf("[Sim] %lld fixed steps, sim time %.3f s\n", stats_.totalSteps, stats_.simTime);
+    std::printf("[Water] grid %d vertices, %d triangles; %zu waves, sum(Q k A) = %.3f\n", rs.waterVertices,
+                rs.waterTriangles, waves_.waves().size(), waves_.steepnessSum());
+    const sim::LanternStats& ls = lanterns_.stats();
+    std::printf("[Lanterns] %d (%d drawn, %d fading in, %d recycling), %lld respawned; by distance "
+                "<20 m: %d, 20-80 m: %d, >80 m: %d; step %.3f ms\n",
+                ls.count, rs.lanternInstances, ls.fadingIn, ls.recycling, ls.respawns, ls.bands[0], ls.bands[1],
+                ls.bands[2], ls.stepMs);
+    std::printf("[Lanterns] %lld contact pair-steps resolved; overlaps now %d (max %.2f mm), worst over run %.2f mm "
+                "in %lld steps; drift %.4f m/s; tilt mean %.2f max %.2f deg; rms vy %.4f m/s; "
+                "mean |y - target| %.2f mm\n",
+                ls.contactsEver, ls.overlapPairs, ls.maxOverlap * 1000.0f, ls.maxOverlapEver * 1000.0f,
+                ls.overlapStepsEver, ls.meanDriftAlong, ls.meanTiltDeg, ls.maxTiltDeg, ls.rmsVelY,
+                ls.meanSurfaceGap * 1000.0f);
+    const glm::vec2 stokes = flow_.stokes();
+    std::printf("[Flow] uniform %.4f m/s (drift %.3f + Stokes (%.4f, %.4f) x %.2f); swirl %.3f m/s rms; lanterns: "
+                "|v - uniform| rms %.4f m/s, yaw rate mean %.2f max %.2f deg/s; %d arrows drawn\n",
+                glm::length(flow_.uniformVelocity()), params_.flow.driftSpeed, stokes.x, stokes.y,
+                params_.flow.stokesMultiplier, params_.flow.curlStrength, ls.swirlRms, ls.meanYawRateDeg,
+                ls.maxYawRateDeg, rs.flowArrows);
+    std::printf("[Spacing] nearest-neighbour mean: all %.3f m (start %.3f m at t = %.2f s, ratio now %.3f, "
+                "min %.3f, max %.3f); <%.0f m ahead %.3f m (start %.3f m, ratio min %.3f, max %.3f)\n",
+                ls.nnMean, ls.nnStart, ls.nnStartTime, ls.nnStart > 0.0f ? ls.nnMean / ls.nnStart : 0.0f,
+                ls.nnRatioMin, ls.nnRatioMax, sim::LanternStats::kBandEdges[1], ls.nnMeanNear, ls.nnStartNear,
+                ls.nnNearRatioMin, ls.nnNearRatioMax);
+    if (options_.waveCheck) {
+        const render::WaveCheckResult& w = renderer_->waveCheckResult();
+        std::printf("[WaveCheck] %s: %d points, CPU vs GPU max %.2e m; vs rendered mesh: %d covered, "
+                    "max %.4f m, mean %.4f m; search residual max %.2e m\n",
+                    w.passed() ? "PASS" : "FAIL", w.points, w.maxGpuError, w.meshPoints, w.maxMeshError,
+                    w.meanMeshError, w.maxResidual);
+        if (!w.passed()) exitCode = 3;
+    }
+    if (options_.flowCheck) {
+        const render::FlowCheckResult& f = renderer_->flowCheckResult();
+        std::printf("[FlowCheck] %s: %d points, CPU vs GPU current max error %.2e m/s (tolerance %.0e), "
+                    "max speed %.3f m/s\n",
+                    f.passed() ? "PASS" : "FAIL", f.points, f.maxError, render::FlowCheckResult::kTolerance,
+                    f.maxSpeed);
+        if (!f.passed()) exitCode = 4;
+    }
     return exitCode;
 }
 
@@ -241,11 +275,13 @@ void App::processInput(float realDt) {
     }
 }
 
-// Regenerates the waves if their parameters changed and centers the fade on the current camera.
+// Regenerates the waves if their parameters changed and centers the fade on the current camera,
+// then updates the flow field (its Stokes drift depends on the waves).
 void App::updateWaves() {
     waves_.configure(params_.waves);
     const glm::vec3 cam = camera_.position();
     waves_.setOrigin(glm::vec2(cam.x, cam.z));
+    flow_.configure(params_.flow, waves_);
 }
 
 void App::advanceSimulation(double frameDt) {
@@ -268,7 +304,7 @@ void App::advanceSimulation(double frameDt) {
 void App::stepSimulation(double dt) {
     stats_.simTime += dt;
     ++stats_.totalSteps;
-    lanterns_.step(params_, waves_, static_cast<float>(stats_.simTime), static_cast<float>(dt));
+    lanterns_.step(params_, waves_, flow_, static_cast<float>(stats_.simTime), static_cast<float>(dt));
 }
 
 void App::updateFrameStats(double realDt) {
@@ -293,7 +329,7 @@ void App::render() {
     camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
     const glm::mat4 view = camera_.view();
     const glm::mat4 proj = camera_.projection();
-    const render::RenderContext ctx{params_, waves_, lanterns_, view, proj, proj * view, camera_.position(),
+    const render::RenderContext ctx{params_, waves_, flow_, lanterns_, view, proj, proj * view, camera_.position(),
                                     static_cast<float>(stats_.simTime), fbW, fbH};
     renderer_->render(ctx);
 
@@ -304,6 +340,7 @@ void App::render() {
     stats_.waterVertices = rs.waterVertices;
     stats_.waterTriangles = rs.waterTriangles;
     stats_.lanternInstances = rs.lanternInstances;
+    stats_.flowArrows = rs.flowArrows;
 }
 
 void App::drawUi() {
@@ -313,8 +350,9 @@ void App::drawUi() {
 
     UiActions actions;
     if (showUi_) {
-        ui_.draw(params_, stats_, camera_, waves_, renderer_->waveCheckResult(), lanterns_.stats(), shaderStatus_,
-                 actions);
+        const UiInputs in{stats_, camera_, waves_, flow_, lanterns_.stats(), renderer_->waveCheckResult(),
+                          renderer_->flowCheckResult(), shaderStatus_};
+        ui_.draw(params_, in, actions);
     }
 
     ImGui::Render();
@@ -329,12 +367,14 @@ void App::handleUiActions(const UiActions& a) {
     }
     if (a.referenceCamera) applyReferenceCamera();
     if (a.resetOrbitCamera) applyOrbitCamera();
+    if (a.highCamera) applyHighCamera();
     if (a.toggleCameraMode) {
         camera_.setMode(camera_.mode() == gfx::CameraMode::Orbit ? gfx::CameraMode::Fly : gfx::CameraMode::Orbit);
     }
     if (a.saveScreenshot) screenshotRequested_ = true;
     if (a.runWaveCheck) renderer_->requestWaveCheck();
     if (a.clearWaveCheck) renderer_->clearWaveCheck();
+    if (a.runFlowCheck) renderer_->requestFlowCheck();
     if (a.respawnLanterns) lanterns_.requestRespawnAll();
 }
 

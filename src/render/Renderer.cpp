@@ -19,6 +19,7 @@ bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
     ok = grid_.init(shaders, params.rendering) && ok;
     ok = lines_.init(shaders) && ok;
     ok = waveCheck_.init(shaders) && ok;
+    ok = flowDebug_.init(shaders) && ok;
     ok = post_.init(shaders) && ok;
     return ok;
 }
@@ -47,6 +48,10 @@ void Renderer::render(const RenderContext& ctx) {
         waveCheck_.run(ctx, water_, hdr_, fullscreen_);
         draws += WaveCheck::kPoints + 1;
     }
+    if (flowDebug_.checkPending()) {
+        flowDebug_.runCheck(ctx, hdr_);
+        draws += 1;
+    }
     lanterns_.prepare(ctx);
     draws += lanterns_.drawSolid(ctx);
     draws += shore_.drawLights(ctx);
@@ -56,7 +61,14 @@ void Renderer::render(const RenderContext& ctx) {
     lines_.clear();
     if (ctx.params.waves.showMarkers) waveCheck_.addMarkers(ctx, lines_);
     if (ctx.params.lanternPhysics.showCollisionCircles) lanterns_.addCollisionCircles(ctx, lines_);
+    trails_.update(ctx);
+    if (ctx.params.flow.showTrails) trails_.addLines(ctx, lines_);
     draws += lines_.draw(ctx, kMarkerFadeDistance);
+    stats_.flowArrows = 0;
+    if (ctx.params.flow.showArrows) {
+        draws += flowDebug_.drawArrows(ctx);
+        stats_.flowArrows = flowDebug_.arrowCount();
+    }
     glDisable(GL_DEPTH_TEST);
     sceneTimer_.end();
 

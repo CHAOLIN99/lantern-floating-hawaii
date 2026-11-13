@@ -3,6 +3,7 @@
 #include "Params.h"
 #include "gfx/Camera.h"
 #include "render/Renderer.h"
+#include "sim/FlowField.h"
 #include "sim/LanternSim.h"
 #include "sim/WaveModel.h"
 #include "ui/DebugUI.h"
@@ -16,15 +17,21 @@ namespace gfx {
 class ShaderLibrary;
 }
 
+enum class StartCamera { Orbit, Reference, High };
+
 struct AppOptions {
     int windowWidth = 1280;
     int windowHeight = 720;
     std::string screenshotPath; // non-empty: render `frames` frames, save the last one, exit
     int frames = 60;
-    bool referenceCamera = false;
+    StartCamera camera = StartCamera::Orbit;
     bool hideUi = false;
     int lanternCount = 0; // > 0 overrides Params::Lanterns::count
+    int lanternSeed = 0;  // > 0 overrides Params::Lanterns::seed
     bool waveCheck = false; // screenshot mode: run the CPU-vs-GPU wave check on the last frame
+    bool flowCheck = false; // screenshot mode: run the CPU-vs-GPU flow check on the last frame
+    bool flowArrows = false; // start with the flow arrows shown
+    bool trails = false;     // start with the lantern trails shown
 };
 
 class App {
@@ -41,10 +48,13 @@ public:
     int run();
 
 private:
+    // Screenshot-mode report on stdout. Returns a non-zero exit code if a requested check failed.
+    int printSummary(double perfStart, int frame, int fbW, int fbH);
     bool init();
     void shutdown();
     void applyReferenceCamera();
     void applyOrbitCamera();
+    void applyHighCamera();
 
     void processInput(float realDt);
     void updateWaves();
@@ -63,6 +73,7 @@ private:
     Params params_;
     gfx::Camera camera_;
     sim::WaveModel waves_;
+    sim::FlowField flow_;
     sim::LanternSim lanterns_;
     DebugUI ui_;
     FrameStats stats_;

@@ -1,11 +1,13 @@
 #include "sim/LanternSim.h"
 
+#include "sim/FlowField.h"
 #include "sim/Hash.h"
 #include "sim/LanternShape.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 
 namespace sim {
 
@@ -21,12 +23,9 @@ constexpr float kMaxExponent = 30.0f;      // keeps exp() finite when the drift 
 constexpr float kSpawnClearance = 1.25f;   // a new lantern needs this multiple of the contact distance free
 constexpr uint32_t kWanderSalt = 0x9e3779b9u;
 
-using Clock = std::chrono::steady_clock;
+constexpr int kSpacingSamplesPerHistory = 10; // spacing measurements per plotted history sample (1 s)
 
-glm::vec2 driftDirection(const Params::Flow& f) {
-    const float a = glm::radians(f.driftDirDeg);
-    return {std::sin(a), -std::cos(a)}; // azimuth from -Z toward +X
-}
+using Clock = std::chrono::steady_clock;
 
 // Right-hand side of the drift direction (+X when drifting toward -Z).
 glm::vec2 lateralDirection(glm::vec2 dir) { return {-dir.y, dir.x}; }
@@ -54,25 +53,28 @@ float powerIntegral(float q, float a, float b) {
     return (std::pow(b, e) - std::pow(a, e)) / e;
 }
 
-// Where respawned lanterns go so that, with the current carrying lanterns away at speed v and a
-// mean life tau, the density along the strip stays near the target rho(d) ~ d^-p. In steady state
+// Where respawned lanterns go so that, with the current carrying lanterns away at speed v (the
+// uniform part of the flow along the strip; the swirl averages out) and a mean life tau, the
+// density along the strip stays near the target rho(d) ~ d^-p. In steady state
 // v rho' = S - rho / tau, so the source is S = rho (1/tau - v p / d). Below d* = v p tau that is
 // negative: lanterns there drift out faster than the target can be kept without removing any.
 // Instead, an inflow enters from a zone just in front of the camera (mostly below the view) and
 // thins out by deaths as it drifts, rho(d) = rho(d*) exp((d* - d) / (v tau)); it is sized so that
-// it meets the target at d*. Beyond d* the deep source keeps the falloff.
+// it meets the target at d*. Beyond d* the deep source keeps the falloff. Inside the entry zone,
+// where respawns land uniformly, the density builds up linearly to rho(near) at its far edge.
 struct RespawnPlan {
-    float nearChance;  // share of the steady-state density on [near, d*] (initial placement)
+    float entryShare;  // share of the steady-state count inside the entry zone (initial placement)
+    float nearChance;  // share on [near, d*] (initial placement)
     float entryChance; // probability that a respawn goes to the entry zone
     float dStar;       // no deep spawns closer than this
     float vpTau;       // acceptance for a deep spawn at d is 1 - vpTau / d
     float decay;       // v tau: decay length of the inflow, m
 };
 
-RespawnPlan planRespawns(const Params& params, float nearD, float farD) {
+RespawnPlan planRespawns(const Params& params, float speedAlong, float nearD, float farD) {
     const Params::Lanterns& lp = params.lanterns;
     const float p = lp.spawnFalloff;
-    const float v = std::max(params.flow.driftSpeed, 0.0f);
+    const float v = std::max(speedAlong, 0.0f);
     const float tau = std::max(lp.meanLife, 1.0f);
     RespawnPlan plan{};
     plan.vpTau = v * p * tau;
@@ -84,8 +86,12 @@ RespawnPlan planRespawns(const Params& params, float nearD, float farD) {
     const float entry = v * rhoStar * std::exp(std::min((plan.dStar - entryMid) / plan.decay, kMaxExponent));
     const float deep = powerIntegral(p, plan.dStar, farD) / tau - v * p * powerIntegral(p + 1.0f, plan.dStar, farD);
     plan.entryChance = v > 0.0f ? entry / std::max(entry + std::max(deep, 0.0f), 1e-9f) : 0.0f;
+    const float rhoNear = rhoStar * std::exp((plan.dStar - nearD) / plan.decay);
     const float nearPart = rhoStar * plan.decay * (std::exp((plan.dStar - nearD) / plan.decay) - 1.0f);
-    plan.nearChance = nearPart / std::max(nearPart + powerIntegral(p, plan.dStar, farD), 1e-9f);
+    const float entryPart = v > 0.0f ? 0.5f * std::min(lp.entryDepth, nearD) * rhoNear : 0.0f;
+    const float total = std::max(entryPart + nearPart + powerIntegral(p, plan.dStar, farD), 1e-9f);
+    plan.entryShare = entryPart / total;
+    plan.nearChance = nearPart / total;
     return plan;
 }
 
@@ -118,7 +124,8 @@ glm::vec2 wander(uint32_t seed, float t, const Params::LanternPhysics& phys) {
 
 } // namespace
 
-void LanternSim::sync(const Params& params, const WaveModel& waves, float t, glm::vec2 anchorXZ) {
+void LanternSim::sync(const Params& params, const WaveModel& waves, const FlowField& flow, float t,
+                      glm::vec2 anchorXZ) {
     anchor_ = anchorXZ;
     bool initialFill = false;
     if (respawnAll_ || !initialized_) {
@@ -131,16 +138,26 @@ void LanternSim::sync(const Params& params, const WaveModel& waves, float t, glm
     }
 
     const size_t want = static_cast<size_t>(std::clamp(params.lanterns.count, 0, kMaxCount));
+    if (lanterns_.size() != want) resetSpacingBaseline();
     if (lanterns_.size() > want) lanterns_.resize(want);
     if (lanterns_.size() < want) {
         const WaveModel::Phases ph = waves.phasesAt(t);
         lanterns_.reserve(want);
         while (lanterns_.size() < want) {
             lanterns_.emplace_back();
-            spawn(lanterns_.size() - 1, params, waves, ph, initialFill);
+            spawn(lanterns_.size() - 1, params, waves, flow, ph, t, initialFill);
         }
     }
     stats_.count = static_cast<int>(lanterns_.size());
+    if (!stats_.spacingValid) measureSpacing(flow.driftDirection(), t);
+}
+
+void LanternSim::resetSpacingBaseline() {
+    stats_.spacingValid = false;
+    stats_.spacingHistoryCount = 0;
+    stats_.spacingHistoryOffset = 0;
+    stepsSinceSpacing_ = 0;
+    spacingSamples_ = 0;
 }
 
 LanternSim::SurfaceFit LanternSim::fitSurface(const Lantern& l, const WaveModel& waves,
@@ -181,12 +198,12 @@ bool LanternSim::isFree(glm::vec2 xz, float radius, size_t self, float radiusSca
     return true;
 }
 
-void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, const WaveModel::Phases& ph,
-                       bool initial) {
+void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, const FlowField& flow,
+                       const WaveModel::Phases& ph, float t, bool initial) {
     const Params::Lanterns& lp = params.lanterns;
     const Params::LanternPhysics& phys = params.lanternPhysics;
     std::uniform_real_distribution<float> u01(0.0f, 1.0f);
-    const glm::vec2 dir = driftDirection(params.flow);
+    const glm::vec2 dir = flow.driftDirection();
     const glm::vec2 right = lateralDirection(dir);
     const float farD = std::max(lp.stripLength, lp.spawnNear + 1.0f);
     const float nearD = std::clamp(lp.spawnNear, 0.1f, farD - 0.5f);
@@ -194,19 +211,23 @@ void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, c
     const float maxSize = std::max(lp.maxSize, minSize);
 
     // The first lanterns follow the steady-state density directly; respawns follow the source that keeps it.
-    const RespawnPlan plan = planRespawns(params, nearD, farD);
+    const RespawnPlan plan = planRespawns(params, glm::dot(flow.uniformVelocity(), dir), nearD, farD);
+    const float entryStart = std::max(nearD - lp.entryDepth, 0.0f);
+    const float keepDepth = lanterns_[i].respawnDepth;
     auto sampleDepth = [&]() {
+        if (keepDepth >= 0.0f) return std::clamp(keepDepth, entryStart, farD);
         if (initial) {
-            if (u01(rng_) < plan.nearChance) { // inverse CDF of exp((d* - d) / decay) on [near, d*]
+            const float u = u01(rng_);
+            if (u < plan.entryShare) { // density rising linearly across the entry zone
+                return entryStart + (nearD - entryStart) * std::sqrt(u01(rng_));
+            }
+            if (u < plan.entryShare + plan.nearChance) { // inverse CDF of exp((d* - d) / decay) on [near, d*]
                 const float e = std::exp((plan.dStar - nearD) / plan.decay);
                 return plan.dStar - plan.decay * std::log(e - u01(rng_) * (e - 1.0f));
             }
             return sampleDistance(u01(rng_), plan.dStar, farD, lp.spawnFalloff);
         }
-        if (u01(rng_) < plan.entryChance) {
-            const float entryStart = std::max(nearD - lp.entryDepth, 0.0f);
-            return entryStart + (nearD - entryStart) * u01(rng_);
-        }
+        if (u01(rng_) < plan.entryChance) return entryStart + (nearD - entryStart) * u01(rng_);
         float d = farD;
         for (int k = 0; k < kDepthTries; ++k) {
             d = sampleDistance(u01(rng_), plan.dStar, farD, lp.spawnFalloff);
@@ -221,7 +242,11 @@ void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, c
     float size = minSize;
     for (int attempt = 0; attempt < kSpawnTries; ++attempt) {
         const float d = sampleDepth();
-        const float halfW = std::min(lp.spawnWedgeHalfWidth + lp.spawnWedgeSlope * d, 0.5f * lp.stripWidth);
+        // Closer than d* the lanterns come from the entry zone, and the divergence-free current
+        // can't widen that stream into a wedge, so the whole inflow region (initial placement and
+        // entry respawns) shares the wedge width at its middle. Deeper, the wedge itself.
+        const float wedgeD = d < plan.dStar ? 0.5f * (nearD + plan.dStar) : d;
+        const float halfW = std::min(lp.spawnWedgeHalfWidth + lp.spawnWedgeSlope * wedgeD, 0.5f * lp.stripWidth);
         xz = anchor_ + dir * d + right * (halfW * (2.0f * u01(rng_) - 1.0f));
         size = (minSize + (maxSize - minSize) * u01(rng_)) * (1.0f + (lp.farSizeScale - 1.0f) * d / farD);
         if (isFree(xz, phys.collisionRadius * size, i, phys.collisionRadius)) break;
@@ -234,7 +259,10 @@ void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, c
     const float minLife = std::max(lp.minLife, 0.0f);
     l.life = minLife - std::max(lp.meanLife - minLife, 0.0f) * std::log(1.0f - u01(rng_));
     l.pos = glm::vec3(xz.x, 0.0f, xz.y);
-    l.velXZ = dir * params.flow.driftSpeed;
+    // Start moving with the water (and spinning with it) so a new lantern does not lurch.
+    const FlowSample fs = flow.sample(xz, t);
+    l.velXZ = fs.velocity;
+    l.yawRate = phys.yawSpin * fs.vorticity;
 
     // Start at rest on the surface so a new lantern does not bounce.
     const SurfaceFit fit = fitSurface(l, waves, ph);
@@ -245,13 +273,13 @@ void LanternSim::spawn(size_t i, const Params& params, const WaveModel& waves, c
     l.orientation = tiltQuat(l.tilt);
 }
 
-bool LanternSim::outsideStrip(const Lantern& l, const Params& params) const {
+LanternSim::StripExit LanternSim::stripExit(const Lantern& l, const Params& params, glm::vec2 dir) const {
     const Params::Lanterns& lp = params.lanterns;
-    const glm::vec2 dir = driftDirection(params.flow);
     const glm::vec2 rel = glm::vec2(l.pos.x, l.pos.z) - anchor_;
     const float along = glm::dot(rel, dir);
-    const float across = glm::dot(rel, lateralDirection(dir));
-    return along > lp.stripLength || along < -lp.stripBack || std::fabs(across) > 0.5f * lp.stripWidth;
+    if (along > lp.stripLength || along < -lp.stripBack) return StripExit::End;
+    if (std::fabs(glm::dot(rel, lateralDirection(dir))) > 0.5f * lp.stripWidth) return StripExit::Side;
+    return StripExit::None;
 }
 
 void LanternSim::rebuildHash(float cellSize) {
@@ -301,7 +329,7 @@ void LanternSim::resolveCollisions(const Params::LanternPhysics& phys, float cel
     }
 }
 
-void LanternSim::step(const Params& params, const WaveModel& waves, float t, float dt) {
+void LanternSim::step(const Params& params, const WaveModel& waves, const FlowField& flow, float t, float dt) {
     const Clock::time_point start = Clock::now();
     const Params::LanternPhysics& phys = params.lanternPhysics;
     const WaveModel::Phases ph = waves.phasesAt(t);
@@ -312,8 +340,8 @@ void LanternSim::step(const Params& params, const WaveModel& waves, float t, flo
     const float ct = 2.0f * std::sqrt(std::max(kt, 0.0f)) * phys.tiltDamping;
     const float tiltLimit = glm::radians(phys.tiltLimitDeg);
     const float fadeStep = dt / std::max(params.lanterns.fadeTime, 1e-3f);
-    const glm::vec2 current = driftDirection(params.flow) * params.flow.driftSpeed;
     const float dragStep = std::min(phys.drag * dt, 1.0f);
+    const float yawStep = std::min(phys.yawDamping * dt, 1.0f);
 
     for (Lantern& l : lanterns_) {
         l.age += dt;
@@ -348,10 +376,15 @@ void LanternSim::step(const Params& params, const WaveModel& waves, float t, flo
         l.angVel = glm::vec3(w.x, 0.0f, w.y);
         l.orientation = tiltQuat(l.tilt);
 
-        // 3. Drift: relax toward the current plus a little per-lantern wander.
-        l.velXZ += (current + wander(l.seed, t, phys) - l.velXZ) * dragStep;
+        // 3. Drift: relax toward the local current plus a little per-lantern wander.
+        const FlowSample fs = flow.sample(glm::vec2(l.pos.x, l.pos.z), t);
+        l.velXZ += (fs.velocity + wander(l.seed, t, phys) - l.velXZ) * dragStep;
         l.pos.x += l.velXZ.x * dt;
         l.pos.z += l.velXZ.y * dt;
+
+        // 4. Yaw: the spin relaxes toward the water's local rotation rate.
+        l.yawRate += (phys.yawSpin * fs.vorticity - l.yawRate) * yawStep;
+        l.yaw = std::fmod(l.yaw + l.yawRate * dt, kTwoPi);
     }
 
     // 5. Collisions. The cell must cover the largest contact distance.
@@ -360,22 +393,80 @@ void LanternSim::step(const Params& params, const WaveModel& waves, float t, flo
     if (phys.collisions) resolveCollisions(phys, cellSize);
 
     // 6. Recycling: fade out past the strip or at the end of life, then respawn and fade in.
+    // Lanterns that the swirl carries out over a side edge come back at the same distance ahead,
+    // so the side edges don't drain the far water (the respawn plan only models the ends).
+    const glm::vec2 dir = flow.driftDirection();
     for (size_t i = 0; i < lanterns_.size(); ++i) {
         Lantern& l = lanterns_[i];
-        if (!l.recycling && (l.age >= l.life || outsideStrip(l, params))) l.recycling = true;
+        if (!l.recycling) {
+            const StripExit exit = stripExit(l, params, dir);
+            if (exit == StripExit::Side) {
+                l.respawnDepth = std::max(glm::dot(glm::vec2(l.pos.x, l.pos.z) - anchor_, dir), 0.0f);
+            }
+            l.recycling = exit != StripExit::None || l.age >= l.life;
+        }
         if (l.recycling && l.fade <= 0.0f) {
-            spawn(i, params, waves, ph, false);
+            spawn(i, params, waves, flow, ph, t, false);
             ++stats_.respawns;
         }
     }
 
-    measure(params, cellSize);
+    measure(params, flow, cellSize);
+    if (++stepsSinceSpacing_ >= LanternStats::kSpacingInterval) measureSpacing(dir, t);
     stats_.stepMs = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
 }
 
-void LanternSim::measure(const Params& params, float cellSize) {
+// Mean nearest-neighbour distance, brute force over all pairs (a few hundred lanterns, every 0.1 s).
+void LanternSim::measureSpacing(glm::vec2 dir, float t) {
+    stepsSinceSpacing_ = 0;
+    LanternStats& s = stats_;
+    const size_t n = lanterns_.size();
+    if (n < 2) return;
+    double sumAll = 0.0, sumNear = 0.0;
+    int nearCount = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const glm::vec2 p(lanterns_[i].pos.x, lanterns_[i].pos.z);
+        float best = std::numeric_limits<float>::max();
+        for (size_t j = 0; j < n; ++j) {
+            if (j == i) continue;
+            const glm::vec2 d = glm::vec2(lanterns_[j].pos.x, lanterns_[j].pos.z) - p;
+            best = std::min(best, glm::dot(d, d));
+        }
+        const float nn = std::sqrt(best);
+        sumAll += nn;
+        if (glm::dot(p - anchor_, dir) < LanternStats::kBandEdges[1]) {
+            sumNear += nn;
+            ++nearCount;
+        }
+    }
+    s.nnMean = static_cast<float>(sumAll / static_cast<double>(n));
+    s.nnMeanNear = nearCount > 0 ? static_cast<float>(sumNear / nearCount) : 0.0f;
+
+    if (!s.spacingValid) {
+        s.spacingValid = true;
+        s.nnStart = s.nnMean;
+        s.nnStartNear = s.nnMeanNear;
+        s.nnStartTime = t;
+        s.nnRatioMin = s.nnRatioMax = 1.0f;
+        s.nnNearRatioMin = s.nnNearRatioMax = 1.0f;
+    }
+    const float ratio = s.nnStart > 0.0f ? s.nnMean / s.nnStart : 1.0f;
+    const float nearRatio = s.nnStartNear > 0.0f ? s.nnMeanNear / s.nnStartNear : 1.0f;
+    s.nnRatioMin = std::min(s.nnRatioMin, ratio);
+    s.nnRatioMax = std::max(s.nnRatioMax, ratio);
+    s.nnNearRatioMin = std::min(s.nnNearRatioMin, nearRatio);
+    s.nnNearRatioMax = std::max(s.nnNearRatioMax, nearRatio);
+    if (spacingSamples_++ % kSpacingSamplesPerHistory == 0) {
+        s.spacingHistory[s.spacingHistoryOffset] = ratio;
+        s.spacingHistoryOffset = (s.spacingHistoryOffset + 1) % LanternStats::kSpacingHistory;
+        ++s.spacingHistoryCount;
+    }
+}
+
+void LanternSim::measure(const Params& params, const FlowField& flow, float cellSize) {
     const Params::LanternPhysics& phys = params.lanternPhysics;
-    const glm::vec2 dir = driftDirection(params.flow);
+    const glm::vec2 dir = flow.driftDirection();
+    const glm::vec2 uniform = flow.uniformVelocity();
     LanternStats& s = stats_;
     s.count = static_cast<int>(lanterns_.size());
     s.fadingIn = 0;
@@ -384,7 +475,8 @@ void LanternSim::measure(const Params& params, float cellSize) {
     s.maxOverlap = 0.0f;
     s.maxTiltDeg = 0.0f;
     s.bands[0] = s.bands[1] = s.bands[2] = 0;
-    float drift = 0.0f, tilt = 0.0f, velY2 = 0.0f, gap = 0.0f;
+    s.maxYawRateDeg = 0.0f;
+    float drift = 0.0f, tilt = 0.0f, velY2 = 0.0f, gap = 0.0f, swirl2 = 0.0f, yawRate = 0.0f;
 
     rebuildHash(cellSize);
     overlapping_.assign(lanterns_.size(), 0);
@@ -403,6 +495,11 @@ void LanternSim::measure(const Params& params, float cellSize) {
         s.maxTiltDeg = std::max(s.maxTiltDeg, tiltDeg);
         velY2 += l.velY * l.velY;
         gap += std::fabs(l.pos.y - l.targetY);
+        const glm::vec2 dv = l.velXZ - uniform;
+        swirl2 += glm::dot(dv, dv);
+        const float yawDeg = glm::degrees(std::fabs(l.yawRate));
+        yawRate += yawDeg;
+        s.maxYawRateDeg = std::max(s.maxYawRateDeg, yawDeg);
 
         const float ra = collisionRadius(l, phys);
         hash_.forEachNear(points_[i], [&](uint32_t j) {
@@ -422,6 +519,8 @@ void LanternSim::measure(const Params& params, float cellSize) {
     s.meanTiltDeg = tilt / n;
     s.rmsVelY = std::sqrt(velY2 / n);
     s.meanSurfaceGap = gap / n;
+    s.swirlRms = std::sqrt(swirl2 / n);
+    s.meanYawRateDeg = yawRate / n;
 }
 
 } // namespace sim

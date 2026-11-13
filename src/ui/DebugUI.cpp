@@ -1,7 +1,9 @@
 #include "ui/DebugUI.h"
 
 #include "gfx/Camera.h"
+#include "render/FlowDebug.h"
 #include "render/WaveCheck.h"
+#include "sim/FlowField.h"
 #include "sim/LanternSim.h"
 #include "sim/WaveModel.h"
 
@@ -148,10 +150,74 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
     }
 }
 
-void drawFlow(Params::Flow& f) {
+void drawSpacing(const sim::LanternStats& s) {
+    using Stats = sim::LanternStats;
+    ImGui::SeparatorText("Lantern spacing (clumping check)");
+    if (!s.spacingValid) {
+        ImGui::TextDisabled("Not measured yet");
+        return;
+    }
+    const float ratio = s.nnStart > 0.0f ? s.nnMean / s.nnStart : 1.0f;
+    const float nearRatio = s.nnStartNear > 0.0f ? s.nnMeanNear / s.nnStartNear : 1.0f;
+    const float worst = std::max(std::fabs(s.nnRatioMin - 1.0f), std::fabs(s.nnRatioMax - 1.0f));
+    const ImVec4 color = worst <= 0.2f ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+    ImGui::Text("Mean nearest-neighbour distance: %.2f m", s.nnMean);
+    ImGui::TextColored(color, "  start %.2f m (t = %.1f s), now x%.3f, range x%.3f .. x%.3f", s.nnStart,
+                       s.nnStartTime, ratio, s.nnRatioMin, s.nnRatioMax);
+    ImGui::Text("Within %.0f m ahead: %.2f m (start %.2f), now x%.3f, range x%.3f .. x%.3f", Stats::kBandEdges[1],
+                s.nnMeanNear, s.nnStartNear, nearRatio, s.nnNearRatioMin, s.nnNearRatioMax);
+    const int n = std::min(s.spacingHistoryCount, Stats::kSpacingHistory);
+    if (n > 1) {
+        const int offset = s.spacingHistoryCount > Stats::kSpacingHistory ? s.spacingHistoryOffset : 0;
+        ImGui::PlotLines("##spacing", s.spacingHistory, n, offset, "all-lantern ratio, 1 s/sample (0.8 .. 1.2)",
+                         0.8f, 1.2f, ImVec2(-1.0f, 50.0f));
+    }
+}
+
+void drawFlow(Params::Flow& f, const sim::FlowField& flow, const sim::LanternStats& lanterns,
+              const render::FlowCheckResult& check, UiActions& actions) {
     if (resetButton("flow")) f = Params::Flow{};
     ImGui::SliderFloat("Drift speed", &f.driftSpeed, 0.0f, 1.0f, "%.3f m/s");
     ImGui::SliderFloat("Drift direction", &f.driftDirDeg, -180.0f, 180.0f, "%.0f deg");
+    ImGui::SliderFloat("Curl strength", &f.curlStrength, 0.0f, 1.0f, "%.3f m/s rms");
+    ImGui::SliderFloat("Curl frequency", &f.curlFrequency, 0.005f, 0.5f, "%.3f 1/m", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("Curl time scale", &f.curlTimeScale, 0.0f, 0.5f, "%.3f");
+    int seed = static_cast<int>(f.curlSeed);
+    if (ImGui::InputInt("Curl seed", &seed)) f.curlSeed = static_cast<unsigned>(std::max(seed, 0));
+    ImGui::SliderFloat("Stokes multiplier", &f.stokesMultiplier, 0.0f, 5.0f);
+    const glm::vec2 st = flow.stokes();
+    const glm::vec2 u = flow.uniformVelocity();
+    ImGui::Text("Stokes drift %.4f m/s (%.0f deg); uniform current %.4f m/s", glm::length(st),
+                glm::degrees(std::atan2(st.x, -st.y)), glm::length(u));
+    ImGui::Text("Lanterns: |v - uniform| rms %.3f m/s; yaw rate mean %.2f, max %.2f deg/s", lanterns.swirlRms,
+                lanterns.meanYawRateDeg, lanterns.maxYawRateDeg);
+
+    ImGui::Checkbox("Show flow arrows", &f.showArrows);
+    ImGui::SameLine();
+    ImGui::Checkbox("Show lantern trails", &f.showTrails);
+    if (ImGui::TreeNode("Arrow grid")) {
+        ImGui::SliderFloat("Spacing", &f.arrowSpacing, 0.5f, 10.0f, "%.1f m");
+        ImGui::SliderFloat("Extent", &f.arrowExtent, 5.0f, 200.0f, "%.0f m");
+        ImGui::SliderFloat("Length", &f.arrowSeconds, 0.5f, 30.0f, "%.1f s x speed");
+        ImGui::SliderFloat("Fade distance", &f.arrowFadeDistance, 10.0f, 400.0f, "%.0f m");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Trails")) {
+        ImGui::SliderFloat("Trail length", &f.trailSeconds, 2.0f, 120.0f, "%.0f s");
+        ImGui::SliderFloat("Point interval", &f.trailInterval, 0.1f, 2.0f, "%.2f s");
+        ImGui::TreePop();
+    }
+
+    drawSpacing(lanterns);
+
+    ImGui::SeparatorText("CPU vs GPU check");
+    if (ImGui::Button("Check flow")) actions.runFlowCheck = true;
+    if (check.valid) {
+        const ImVec4 color = check.passed() ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+        ImGui::SameLine();
+        ImGui::TextColored(color, "%s at t = %.2f s: max error %.2e m/s over %d points", check.passed() ? "PASS" : "FAIL",
+                           check.time, check.maxError, check.points);
+    }
 }
 
 void drawLanternPhysics(Params::LanternPhysics& p, Params::Lanterns& l, const sim::LanternStats& s) {
@@ -168,6 +234,8 @@ void drawLanternPhysics(Params::LanternPhysics& p, Params::Lanterns& l, const si
     ImGui::SliderFloat("Drag", &p.drag, 0.05f, 10.0f, "%.2f 1/s", ImGuiSliderFlags_Logarithmic);
     ImGui::SliderFloat("Wander speed", &p.wanderSpeed, 0.0f, 0.3f, "%.3f m/s");
     ImGui::SliderFloat("Wander frequency", &p.wanderFrequency, 0.001f, 0.5f, "%.3f Hz", ImGuiSliderFlags_Logarithmic);
+    ImGui::SliderFloat("Yaw spin", &p.yawSpin, 0.0f, 3.0f, "%.2f x vorticity");
+    ImGui::SliderFloat("Yaw damping", &p.yawDamping, 0.01f, 10.0f, "%.2f 1/s", ImGuiSliderFlags_Logarithmic);
     ImGui::SeparatorText("Collisions");
     ImGui::Checkbox("Collisions", &p.collisions);
     ImGui::SameLine();
@@ -237,9 +305,10 @@ void drawLanternLook(Params::LanternLook& l) {
 
 } // namespace
 
-void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& camera, const sim::WaveModel& waves,
-                   const render::WaveCheckResult& waveCheck, const sim::LanternStats& lanterns,
-                   const std::string& shaderStatus, UiActions& actions) {
+void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
+    const FrameStats& stats = in.stats;
+    const gfx::Camera& camera = in.camera;
+    const sim::LanternStats& lanterns = in.lanterns;
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(380.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Lanterns");
@@ -252,7 +321,8 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::Text("GPU: scene %.3f ms, post %.3f ms", stats.sceneGpuMs, stats.postGpuMs);
         ImGui::Text("Draw calls: %d (+ ImGui)", stats.drawCalls);
         ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
-        ImGui::Text("Lanterns: %d simulated, %d drawn", lanterns.count, stats.lanternInstances);
+        ImGui::Text("Lanterns: %d simulated, %d drawn; flow arrows: %d", lanterns.count, stats.lanternInstances,
+                    stats.flowArrows);
         ImGui::Text("Sim: %d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs, lanterns.stepMs);
         ImGui::Text("Sim time: %.2f s  (%lld steps)", stats.simTime, stats.totalSteps);
         ImGui::Text("Framebuffer %dx%d  (window %dx%d)", stats.framebufferW, stats.framebufferH, stats.windowW,
@@ -281,6 +351,8 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         if (ImGui::Button("Reference shot (1)")) actions.referenceCamera = true;
         ImGui::SameLine();
         if (ImGui::Button("Orbit view")) actions.resetOrbitCamera = true;
+        ImGui::SameLine();
+        if (ImGui::Button("High view")) actions.highCamera = true;
         int mode = camera.mode() == gfx::CameraMode::Orbit ? 0 : 1;
         int newMode = mode;
         ImGui::RadioButton("Orbit", &newMode, 0);
@@ -296,9 +368,11 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         ImGui::Text("Yaw %.1f  Pitch %.1f deg", glm::degrees(camera.yaw()), glm::degrees(camera.pitch()));
     }
 
-    if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, waves, waveCheck, actions);
-    if (ImGui::CollapsingHeader("Flow")) drawFlow(params.flow);
-    if (ImGui::CollapsingHeader("Lantern physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, in.waves, in.waveCheck, actions);
+    if (ImGui::CollapsingHeader("Flow", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawFlow(params.flow, in.flow, lanterns, in.flowCheck, actions);
+    }
+    if (ImGui::CollapsingHeader("Lantern physics")) {
         drawLanternPhysics(params.lanternPhysics, params.lanterns, lanterns);
     }
     if (ImGui::CollapsingHeader("Lantern look")) drawLanternLook(params.lanternLook);
@@ -337,7 +411,7 @@ void DebugUI::draw(Params& params, const FrameStats& stats, const gfx::Camera& c
         if (ImGui::Button("Reload shaders (F5)")) actions.reloadShaders = true;
         ImGui::SameLine();
         if (ImGui::Button("Screenshot (F12)")) actions.saveScreenshot = true;
-        if (!shaderStatus.empty()) ImGui::TextWrapped("%s", shaderStatus.c_str());
+        if (!in.shaderStatus.empty()) ImGui::TextWrapped("%s", in.shaderStatus.c_str());
     }
 
     ImGui::End();

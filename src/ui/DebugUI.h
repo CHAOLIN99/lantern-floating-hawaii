@@ -9,12 +9,14 @@ namespace gfx {
 class Camera;
 }
 namespace sim {
+class FlowField;
 class WaveModel;
 struct LanternStats;
 } // namespace sim
 namespace render {
+struct FlowCheckResult;
 struct WaveCheckResult;
-}
+} // namespace render
 
 struct FrameStats {
     static constexpr int kHistory = 120;
@@ -31,6 +33,7 @@ struct FrameStats {
     int waterVertices = 0;
     int waterTriangles = 0;
     int lanternInstances = 0;
+    int flowArrows = 0;
     int framebufferW = 0, framebufferH = 0;
     int windowW = 0, windowH = 0;
     std::array<float, kHistory> frameMsHistory{};
@@ -47,16 +50,28 @@ struct UiActions {
     bool reloadShaders = false;
     bool referenceCamera = false;
     bool resetOrbitCamera = false;
+    bool highCamera = false;
     bool toggleCameraMode = false;
     bool saveScreenshot = false;
     bool runWaveCheck = false;
     bool clearWaveCheck = false;
+    bool runFlowCheck = false;
     bool respawnLanterns = false;
+};
+
+// Read-only state the panel displays.
+struct UiInputs {
+    const FrameStats& stats;
+    const gfx::Camera& camera;
+    const sim::WaveModel& waves;
+    const sim::FlowField& flow;
+    const sim::LanternStats& lanterns;
+    const render::WaveCheckResult& waveCheck;
+    const render::FlowCheckResult& flowCheck;
+    const std::string& shaderStatus;
 };
 
 class DebugUI {
 public:
-    void draw(Params& params, const FrameStats& stats, const gfx::Camera& camera, const sim::WaveModel& waves,
-              const render::WaveCheckResult& waveCheck, const sim::LanternStats& lanterns,
-              const std::string& shaderStatus, UiActions& actions);
+    void draw(Params& params, const UiInputs& in, UiActions& actions);
 };

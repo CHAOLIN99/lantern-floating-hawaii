@@ -1,6 +1,8 @@
-// Hash and value-noise helpers (GPU only for now: sky clouds, city-light flicker, dithering).
-// The shoreline's CPU-side 1D noise in src/render/ShorelineRenderer.cpp uses the same value-noise
-// construction (hash per integer lattice point, smoothstep interpolation) but is not required to match.
+// Hash and noise helpers.
+// - Value noise / fbm: GPU only (sky clouds, city-light flicker, dithering, paper fibre). The
+//   shoreline's CPU-side 1D noise in src/render/ShorelineRenderer.cpp uses the same value-noise
+//   construction (hash per integer lattice point, smoothstep interpolation) but is not required to match.
+// - simplex3 (flow field): CPU twin in src/sim/Noise.cpp. It must match exactly; change both together.
 
 #define NOISE_FBM_OCTAVES 5
 #define NOISE_FBM_GAIN 0.5
@@ -56,4 +58,57 @@ float fbm2(vec2 p, float footprint) {
         footprint *= 2.0;
     }
     return sum * NOISE_FBM_NORM;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 3D simplex noise with analytic gradient. CPU twin: sim::simplex3 in src/sim/Noise.cpp.
+
+#define SIMPLEX_SKEW (1.0 / 3.0)   // kSkew
+#define SIMPLEX_UNSKEW (1.0 / 6.0) // kUnskew
+#define SIMPLEX_RADIUS2 0.5        // kRadius2
+#define SIMPLEX_VALUE_SCALE 76.0   // kValueScale
+
+const vec3 SIMPLEX_GRADIENTS[12] = vec3[12](
+    vec3(1, 1, 0), vec3(-1, 1, 0), vec3(1, -1, 0), vec3(-1, -1, 0), vec3(1, 0, 1), vec3(-1, 0, 1),
+    vec3(1, 0, -1), vec3(-1, 0, -1), vec3(0, 1, 1), vec3(0, -1, 1), vec3(0, 1, -1), vec3(0, -1, -1));
+
+// sim::hashU32 (lowbias32).
+uint hashU32(uint x) {
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+// latticeHash
+uint simplexLatticeHash(vec3 cell, uint seed) {
+    uvec3 i = uvec3(ivec3(cell));
+    return hashU32(i.x + hashU32(i.y + hashU32(i.z + seed)));
+}
+
+// sim::simplex3. Returns (value, gradient).
+vec4 simplex3(vec3 p, uint seed) {
+    vec3 cell = floor(p + (p.x + p.y + p.z) * SIMPLEX_SKEW);
+    vec3 x0 = p - cell + (cell.x + cell.y + cell.z) * SIMPLEX_UNSKEW;
+    vec3 g = step(x0.yzx, x0.xyz);
+    vec3 l = 1.0 - g;
+    vec3 corners[4] = vec3[4](vec3(0.0), min(g, l.zxy), max(g, l.zxy), vec3(1.0));
+
+    float value = 0.0;
+    vec3 grad = vec3(0.0);
+    for (int c = 0; c < 4; ++c) {
+        vec3 d = x0 - corners[c] + float(c) * SIMPLEX_UNSKEW;
+        float t = SIMPLEX_RADIUS2 - dot(d, d);
+        if (t <= 0.0) continue;
+        vec3 gr = SIMPLEX_GRADIENTS[simplexLatticeHash(cell + corners[c], seed) % 12u];
+        float gd = dot(gr, d);
+        float t2 = t * t;
+        float t3 = t2 * t;
+        float t4 = t2 * t2;
+        value += t4 * gd;
+        grad += t4 * gr - 8.0 * t3 * gd * d;
+    }
+    return vec4(value, grad) * SIMPLEX_VALUE_SCALE;
 }

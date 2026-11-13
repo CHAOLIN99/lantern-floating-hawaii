@@ -502,3 +502,150 @@ overlap left after any step. The bands held 66 / 143 / 291 lanterns.
   distance band stays within about ±15 % of its starting value over 600 s, so the foreground doesn't
   empty. ✔
 - `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔
+
+## M4 — Flow field (2026-11-12)
+
+### What was done
+- **3D simplex noise with derivatives** (`src/sim/Noise.*` ↔ `simplex3` in `shaders/common/noise.glsl`; each
+  names its twin). `simplex3(p, seed)` returns the value, the analytic gradient, and the analytic XY
+  Laplacian ∂²/∂x² + ∂²/∂y² (CPU only, for the vorticity). Lattice corners are hashed with the same 32-bit
+  integer hash on both sides (`hashU32`, lowbias32), so CPU and GLSL pick identical gradients; the 12
+  cube-edge gradients and all constants are shared `#define`s / `constexpr`s.
+- **`sim::FlowField`** (`src/sim/FlowField.*` ↔ `shaders/common/flow.glsl`) implements §5.2:
+  u = U_drift + s′·curl ψ(x·f, t·τ) + u_stokes with curl = (∂ψ/∂z, −∂ψ/∂x). The XZ position maps to the
+  noise's XY and time to its Z. Defaults: drift 0.15 m/s, f = 0.05 /m, s = 0.25 m/s, τ = 0.05, seed 1.
+  - Stokes drift: Σ ωᵢ kᵢ Aᵢ² Dᵢ over the current wave set, times a UI multiplier (default 1). It is
+    recomputed whenever the waves change. Default: (0.0228, −0.0946) = 0.097 m/s at 14° (the waves'
+    mean direction), giving a uniform current of 0.2456 m/s.
+  - Vorticity ω_y = s′·f·∇²ψ, evaluated analytically (same sample as the velocity).
+  - `configure()` is called whenever the waves are regenerated, so the CPU current and the GPU uniforms
+    always use the same values.
+- **Lantern drift and spin** (`LanternSim`):
+  - Drift step: `velXZ += (u(x, t) + wander − velXZ)·drag·dt`, with u sampled at each lantern.
+  - Yaw (§5.4 step 4): a new `yawRate` relaxes toward `yawSpin · ω` at rate `yawDamping` (defaults 0.5 and
+    0.5 /s), and `yaw` integrates it. New lanterns spawn with the local flow velocity and spin, so nothing
+    jerks after a fade-in.
+- **Clumping metric**: every 12 steps (0.1 s) `LanternSim` computes the mean nearest-neighbour distance
+  (brute force O(n²), included in the measured step time), for all lanterns and for those < 80 m ahead.
+  The first value after a count change or "Respawn all" is the baseline. Stats keep the current ratio, its
+  running min and max, and a 1 s history (3 min window).
+- **Debug views** (`render/FlowDebug.*`, `render/LanternTrails.*`):
+  - **Flow arrows** (`flow_arrows.vert` + `debug_lines.frag`): an attribute-less instanced grid of arrows
+    (default 2.5 m spacing over ±50 m → 1681 arrows) centered ahead of the camera and snapped to the
+    spacing. The **vertex shader evaluates the current with the GLSL noise**, so the arrows show the GPU
+    twin. Each arrow points along u, is as long as the distance travelled in 4 s, and is colored by
+    speed. The shaft is split into 6 segments that each follow the Gerstner surface, so wave crests don't
+    cut it. The arrows fade with distance.
+  - **CPU vs GPU flow check** (`flow_check.frag`, panel button, CLI `--flow-check`): 256 random points
+    within ±300 m are evaluated in a fragment shader into an RG32F target, read back, and compared with
+    `FlowField::velocity`. The tolerance is 1e-4 m/s; `--flow-check` exits with code 4 on failure.
+  - **Lantern trails**: each lantern's position every 0.5 s of sim time over the last 40 s, drawn as
+    fading lines; the trail resets when the lantern respawns. Useful from the new high camera.
+- **High camera** (`--camera high`, panel "High view"): orbit camera 75 m from a point 35 m ahead, pitch
+  −65°, to look at the eddies from above.
+- **UI**: the Flow section is open by default. It has all the flow parameters (drift, direction, swirl
+  strength, frequency, time scale, seed, Stokes multiplier); readouts for the Stokes vector, uniform
+  current, lantern swirl speed, and yaw rates; the arrows and trails toggles with their settings; the
+  **spacing readout** (current mean NN distance vs. start, ratio min/max, green within ±20 % and red
+  outside, and a plot of the ratio over time); and the flow check. Lantern physics gained yaw spin and
+  yaw damping and now starts collapsed. Performance shows the arrow count.
+- **CLI**: `--camera high`, `--flow-check`, `--flow-arrows`, `--trails`, `--seed <N>` (lantern seed).
+  Screenshot runs print new `[Flow]` and `[Spacing]` lines (and `[FlowCheck]` with `--flow-check`).
+
+### Decisions
+- **Curl strength is an rms speed.** Raw simplex noise (value scale 76, kernel radius² 0.5) has
+  rms |∇ψ| ≈ 2.45 per unit noise coordinate, measured over 10⁶ samples. `FlowField` divides by that
+  (`kCurlRms`), so s = 0.25 m/s really is the rms swirl speed. Without it, the plan's s would give ~0.6 m/s
+  of swirl, 4× the drift, and lanterns would loop backwards. The measured lantern |v − uniform| rms is
+  0.234–0.25 m/s.
+- **Kernel radius² 0.5** (not 0.6): with 0.6 the kernels reach past the simplex and the gradient jumps at
+  cell faces. The harness confirmed continuity and that analytic and finite-difference gradients and
+  Laplacians agree.
+- **Integer hash instead of the usual mod-289 permutation polynomial**: the float permutation loses
+  precision in GLSL far from the origin, and the integer hash gives bit-identical lattice choices on CPU and
+  GPU. The flow check measures a max error of 1.2e-6 m/s (float rounding).
+- **Stokes multiplier default 1** (as the plan says). It raises the overall drift from 0.15 to 0.25 m/s and
+  turns it 14° toward the waves' direction. The lanterns still read as slow; if this is too fast, lower the
+  multiplier or the drift.
+- **Respawn scheme adapted to the faster, swirling current** (the M3 scheme assumed 0.15 m/s straight ahead):
+  - The respawn plan uses the uniform current's component along the strip (0.25 m/s) instead of the drift
+    setting, so d\* and the entry rate match the real inflow.
+  - The initial placement now includes the entry zone (it was missing in M3, so the near band started
+    too full and then thinned).
+  - The lateral width in the inflow region (closer than d\*) is constant, the wedge width at the midpoint
+    between the near limit and d\*. In M3 the wedge widened from the camera, so a narrow entry stream
+    spread over a wide area and the near NN distance grew.
+  - A lantern that leaves the strip **sideways** (which swirl now causes) respawns at the same distance
+    instead of being re-placed by the global profile. Otherwise side exits from the far water slowly moved
+    lanterns toward the camera.
+- **Clumping check uses all lanterns**, because the acceptance criterion is about the eddies clumping
+  lanterns together. The < 80 m value is shown as a second readout: it also reacts to the respawn scheme's
+  near-camera density, which has nothing to do with the swirl (see the control runs below).
+- **Arrows on the GPU**: the arrows are where the GLSL twin is visible, as the plan asks. The CPU twin
+  drives the lanterns, and the flow check compares the two numerically.
+- **Yaw as relaxation, not direct integration of ω**: `yawRate` follows `yawSpin · ω` with time constant
+  1/yawDamping = 2 s ("plus damping" in §11). This keeps spawns and eddy edges smooth. Measured yaw rates:
+  mean ~2 °/s, max ~7 °/s.
+- Shader constants (arrow segments, head size, lift, colors, simplex constants) are `#define`s in the
+  shaders or `common/`. Everything the user might tune is in `Params::Flow` / `Params::LanternPhysics`.
+
+### Deviations / known limits
+- **Eddies are gentle, not closed loops.** With τ = 0.05 the noise pattern changes over ~10–20 s, and the
+  uniform current (0.25 m/s) is about as fast as the swirl, so lanterns weave and slowly turn rather than
+  circling. This fits "swirl in gentle eddies while drifting overall"; turning the drift and Stokes down in
+  the panel gives visible loops.
+- **The near-band (< 80 m) spacing drifts down over minutes** (ratio min 0.74–0.93 at 2 min, 0.70–0.87 at
+  10 min, seeds 1–3). Control runs show it is not caused by the swirl: with the curl off it drops to
+  0.68–0.74 too, and with the M3 flow to 0.83–0.84. The cause is the faster drift with the M3
+  "entry zone + wedge" respawn scheme. The all-lantern metric, which the acceptance check uses, stays
+  within ±20 %. The lantern-count bands only move slightly (seed 1: 44/52/104 → 36/59/105 after 600 s).
+- The flow arrows draw over the lantern paper, because the paper doesn't write depth.
+- F5 reload of the new shaders was not exercised interactively. They go through the same
+  `Shader::reload()` path as the others.
+- The GPU timer keeps switching between a fast and a slow clock state between runs (post-processing, which
+  is the same work in every run, measures 0.07–0.13 ms or 1.1–1.2 ms). Every run with arrows or trails on
+  landed in the slow state, including trails alone, which only add a few thousand line vertices. Their
+  real GPU cost could therefore not be isolated, so the table gives CPU frame times for those runs.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, reference camera, 1280×720 framebuffer)
+| Run (`--frames 1200 --window 640x360 --no-ui`) | Avg frame time | FPS | GPU scene | GPU post | Lantern step |
+|---|---|---|---|---|---|
+| default (200 lanterns), warm | 3.11–3.12 ms | ~320 | 1.61 ms | 0.10 ms | 0.22 ms |
+| `--lanterns 500`, warm | 3.95–3.97 ms | ~253 | 1.75 ms | 0.07–0.13 ms | 0.65–0.72 ms |
+| `--flow-arrows --trails` (slow state) | 4.85–12.1 ms | 83–206 | 6.8–7.1 ms | 1.12–1.16 ms | 0.44–1.1 ms |
+| `--lanterns 500 --flow-arrows --trails` (slow state) | 7.1–7.6 ms | 132–141 | 7.8–7.9 ms | 1.13–1.17 ms | 1.46–1.60 ms |
+
+Compared with M3 (3.12–3.21 ms, step 0.19 ms), the curl-noise current and the spacing metric together cost
+about 0.03 ms per step for 200 lanterns. Default frame cost is
+unchanged (16 draw calls). Arrows and trails add one draw call each.
+
+Flow check (`--flow-check`): PASS on every run, CPU vs GPU max 1.2e-6 m/s (Release) and 7.1e-7 m/s (Debug),
+max sampled speed ~0.76 m/s. The wave check still passes (CPU vs GPU ~7–8e-7 m, mesh max 8.0–9.6 mm).
+
+Spacing over time (mean nearest-neighbour distance ratio to its start, min–max over the run, 200 lanterns,
+reference camera; the sim is deterministic):
+| Seed | All, 2 min | All, 10 min | < 80 m, 2 min | < 80 m, 10 min (min) |
+|---|---|---|---|---|
+| 1 | 0.884–1.000 | 0.848–1.000 | 0.775–1.059 | 0.747 |
+| 2 | 0.905–1.036 | 0.859–1.036 | 0.737–1.015 | 0.704 |
+| 3 | 0.937–1.147 | 0.856–1.147 | 0.933–1.139 | 0.872 |
+
+Control runs at 2 min: curl off: all 0.883–1.019 (seed 1) and 0.923–1.033 (seed 2), near min 0.735 and
+0.680. M3 flow (no curl, no Stokes): all 0.937–1.031 and 0.969–1.104, near min 0.832 and 0.843. Adding the
+swirl doesn't make the spacing worse than the plain current.
+
+Collisions: 0 overlapping pairs after every step in every run (e.g. 10,352 contact pair-steps in 120 s).
+
+### Acceptance check (M4)
+- Clean Release build (`--clean-first`): **0 warnings, 0 errors**. The Debug build reported no warnings in
+  our code and no GL errors with `GL_CHECK` active, and both checks passed there. ✔
+- Curl-noise current + Stokes drift: `FlowField` (CPU) and `flow.glsl` (GPU) use the same noise; the flow
+  check agrees to 1.2e-6 m/s. ✔
+- Flow-arrow debug view: `--flow-arrows` or Flow → Show arrows. See `docs/screenshots/m4.png` (reference
+  shot at 120 s with arrows and the panel showing the spacing readout) and `docs/screenshots/m4_high.png`
+  (high view at 120 s with arrows and 40 s trails). The trails weave with the arrows' eddies while the
+  whole field moves toward the horizon. ✔
+- Yaw spin from vorticity (yawSpin 0.5 with damping): mean ~2 °/s, max ~7 °/s. ✔
+- **No clumping**: the panel shows the mean nearest-neighbour distance. Over 2 minutes it stays within
+  0.88–1.15 of its start for seeds 1–3 (±20 % allowed), and within 0.85–1.15 even over 10 minutes. ✔
+- `--screenshot ... --frames N` exits with code 0; `--camera reference` selects the reference shot. ✔

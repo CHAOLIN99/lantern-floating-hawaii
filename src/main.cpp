@@ -11,12 +11,17 @@ void printUsage(const char* exe) {
     std::printf("Usage: %s [options]\n"
                 "  --screenshot <file.png>  render --frames frames, save the last one, and exit\n"
                 "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
-                "  --camera <reference|orbit>  start camera (default orbit)\n"
+                "  --camera <reference|orbit|high>  start camera (default orbit)\n"
                 "  --window <W>x<H>         window size in screen points (default 1280x720)\n"
                 "  --lanterns <N>           lantern count (default 200)\n"
+                "  --seed <N>               lantern seed (default 1)\n"
                 "  --no-ui                  start with the ImGui panel hidden (F1 toggles it)\n"
                 "  --wave-check             screenshot mode: run the CPU-vs-GPU wave check on the last\n"
                 "                           frame, print it, and exit with code 3 if it fails\n"
+                "  --flow-check             screenshot mode: run the CPU-vs-GPU flow check on the last\n"
+                "                           frame, print it, and exit with code 4 if it fails\n"
+                "  --flow-arrows            start with the flow arrows shown\n"
+                "  --trails                 start with the lantern trails shown\n"
                 "  --help                   show this message\n",
                 exe);
 }
@@ -53,9 +58,11 @@ int main(int argc, char** argv) {
         } else if (arg == "--camera" && hasValue) {
             const std::string cam = argv[++i];
             if (cam == "reference") {
-                opts.referenceCamera = true;
+                opts.camera = StartCamera::Reference;
             } else if (cam == "orbit") {
-                opts.referenceCamera = false;
+                opts.camera = StartCamera::Orbit;
+            } else if (cam == "high") {
+                opts.camera = StartCamera::High;
             } else {
                 std::fprintf(stderr, "Unknown camera '%s'\n", cam.c_str());
                 printUsage(argv[0]);
@@ -65,10 +72,18 @@ int main(int argc, char** argv) {
             ++i;
         } else if (arg == "--lanterns" && hasValue && parsePositiveInt(argv[i + 1], opts.lanternCount)) {
             ++i;
+        } else if (arg == "--seed" && hasValue && parsePositiveInt(argv[i + 1], opts.lanternSeed)) {
+            ++i;
         } else if (arg == "--no-ui") {
             opts.hideUi = true;
         } else if (arg == "--wave-check") {
             opts.waveCheck = true;
+        } else if (arg == "--flow-check") {
+            opts.flowCheck = true;
+        } else if (arg == "--flow-arrows") {
+            opts.flowArrows = true;
+        } else if (arg == "--trails") {
+            opts.trails = true;
         } else {
             std::fprintf(stderr, "Invalid argument '%s'\n", arg.c_str());
             printUsage(argv[0]);

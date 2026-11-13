@@ -78,14 +78,18 @@ add_executable(lanterns
     src/gfx/Screenshot.cpp
     src/render/DebugGridRenderer.cpp
     src/render/DebugLines.cpp
+    src/render/FlowDebug.cpp
     src/render/LanternRenderer.cpp
+    src/render/LanternTrails.cpp
     src/render/PostProcess.cpp
     src/render/Renderer.cpp
     src/render/ShorelineRenderer.cpp
     src/render/SkyRenderer.cpp
     src/render/WaterRenderer.cpp
     src/render/WaveCheck.cpp
+    src/sim/FlowField.cpp
     src/sim/LanternSim.cpp
+    src/sim/Noise.cpp
     src/sim/SpatialHash.cpp
     src/sim/WaveModel.cpp
     src/ui/DebugUI.cpp)
