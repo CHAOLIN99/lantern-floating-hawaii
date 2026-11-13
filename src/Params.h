@@ -218,14 +218,29 @@ struct Params {
         float glowSmoothing = 0.05f;   // s, time constant of the paper-glow follower
     } flicker;
 
+    // Distance LOD for fire, smoke, and far glow billboards (§6.4). Tier sizes are counts of the
+    // nearest lanterns; changing them blends over `blendTime` so nothing pops.
+    struct Lod {
+        int nearCount = 40; // full particle flame + smoke
+        int midCount = 80;  // reduced fire rate, bigger sprites, no smoke
+        // The rest are far: one flicker-scaled glow billboard inside the paper, no particles.
+        float blendTime = 0.5f; // s
+        float midSpawnRate = 15.0f; // particles/s per mid-tier lantern at flicker 1
+        float midSpriteScale = 1.8f; // mid-tier sprites are this times the near birth size
+        // Far-tier glow billboard (lantern sizes for diameter; HDR intensity).
+        float farGlowSize = 0.35f;
+        float farGlowIntensity = 2.2f;
+        glm::vec3 farGlowColor{4.0f, 2.6f, 0.9f};
+    } lod;
+
     // Candle fire (§6.2): CPU particles in lantern-local space, measured in lantern sizes (the paper
     // body's edge), so a flame keeps its shape on every lantern. Speeds are sizes/s, accelerations sizes/s^2.
+    // Which lanterns burn is decided by Params::Lod (near + mid tiers).
     struct Fire {
         bool enabled = true;
-        int maxLanterns = 500;   // the nearest this many lanterns burn a particle flame (M8 adds LOD tiers)
-        int capacity = 20000;    // particle pool size (changing it clears the pool)
+        int capacity = 20000;    // shared particle pool size (fire + smoke; changing it clears the pool)
         float flameSize = 1.0f;  // scales emitter speeds, forces, and sprite sizes together
-        float spawnRate = 60.0f; // particles/s per lantern at flicker 1
+        float spawnRate = 60.0f; // particles/s per near-tier lantern at flicker 1
         float lifeMin = 0.35f;   // s
         float lifeMax = 0.6f;
         float upSpeedMin = 0.25f; // initial rise speed
@@ -242,7 +257,6 @@ struct Params {
         float growth = 1.6f;       // peak size at mid-life, multiple of the birth size; then shrinks to 0
         float topFraction = 0.8f;  // above this fraction of the inner height particles age faster
         float topAgeRate = 4.0f;
-        float selectFade = 0.5f;   // s to ramp a lantern's flame in or out when it enters or leaves the set
 
         // Look.
         glm::vec3 color0{4.0f, 3.4f, 1.6f};  // life 0: white-yellow
@@ -256,6 +270,28 @@ struct Params {
         float softDistance = 0.02f; // m, soft-particle fade against the scene depth
         float minPixels = 1.5f;   // smaller sprites are enlarged to this diameter with their energy conserved
     } fire;
+
+    // Smoke wisps from the top of near-tier lanterns (§6.3). World-space particles so they trail
+    // behind drifting lanterns. Drawn with normal alpha blending, sorted back to front.
+    struct Smoke {
+        bool enabled = true;
+        float spawnRate = 4.0f; // /s × (1.3 − flicker); more smoke when the flame dips
+        float lifeMin = 2.0f;   // s
+        float lifeMax = 4.0f;
+        float riseSpeed = 0.15f; // m/s terminal rise
+        float drag = 0.8f;       // 1/s: relaxes velocity toward (wind.xz, riseSpeed)
+        float windStrength = 1.0f; // multiplier on the surface current's horizontal push
+        float turbulence = 0.25f;  // curl-noise acceleration, m/s^2
+        float turbulenceFrequency = 0.4f; // 1/m
+        float turbulenceSpeed = 0.15f;    // noise cells/s along Y
+        float size0 = 0.05f; // m, birth diameter
+        float size1 = 0.4f;  // m, end-of-life diameter
+        float maxAlpha = 0.08f;
+        glm::vec3 color{0.25f, 0.22f, 0.2f}; // warm grey lit from below
+        float softDistance = 0.08f; // m
+        float minPixels = 1.5f;
+        float stretch = 1.15f;
+    } smoke;
 
     // Distant shoreline ridge on the right with city lights at its base.
     struct Shore {

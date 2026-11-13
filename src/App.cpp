@@ -65,6 +65,7 @@ bool App::init() {
     if (options_.flowArrows) params_.flow.showArrows = true;
     if (options_.trails) params_.flow.showTrails = true;
     if (options_.noFire) params_.fire.enabled = false;
+    if (options_.noSmoke) params_.smoke.enabled = false;
     if (options_.noReflection) params_.reflection.enabled = false;
     if (options_.noRipples) params_.ripples.enabled = false;
     if (options_.lightCount >= 0) params_.lights.count = options_.lightCount;
@@ -207,14 +208,15 @@ int App::run() {
         glfwPollEvents();
         processInput(static_cast<float>(realDt));
         updateWaves();
-        // §8: collect the previous frame's ripple readback (one frame late), then lanterns + fire,
-        // then step the ripple field with this frame's lantern velocities and mouse splats.
+        // §8: collect the previous frame's ripple readback (one frame late), then lanterns + LOD +
+        // fire/smoke, then step the ripple field with this frame's lantern velocities and mouse splats.
         const bool waitReadback = capture;
         ripples_.collectReadback(params_.ripples, waitReadback);
         const glm::vec3 cam = camera_.position();
         lanterns_.sync(params_, waves_, flow_, ripples_.heights(), static_cast<float>(stats_.simTime),
                        glm::vec2(cam.x, cam.z));
-        fire_.sync(particles_, lanterns_, params_, cam);
+        lod_.sync(lanterns_, params_, cam);
+        fire_.sync(particles_, params_);
         if (capture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
         if (capture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
         if ((options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ && frame >= kPerfWarmupFrames) {
@@ -240,8 +242,8 @@ int App::run() {
         drawUi();
         if (capture && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
             const sim::LanternStats& ls = lanterns_.stats();
-            particleRun_.add(particles_.alive(), stats_.fireMs, stats_.particlePrepareMs, fire_.stats(),
-                             ls.flickerMin, ls.flickerMax);
+            particleRun_.add(particles_.alive(), stats_.fireMs, stats_.smokeMs, stats_.particlePrepareMs,
+                             fire_.stats(), smoke_.stats(), ls.flickerMin, ls.flickerMax);
         }
 
         ++frame;
@@ -316,16 +318,26 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
     const ParticleRunStats& pr = particleRun_;
     const fx::FireStats& fs = fire_.stats();
     const double runFrames = std::max(pr.frames, 1);
+    const fx::LodStats& lodS = lod_.stats();
+    std::printf("[LOD] near %d (target %d), mid %d (target %d), far %d (target %d); blend %.2f s; "
+                "fire sprites %d, smoke sprites %d, far glow %d\n",
+                lodS.nearCount, lodS.targetNear, lodS.midCount, lodS.targetMid, lodS.farCount, lodS.targetFar,
+                params_.lod.blendTime, rs.fireInstances, rs.smokeInstances, rs.farGlowInstances);
     std::printf("[Fire] %s; %d particles alive (capacity %d), over %d frames after the first 2 s min %d, mean %.0f, max %d; "
-                "%d lanterns burning, %d sprites drawn; emitted %lld, dropped %lld, contained (culled) %lld; "
+                "%d lanterns burning, %d fire sprites drawn; emitted %lld, dropped %lld, contained (culled) %lld; "
                 "fire sim %.3f ms/frame, sprite upload %.3f ms/frame\n",
                 params_.fire.enabled ? "on" : "off", particles_.alive(), particles_.capacity(), pr.frames,
-                pr.minAlive, pr.sumAlive / runFrames, pr.maxAlive, fs.burning, rs.particleInstances,
+                pr.minAlive, pr.sumAlive / runFrames, pr.maxAlive, fs.burning, rs.fireInstances,
                 particles_.emitted(), particles_.dropped(), particles_.culled(), pr.sumFireStepMs / runFrames,
                 pr.sumPrepareMs / runFrames);
     std::printf("[Fire] containment: max sprite reach over the run %.3f of the inner half-width, %.3f of the "
                 "paper top (<= 1 is inside)\n",
                 pr.maxReachSide, pr.maxReachTop);
+    const fx::SmokeStats& ss = smoke_.stats();
+    std::printf("[Smoke] %s; %d smoke alive now, over run min %d mean %.0f max %d; %d lanterns emitting; "
+                "sim %.3f ms/frame\n",
+                params_.smoke.enabled ? "on" : "off", ss.alive, pr.minSmoke, pr.sumSmoke / runFrames, pr.maxSmoke,
+                ss.emitting, pr.sumSmokeStepMs / runFrames);
     std::printf("[Flicker] now mean %.3f, min %.3f, max %.3f; over the run min %.3f, max %.3f; %d lanterns in a "
                 "gust now, %lld gusts so far\n",
                 ls.flickerMean, ls.flickerMin, ls.flickerMax, pr.flickerMin, pr.flickerMax, ls.gustsActive,
@@ -366,13 +378,17 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
     return exitCode;
 }
 
-void ParticleRunStats::add(int alive, double fireMs, double prepareMs, const fx::FireStats& fire, float fMin,
-                           float fMax) {
+void ParticleRunStats::add(int alive, double fireMs, double smokeMs, double prepareMs, const fx::FireStats& fire,
+                           const fx::SmokeStats& smoke, float fMin, float fMax) {
     minAlive = frames == 0 ? alive : std::min(minAlive, alive);
     maxAlive = std::max(maxAlive, alive);
     sumAlive += alive;
     sumFireStepMs += fireMs;
+    sumSmokeStepMs += smokeMs;
     sumPrepareMs += prepareMs;
+    minSmoke = frames == 0 ? smoke.alive : std::min(minSmoke, smoke.alive);
+    maxSmoke = std::max(maxSmoke, smoke.alive);
+    sumSmoke += smoke.alive;
     maxReachSide = std::max(maxReachSide, fire.maxReachSide);
     maxReachTop = std::max(maxReachTop, fire.maxReachTop);
     flickerMin = std::min(flickerMin, fMin);
@@ -478,6 +494,7 @@ void App::advanceSimulation(double frameDt) {
     stats_.substeps = 0;
     stats_.simMs = 0.0f;
     stats_.fireMs = 0.0f;
+    stats_.smokeMs = 0.0f;
     if (params_.scene.paused) return;
 
     accumulator_ += frameDt * static_cast<double>(params_.scene.timeScale);
@@ -496,9 +513,13 @@ void App::stepSimulation(double dt) {
     stats_.simTime += dt;
     ++stats_.totalSteps;
     const auto t = static_cast<float>(stats_.simTime);
-    lanterns_.step(params_, waves_, flow_, ripples_.heights(), t, static_cast<float>(dt));
-    fire_.step(particles_, lanterns_, params_, t, static_cast<float>(dt));
+    const float fdt = static_cast<float>(dt);
+    lod_.step(fdt, params_.lod);
+    lanterns_.step(params_, waves_, flow_, ripples_.heights(), t, fdt);
+    fire_.step(particles_, lanterns_, lod_, params_, t, fdt);
+    smoke_.step(particles_, lanterns_, lod_, flow_, params_, t, fdt);
     stats_.fireMs += fire_.stats().stepMs;
+    stats_.smokeMs += smoke_.stats().stepMs;
 }
 
 void App::updateFrameStats(double realDt) {
@@ -525,7 +546,7 @@ void App::render() {
     const glm::mat4 proj = camera_.projection();
     const render::RenderContext ctx{params_, waves_, flow_, lanterns_, particles_, ripples_, view, proj, proj * view,
                                     camera_.position(), static_cast<float>(stats_.simTime), fbW, fbH};
-    renderer_->render(ctx);
+    renderer_->render(ctx, lod_);
 
     const render::RenderStats& rs = renderer_->stats();
     stats_.reflectionGpuMs = rs.reflectionGpuMs;
@@ -540,9 +561,16 @@ void App::render() {
     stats_.lanternInstances = rs.lanternInstances;
     stats_.flowArrows = rs.flowArrows;
     stats_.particleInstances = rs.particleInstances;
+    stats_.fireInstances = rs.fireInstances;
+    stats_.smokeInstances = rs.smokeInstances;
+    stats_.farGlowInstances = rs.farGlowInstances;
     stats_.particlePrepareMs = rs.particlePrepareMs;
     stats_.particlesAlive = particles_.alive();
     stats_.particleCapacity = particles_.capacity();
+    stats_.lodNear = lod_.stats().nearCount;
+    stats_.lodMid = lod_.stats().midCount;
+    stats_.lodFar = lod_.stats().farCount;
+    stats_.smokeAlive = smoke_.stats().alive;
 }
 
 void App::drawUi() {
@@ -559,6 +587,8 @@ void App::drawUi() {
                           flow_,
                           lanterns_.stats(),
                           fire_.stats(),
+                          smoke_.stats(),
+                          lod_.stats(),
                           ripples_.stats(),
                           rippleCheck_,
                           renderer_->waveCheckResult(),

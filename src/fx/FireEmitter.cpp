@@ -20,13 +20,12 @@ namespace shape = sim::lantern_shape;
 
 constexpr float kTwoPi = 6.28318530718f;
 constexpr int kMaxCapacity = 200000;
-constexpr float kTurbulenceBase = 0.3f; // share of the turbulence at birth; it grows to 1 at the end of life
-constexpr float kPeakAge = 0.5f;        // life fraction where a sprite reaches its peak size
+constexpr float kTurbulenceBase = 0.3f;
+constexpr float kPeakAge = 0.5f;
 constexpr uint32_t kRandomSalt = 0x7f4a7c15u;
 
 using Clock = std::chrono::steady_clock;
 
-// Uniform point in the unit disk.
 glm::vec2 diskPoint(float u, float v) {
     const float r = std::sqrt(u);
     const float a = kTwoPi * v;
@@ -47,40 +46,12 @@ float FireEmitter::diameter(const Particle& p) {
 
 float FireEmitter::random01() { return sim::hash01(sim::hashU32(counter_++ ^ kRandomSalt)); }
 
-void FireEmitter::sync(ParticleSystem& particles, const sim::LanternSim& lanterns, const Params& params,
-                       glm::vec3 cameraPos) {
-    const Params::Fire& p = params.fire;
-    particles.setCapacity(std::clamp(p.capacity, 0, kMaxCapacity));
-
-    const std::vector<sim::Lantern>& ls = lanterns.lanterns();
-    state_.resize(ls.size());
-    order_.clear();
-    for (size_t i = 0; i < ls.size(); ++i) {
-        const glm::vec3 d = ls[i].pos - cameraPos;
-        order_.emplace_back(glm::dot(d, d), static_cast<int>(i));
-    }
-    const size_t burn = std::min(order_.size(), static_cast<size_t>(std::max(p.maxLanterns, 0)));
-    if (burn < order_.size()) {
-        std::nth_element(order_.begin(), order_.begin() + static_cast<std::ptrdiff_t>(burn), order_.end());
-    }
-    for (LanternState& s : state_) s.selected = false;
-    for (size_t k = 0; k < burn; ++k) state_[static_cast<size_t>(order_[k].second)].selected = true;
-
-    // The nearest fully visible lantern, whose flicker the panel plots.
-    stats_.nearestLantern = -1;
-    float best = 0.0f;
-    for (const auto& [d2, i] : order_) {
-        if (ls[static_cast<size_t>(i)].fade < 1.0f) continue;
-        if (stats_.nearestLantern < 0 || d2 < best) {
-            best = d2;
-            stats_.nearestLantern = i;
-        }
-    }
-    stats_.nearestDistance = std::sqrt(best);
+void FireEmitter::sync(ParticleSystem& particles, const Params& params) {
+    particles.setCapacity(std::clamp(params.fire.capacity, 0, kMaxCapacity));
 }
 
 void FireEmitter::emit(ParticleSystem& particles, int lantern, uint32_t lanternSeed, float flicker,
-                       const Params::Fire& p) {
+                       float spriteScale, const Params::Fire& p) {
     Particle* q = particles.emit();
     if (!q) return;
     const float s = p.flameSize;
@@ -89,7 +60,7 @@ void FireEmitter::emit(ParticleSystem& particles, int lantern, uint32_t lanternS
     q->pos = glm::vec3(offset.x, shape::kCandleHeight, offset.y);
     q->vel = glm::vec3(side.x, (p.upSpeedMin + (p.upSpeedMax - p.upSpeedMin) * random01()) * s, side.y);
     q->life = p.lifeMin + (p.lifeMax - p.lifeMin) * random01();
-    q->size0 = p.spriteSize * s * flicker * (0.8f + 0.4f * random01());
+    q->size0 = p.spriteSize * s * flicker * spriteScale * (0.8f + 0.4f * random01());
     q->size1 = q->size0 * p.growth;
     q->seed = sim::hashU32(counter_++);
     q->type = ParticleType::Fire;
@@ -97,17 +68,19 @@ void FireEmitter::emit(ParticleSystem& particles, int lantern, uint32_t lanternS
     q->ownerSeed = lanternSeed;
 }
 
-void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lanterns, const Params& params, float t,
-                       float dt) {
+void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lanterns, const LodManager& lod,
+                       const Params& params, float t, float dt) {
     const Clock::time_point start = Clock::now();
     const Params::Fire& p = params.fire;
+    const Params::Lod& lodP = params.lod;
     const std::vector<sim::Lantern>& ls = lanterns.lanterns();
+
     if (!p.enabled) {
-        particles.clear();
-        for (LanternState& s : state_) s = LanternState{};
+        particles.clearType(ParticleType::Fire);
+        state_.assign(ls.size(), LanternState{});
         stats_.burning = 0;
         stats_.maxReachSide = stats_.maxReachTop = 0.0f;
-        stats_.stepMs = 0.0f;
+        stats_.stepMs = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
         return;
     }
 
@@ -119,9 +92,6 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
         localUp_[i] = glm::conjugate(q) * glm::vec3(0.0f, 1.0f, 0.0f);
     }
 
-    // Emit at the wicks first, so new particles get integrated and containment-checked before they are
-    // drawn. The rate follows the flicker, the lantern's fade, and its selection weight.
-    const float weightStep = dt / std::max(p.selectFade, 1e-3f);
     stats_.burning = 0;
     for (size_t i = 0; i < ls.size(); ++i) {
         const sim::Lantern& l = ls[i];
@@ -129,23 +99,37 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
         if (st.seed != l.seed) {
             st = LanternState{};
             st.seed = l.seed;
-            st.weight = 1.0f; // a respawned lantern fades in through its own fade instead
         }
-        st.weight = st.selected ? std::min(st.weight + weightStep, 1.0f) : std::max(st.weight - weightStep, 0.0f);
-        if (st.weight <= 0.0f) {
+        const float nearW = lod.nearWeight(static_cast<int>(i));
+        const float midW = lod.midWeight(static_cast<int>(i));
+        const float fireW = nearW + midW;
+        if (fireW <= 1e-4f) {
             st.accumulator = 0.0f;
             continue;
         }
         ++stats_.burning;
-        const float f = l.flicker.value;
-        st.accumulator += p.spawnRate * f * l.fade * st.weight * dt;
+        const float rate = (nearW * p.spawnRate + midW * lodP.midSpawnRate) * l.flicker.value * l.fade;
+        const float spriteScale = 1.0f + midW * (lodP.midSpriteScale - 1.0f);
+        st.accumulator += rate * dt;
         while (st.accumulator >= 1.0f) {
             st.accumulator -= 1.0f;
-            emit(particles, static_cast<int>(i), l.seed, f, p);
+            emit(particles, static_cast<int>(i), l.seed, l.flicker.value, spriteScale, p);
         }
     }
 
-    // Move, age, and contain the live particles.
+    // Prefer a near-tier lantern for the flicker plot (highest near weight, then mid).
+    stats_.nearestLantern = -1;
+    float bestScore = -1.0f;
+    for (size_t i = 0; i < ls.size(); ++i) {
+        if (ls[i].fade < 1.0f) continue;
+        const float score = lod.nearWeight(static_cast<int>(i)) * 2.0f + lod.midWeight(static_cast<int>(i));
+        if (score > bestScore) {
+            bestScore = score;
+            stats_.nearestLantern = static_cast<int>(i);
+        }
+    }
+    stats_.nearestDistance = 0.0f;
+
     const float s = p.flameSize;
     const float freq = p.turbulenceFrequency;
     const float rise = t * p.turbulenceSpeed;
@@ -154,7 +138,7 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
     const float bottom = innerBottom();
     const float top = innerTop();
     const float topAgeY = bottom + p.topFraction * (top - bottom);
-    const float reachScale = 0.5f * std::max(p.stretch, 1.0f); // sprite radius bound from its diameter
+    const float reachScale = 0.5f * std::max(p.stretch, 1.0f);
     float reachSide = 0.0f, reachTop = 0.0f;
 
     auto forces = [&](const Particle& q) {
@@ -172,7 +156,7 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
     };
     auto keep = [&](const Particle& q) {
         if (q.owner < 0 || static_cast<size_t>(q.owner) >= ls.size()) return false;
-        if (ls[static_cast<size_t>(q.owner)].seed != q.ownerSeed) return false; // lantern was respawned
+        if (ls[static_cast<size_t>(q.owner)].seed != q.ownerSeed) return false;
         const float r = reachScale * diameter(q);
         const float side = std::max(std::fabs(q.pos.x), std::fabs(q.pos.z)) + r;
         if (side > halfWidth || q.pos.y - r < bottom || q.pos.y + r > top) return false;
@@ -180,12 +164,11 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
         reachTop = std::max(reachTop, (q.pos.y + r) / top);
         return true;
     };
-    // Particles whose lantern disappeared (count lowered) must not reach the forces callback.
     auto safeForces = [&](const Particle& q) {
         if (q.owner < 0 || static_cast<size_t>(q.owner) >= ls.size()) return ParticleForce{};
         return forces(q);
     };
-    particles.update(dt, safeForces, keep);
+    particles.update(dt, ParticleType::Fire, safeForces, keep);
 
     stats_.maxReachSide = reachSide;
     stats_.maxReachTop = reachTop;

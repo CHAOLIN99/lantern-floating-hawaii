@@ -3,7 +3,7 @@
 // Instanced camera-facing particle quads (ParticleRenderer).
 layout(location = 0) in vec2 aCorner;   // quad corner in [-1, 1]^2
 layout(location = 1) in vec4 iPosSize;  // xyz: world center, w: diameter (m)
-layout(location = 2) in vec4 iMisc;     // x: life fraction, y: alpha scale, z: max diameter (m), w: unused
+layout(location = 2) in vec4 iMisc;     // x: life fraction, y: alpha scale, z: max diameter (m), w: mode
 
 uniform mat4 uViewProj;
 uniform vec3 uCameraRight;
@@ -15,6 +15,7 @@ uniform float uStretch;
 out vec2 vUV;
 out float vLife;
 out float vAlpha;
+out float vMode;
 out vec3 vWorldPos;
 
 void main() {
@@ -32,5 +33,6 @@ void main() {
     vUV = aCorner;
     vLife = iMisc.x;
     vAlpha = iMisc.y / (grow * grow);
+    vMode = iMisc.w;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
 }

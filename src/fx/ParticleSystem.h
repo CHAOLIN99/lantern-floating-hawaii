@@ -7,18 +7,18 @@
 
 namespace fx {
 
-enum class ParticleType : uint8_t { Fire = 0 };
+enum class ParticleType : uint8_t { Fire = 0, Smoke = 1 };
 
 struct Particle {
-    glm::vec3 pos{0.0f};  // fire: lantern-local, in lantern sizes
+    glm::vec3 pos{0.0f};  // fire: lantern-local (lantern sizes); smoke: world meters
     glm::vec3 vel{0.0f};
     float age = 0.0f;     // s
     float life = 1.0f;    // s
-    float size0 = 0.0f;   // sprite diameter at birth
-    float size1 = 0.0f;   // sprite diameter at its peak (mid-life)
+    float size0 = 0.0f;   // sprite diameter at birth (fire: lantern sizes; smoke: m)
+    float size1 = 0.0f;   // fire: peak diameter; smoke: end-of-life diameter
     uint32_t seed = 0;
     ParticleType type = ParticleType::Fire;
-    int32_t owner = -1;      // lantern index for lantern-local particles
+    int32_t owner = -1;      // lantern index (fire local space / smoke emitter id)
     uint32_t ownerSeed = 0;  // the owner's seed at emission; a different seed means it was respawned
 };
 
@@ -38,14 +38,19 @@ public:
     // A slot for a new particle, or nullptr when the pool is full (counted in dropped()).
     Particle* emit();
 
-    // One step: for every live particle, acceleration from `forces(p)`, semi-implicit Euler, aging,
-    // then removal when age >= life or `keep(p)` returns false (counted in culled()).
+    // One step for every live particle of `type`: acceleration from `forces(p)`, semi-implicit Euler,
+    // aging, then removal when age >= life or `keep(p)` returns false (counted in culled()). Other
+    // types are left alone so fire and smoke can share the pool with separate emitters.
     template <class Forces, class Keep>
-    void update(float dt, Forces&& forces, Keep&& keep) {
+    void update(float dt, ParticleType type, Forces&& forces, Keep&& keep) {
         size_t i = 0;
         while (i < alive_.size()) {
             const uint32_t slot = alive_[i];
             Particle& p = pool_[slot];
+            if (p.type != type) {
+                ++i;
+                continue;
+            }
             const ParticleForce f = forces(static_cast<const Particle&>(p));
             p.vel += f.accel * dt;
             p.pos += p.vel * dt;
@@ -61,6 +66,9 @@ public:
             ++i;
         }
     }
+
+    // Remove every live particle of `type` (counted as culled).
+    void clearType(ParticleType type);
 
     template <class Fn>
     void forEach(Fn&& fn) const {

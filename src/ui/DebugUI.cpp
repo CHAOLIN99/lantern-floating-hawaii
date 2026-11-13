@@ -1,6 +1,8 @@
 #include "ui/DebugUI.h"
 
 #include "fx/FireEmitter.h"
+#include "fx/LodManager.h"
+#include "fx/SmokeEmitter.h"
 #include "gfx/Camera.h"
 #include "render/FlowDebug.h"
 #include "render/LightManager.h"
@@ -308,12 +310,29 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Candle on wood", &l.candleOnWood, 0.0f, 3.0f);
 }
 
+void drawLod(Params::Lod& lod, const FrameStats& stats, const fx::LodStats& s) {
+    if (resetButton("lod")) lod = Params::Lod{};
+    ImGui::SliderInt("Near count", &lod.nearCount, 0, 200);
+    ImGui::SliderInt("Mid count", &lod.midCount, 0, 300);
+    ImGui::SliderFloat("Blend time", &lod.blendTime, 0.05f, 2.0f, "%.2f s");
+    ImGui::SliderFloat("Mid spawn rate", &lod.midSpawnRate, 0.0f, 60.0f, "%.0f /s x flicker");
+    ImGui::SliderFloat("Mid sprite scale", &lod.midSpriteScale, 1.0f, 3.0f, "%.2f x");
+    ImGui::SeparatorText("Far glow billboard");
+    ImGui::SliderFloat("Size", &lod.farGlowSize, 0.05f, 1.0f, "%.2f x lantern");
+    ImGui::SliderFloat("Intensity", &lod.farGlowIntensity, 0.0f, 8.0f);
+    hdrColor("Color", lod.farGlowColor);
+    ImGui::SeparatorText("Readout");
+    ImGui::Text("Active: near %d, mid %d, far %d (targets %d / %d / %d)", s.nearCount, s.midCount, s.farCount,
+                s.targetNear, s.targetMid, s.targetFar);
+    ImGui::Text("Sprites: fire %d, smoke %d, far glow %d", stats.fireInstances, stats.smokeInstances,
+                stats.farGlowInstances);
+}
+
 void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fire) {
     if (resetButton("fire")) f = Params::Fire{};
     ImGui::Checkbox("Enabled", &f.enabled);
-    ImGui::SliderInt("Burning lanterns", &f.maxLanterns, 0, 500);
     ImGui::SliderFloat("Flame size", &f.flameSize, 0.25f, 2.0f);
-    ImGui::SliderFloat("Spawn rate", &f.spawnRate, 0.0f, 200.0f, "%.0f /s x flicker");
+    ImGui::SliderFloat("Spawn rate", &f.spawnRate, 0.0f, 200.0f, "%.0f /s x flicker (near)");
     ImGui::SliderFloat("Life min", &f.lifeMin, 0.05f, 2.0f, "%.2f s");
     ImGui::SliderFloat("Life max", &f.lifeMax, 0.05f, 2.0f, "%.2f s");
     ImGui::SliderFloat("Turbulence", &f.turbulence, 0.0f, 5.0f, "%.2f sizes/s^2");
@@ -332,7 +351,6 @@ void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fir
         ImGui::SliderFloat("Growth", &f.growth, 1.0f, 3.0f, "%.2f x at mid-life");
         ImGui::SliderFloat("Top fraction", &f.topFraction, 0.3f, 1.0f, "%.2f of inner height");
         ImGui::SliderFloat("Top age rate", &f.topAgeRate, 1.0f, 10.0f);
-        ImGui::SliderFloat("Selection fade", &f.selectFade, 0.05f, 3.0f, "%.2f s");
         ImGui::TreePop();
     }
     if (ImGui::TreeNode("Color over life")) {
@@ -353,14 +371,43 @@ void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fir
     f.stop2 = std::max(f.stop2, f.stop1 + 0.01f);
 
     ImGui::SeparatorText("Readout");
-    ImGui::Text("Particles: %d alive / %d, %d sprites drawn", stats.particlesAlive, stats.particleCapacity,
-                stats.particleInstances);
+    ImGui::Text("Pool: %d alive / %d; fire sprites %d", stats.particlesAlive, stats.particleCapacity,
+                stats.fireInstances);
     ImGui::Text("%d lanterns burning; fire sim %.3f ms/frame, upload %.3f ms", fire.burning, stats.fireMs,
                 stats.particlePrepareMs);
     const bool inside = fire.maxReachSide <= 1.0f && fire.maxReachTop <= 1.0f;
     ImGui::TextColored(inside ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
                        "Sprite reach: %.2f of inner half-width, %.2f of paper top", fire.maxReachSide,
                        fire.maxReachTop);
+}
+
+void drawSmoke(Params::Smoke& s, const FrameStats& stats, const fx::SmokeStats& smoke) {
+    if (resetButton("smoke")) s = Params::Smoke{};
+    ImGui::Checkbox("Enabled", &s.enabled);
+    ImGui::SliderFloat("Spawn rate", &s.spawnRate, 0.0f, 20.0f, "%.1f /s x (1.3-f)");
+    ImGui::SliderFloat("Life min", &s.lifeMin, 0.5f, 8.0f, "%.2f s");
+    ImGui::SliderFloat("Life max", &s.lifeMax, 0.5f, 8.0f, "%.2f s");
+    ImGui::SliderFloat("Rise speed", &s.riseSpeed, 0.0f, 1.0f, "%.2f m/s");
+    ImGui::SliderFloat("Drag", &s.drag, 0.0f, 5.0f, "%.2f 1/s");
+    ImGui::SliderFloat("Wind strength", &s.windStrength, 0.0f, 3.0f);
+    ImGui::SliderFloat("Turbulence", &s.turbulence, 0.0f, 2.0f, "%.2f m/s^2");
+    ImGui::SliderFloat("Size at birth", &s.size0, 0.01f, 0.3f, "%.3f m");
+    ImGui::SliderFloat("Size at end", &s.size1, 0.05f, 1.0f, "%.3f m");
+    ImGui::SliderFloat("Max alpha", &s.maxAlpha, 0.0f, 0.4f, "%.3f");
+    hdrColor("Color", s.color);
+    if (ImGui::TreeNode("Motion detail")) {
+        ImGui::SliderFloat("Turbulence frequency", &s.turbulenceFrequency, 0.05f, 2.0f, "%.2f /m");
+        ImGui::SliderFloat("Turbulence speed", &s.turbulenceSpeed, 0.0f, 1.0f, "%.2f cells/s");
+        ImGui::SliderFloat("Stretch", &s.stretch, 1.0f, 2.0f);
+        ImGui::SliderFloat("Soft distance", &s.softDistance, 0.0f, 0.3f, "%.3f m");
+        ImGui::SliderFloat("Min sprite size", &s.minPixels, 0.0f, 4.0f, "%.1f px @720p");
+        ImGui::TreePop();
+    }
+    s.lifeMax = std::max(s.lifeMax, s.lifeMin);
+    s.size1 = std::max(s.size1, s.size0);
+    ImGui::SeparatorText("Readout");
+    ImGui::Text("%d smoke alive, %d sprites, %d lanterns emitting; sim %.3f ms/frame", smoke.alive,
+                stats.smokeInstances, smoke.emitting, stats.smokeMs);
 }
 
 void drawFlicker(Params::Flicker& f, const sim::LanternStats& s, const fx::FireStats& fire) {
@@ -496,10 +543,12 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
         ImGui::Text("Lanterns: %d simulated, %d drawn; flow arrows: %d", lanterns.count, stats.lanternInstances,
                     stats.flowArrows);
-        ImGui::Text("Particles: %d alive / %d, %d drawn", stats.particlesAlive, stats.particleCapacity,
-                    stats.particleInstances);
+        ImGui::Text("LOD: near %d, mid %d, far %d", stats.lodNear, stats.lodMid, stats.lodFar);
+        ImGui::Text("Particles: %d alive / %d (fire %d, smoke %d, glow %d drawn)", stats.particlesAlive,
+                    stats.particleCapacity, stats.fireInstances, stats.smokeInstances, stats.farGlowInstances);
         ImGui::Text("Sim: %d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs, lanterns.stepMs);
-        ImGui::Text("Fire: sim %.3f ms/frame, sprite upload %.3f ms", stats.fireMs, stats.particlePrepareMs);
+        ImGui::Text("Fire: %.3f ms/frame, smoke: %.3f ms, sprite upload %.3f ms", stats.fireMs, stats.smokeMs,
+                    stats.particlePrepareMs);
         ImGui::Text("Sim time: %.2f s  (%lld steps)", stats.simTime, stats.totalSteps);
         ImGui::Text("Framebuffer %dx%d  (window %dx%d)", stats.framebufferW, stats.framebufferH, stats.windowW,
                     stats.windowH);
@@ -547,7 +596,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     }
 
     if (ImGui::CollapsingHeader("Waves")) drawWaves(params.waves, in.waves, in.waveCheck, actions);
-    if (ImGui::CollapsingHeader("Ripples", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Ripples")) {
         drawRipples(params.ripples, in.ripples, in.rippleCheck, in.rippleTexture, actions);
     }
     if (ImGui::CollapsingHeader("Reflection")) {
@@ -556,7 +605,15 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     if (ImGui::CollapsingHeader("Lantern lights")) {
         drawLights(params.lights, in.lights);
     }
-    if (ImGui::CollapsingHeader("Fire")) drawFire(params.fire, stats, in.fire);
+    if (ImGui::CollapsingHeader("LOD", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawLod(params.lod, stats, in.lod);
+    }
+    if (ImGui::CollapsingHeader("Fire", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawFire(params.fire, stats, in.fire);
+    }
+    if (ImGui::CollapsingHeader("Smoke", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawSmoke(params.smoke, stats, in.smoke);
+    }
     if (ImGui::CollapsingHeader("Flicker")) {
         drawFlicker(params.flicker, lanterns, in.fire);
     }

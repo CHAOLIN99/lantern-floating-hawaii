@@ -61,9 +61,21 @@
 },
 {
   "directory": "/Users/weichao/Desktop/Final project/build-debug",
+  "command": "/usr/bin/c++ -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR=\"\\\"/Users/weichao/Desktop/Final project/docs/screenshots\\\"\" -DSHADER_DIR=\"\\\"/Users/weichao/Desktop/Final project/shaders\\\"\" -I\"/Users/weichao/Desktop/Final project/src\" -I\"/Users/weichao/Desktop/Final project/external/glad/include\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src\" -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic -o CMakeFiles/lanterns.dir/src/fx/LodManager.cpp.o -c \"/Users/weichao/Desktop/Final project/src/fx/LodManager.cpp\"",
+  "file": "/Users/weichao/Desktop/Final project/src/fx/LodManager.cpp",
+  "output": "/Users/weichao/Desktop/Final project/build-debug/CMakeFiles/lanterns.dir/src/fx/LodManager.cpp.o"
+},
+{
+  "directory": "/Users/weichao/Desktop/Final project/build-debug",
   "command": "/usr/bin/c++ -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR=\"\\\"/Users/weichao/Desktop/Final project/docs/screenshots\\\"\" -DSHADER_DIR=\"\\\"/Users/weichao/Desktop/Final project/shaders\\\"\" -I\"/Users/weichao/Desktop/Final project/src\" -I\"/Users/weichao/Desktop/Final project/external/glad/include\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src\" -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic -o CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o -c \"/Users/weichao/Desktop/Final project/src/fx/ParticleSystem.cpp\"",
   "file": "/Users/weichao/Desktop/Final project/src/fx/ParticleSystem.cpp",
   "output": "/Users/weichao/Desktop/Final project/build-debug/CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o"
+},
+{
+  "directory": "/Users/weichao/Desktop/Final project/build-debug",
+  "command": "/usr/bin/c++ -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR=\"\\\"/Users/weichao/Desktop/Final project/docs/screenshots\\\"\" -DSHADER_DIR=\"\\\"/Users/weichao/Desktop/Final project/shaders\\\"\" -I\"/Users/weichao/Desktop/Final project/src\" -I\"/Users/weichao/Desktop/Final project/external/glad/include\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include\" -isystem \"/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src\" -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic -o CMakeFiles/lanterns.dir/src/fx/SmokeEmitter.cpp.o -c \"/Users/weichao/Desktop/Final project/src/fx/SmokeEmitter.cpp\"",
+  "file": "/Users/weichao/Desktop/Final project/src/fx/SmokeEmitter.cpp",
+  "output": "/Users/weichao/Desktop/Final project/build-debug/CMakeFiles/lanterns.dir/src/fx/SmokeEmitter.cpp.o"
 },
 {
   "directory": "/Users/weichao/Desktop/Final project/build-debug",

@@ -70,7 +70,9 @@ add_executable(lanterns
     src/main.cpp
     src/App.cpp
     src/fx/FireEmitter.cpp
+    src/fx/LodManager.cpp
     src/fx/ParticleSystem.cpp
+    src/fx/SmokeEmitter.cpp
     src/gfx/GLCheck.cpp
     src/gfx/Shader.cpp
     src/gfx/Mesh.cpp

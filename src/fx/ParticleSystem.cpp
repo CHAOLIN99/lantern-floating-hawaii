@@ -34,4 +34,19 @@ Particle* ParticleSystem::emit() {
     return &p;
 }
 
+void ParticleSystem::clearType(ParticleType type) {
+    size_t i = 0;
+    while (i < alive_.size()) {
+        const uint32_t slot = alive_[i];
+        if (pool_[slot].type != type) {
+            ++i;
+            continue;
+        }
+        ++culled_;
+        free_.push_back(slot);
+        alive_[i] = alive_.back();
+        alive_.pop_back();
+    }
+}
+
 } // namespace fx

@@ -1,5 +1,6 @@
 #include "render/Renderer.h"
 
+#include "fx/LodManager.h"
 #include "gfx/GLCheck.h"
 #include "sim/WaveModel.h"
 
@@ -27,7 +28,7 @@ bool Renderer::init(gfx::ShaderLibrary& shaders, const Params& params) {
     return ok;
 }
 
-void Renderer::render(const RenderContext& ctx) {
+void Renderer::render(const RenderContext& ctx, const fx::LodManager& lod) {
     if (ctx.fbWidth <= 0 || ctx.fbHeight <= 0) return; // minimized
     if (!hdr_.matches(ctx.fbWidth, ctx.fbHeight)) {
         if (!hdr_.create(ctx.fbWidth, ctx.fbHeight, GL_RGBA16F, true)) return;
@@ -37,6 +38,7 @@ void Renderer::render(const RenderContext& ctx) {
     water_.uploadWaves(ctx.waves.makeBlock(ctx.time));
     lights_.update(ctx);
     lanterns_.prepare(ctx);
+    particles_.prepare(ctx, lod);
 
     int draws = 0;
     GLuint reflectionTex = 0;
@@ -69,16 +71,20 @@ void Renderer::render(const RenderContext& ctx) {
     }
     draws += lanterns_.drawSolid(ctx);
     draws += shore_.drawLights(ctx);
-    // Fire (§8 step 5e) goes between the lanterns' far and near paper walls, so each flame shows
-    // softly through the paper in front of it. The soft-particle fade samples a copy of the depth so
-    // far (the scene FBO's own depth texture is still attached for the depth test).
+    // §8: paper far → fire → far glow → paper near → smoke. Soft particles sample a depth copy.
     draws += lanterns_.drawPaper(ctx, LanternRenderer::PaperSide::Far);
-    particles_.prepare(ctx);
-    if (particles_.instanceCount() > 0) {
-        copyDepth(ctx);
-        draws += particles_.drawFire(ctx, depthCopy_.depthTexture());
-    }
+    const bool needDepth =
+        particles_.fireCount() > 0 || particles_.farGlowCount() > 0 || particles_.smokeCount() > 0;
+    if (needDepth) copyDepth(ctx);
+    const GLuint depth = depthCopy_.depthTexture();
+    draws += particles_.drawFire(ctx, depth);
+    draws += particles_.drawFarGlow(ctx, depth);
     draws += lanterns_.drawPaper(ctx, LanternRenderer::PaperSide::Near);
+    // Smoke after the near paper so wisps rising from the top opening stay visible.
+    if (particles_.smokeCount() > 0) {
+        copyDepth(ctx); // include near paper in the soft-particle depth
+        draws += particles_.drawSmoke(ctx, depthCopy_.depthTexture());
+    }
     if (ctx.params.rendering.showGrid) draws += grid_.draw(ctx);
 
     lines_.clear();
@@ -105,6 +111,9 @@ void Renderer::render(const RenderContext& ctx) {
     stats_.waterVertices = water_.vertexCount();
     stats_.waterTriangles = water_.triangleCount();
     stats_.lanternInstances = lanterns_.instanceCount();
+    stats_.fireInstances = particles_.fireCount();
+    stats_.smokeInstances = particles_.smokeCount();
+    stats_.farGlowInstances = particles_.farGlowCount();
     stats_.particleInstances = particles_.instanceCount();
     stats_.particlePrepareMs = particles_.prepareMs();
     stats_.reflectionWidth = ctx.params.reflection.enabled ? reflection_.width() : 0;
@@ -112,8 +121,8 @@ void Renderer::render(const RenderContext& ctx) {
 }
 
 // §8 step 4: the scene above the water seen by the mirrored camera. The sky is left out (the water
-// reflects the analytic sky wherever this target is uncovered), and so are the fire particles: the
-// paper glow carries the lanterns' reflection.
+// reflects the analytic sky wherever this target is uncovered). Fire and smoke are left out (§7.3);
+// far-tier glow billboards are included so distant lanterns still streak.
 int Renderer::renderReflection(const RenderContext& ctx) {
     const RenderContext mirrored = reflection_.begin(ctx);
     int draws = 0;
@@ -121,6 +130,8 @@ int Renderer::renderReflection(const RenderContext& ctx) {
     draws += lanterns_.drawSolid(mirrored);
     draws += shore_.drawLights(mirrored);
     draws += lanterns_.drawPaper(mirrored, LanternRenderer::PaperSide::Far);
+    // Far-tier glow in the reflection (no soft-particle fade: reflection depth is still attached).
+    draws += particles_.drawFarGlow(mirrored, 0, 0.0f);
     draws += lanterns_.drawPaper(mirrored, LanternRenderer::PaperSide::Near);
     draws += reflection_.end(ctx.params.reflection, fullscreen_);
     return draws;

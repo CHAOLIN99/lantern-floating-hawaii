@@ -24,6 +24,7 @@ void printUsage(const char* exe) {
                 "  --flow-arrows            start with the flow arrows shown\n"
                 "  --trails                 start with the lantern trails shown\n"
                 "  --no-fire                start with the fire particles off\n"
+                "  --no-smoke               start with the smoke wisps off\n"
                 "  --no-reflection          start with the planar reflection off (water reflects the sky only)\n"
                 "  --no-ripples             start with the ripple height field off\n"
                 "  --splat                  screenshot mode: drop a mouse-sized ripple ahead of the camera once\n"
@@ -104,6 +105,8 @@ int main(int argc, char** argv) {
             opts.trails = true;
         } else if (arg == "--no-fire") {
             opts.noFire = true;
+        } else if (arg == "--no-smoke") {
+            opts.noSmoke = true;
         } else if (arg == "--no-reflection") {
             opts.noReflection = true;
         } else if (arg == "--no-ripples") {

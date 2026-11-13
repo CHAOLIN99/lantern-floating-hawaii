@@ -1,6 +1,9 @@
 // Particle sprites (src/render/ParticleRenderer.cpp; simulation in src/fx/).
 
 #define PARTICLE_BIRTH_FADE 0.06 // life fraction over which a new sprite fades in (no popping at the wick)
+#define PARTICLE_MODE_FIRE 0.0
+#define PARTICLE_MODE_SMOKE 1.0
+#define PARTICLE_MODE_GLOW 2.0
 
 // Fire color over life: four HDR stops at 0, stop1, stop2, and 1; alpha is 1 until stop2, then
 // fades to 0 at the end of life.

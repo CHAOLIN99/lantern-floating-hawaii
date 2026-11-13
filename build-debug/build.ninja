@@ -170,10 +170,30 @@ build CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o: CXX_COMPILER__lanterns_u
   OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/fx
   TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
 
+build CMakeFiles/lanterns.dir/src/fx/LodManager.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/fx/LodManager.cpp || cmake_object_order_depends_target_lanterns
+  CONFIG = Debug
+  DEFINES = -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR="\"/Users/weichao/Desktop/Final project/docs/screenshots\"" -DSHADER_DIR="\"/Users/weichao/Desktop/Final project/shaders\""
+  DEP_FILE = CMakeFiles/lanterns.dir/src/fx/LodManager.cpp.o.d
+  FLAGS = -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic
+  INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
+  OBJECT_DIR = CMakeFiles/lanterns.dir
+  OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/fx
+  TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
+
 build CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/fx/ParticleSystem.cpp || cmake_object_order_depends_target_lanterns
   CONFIG = Debug
   DEFINES = -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR="\"/Users/weichao/Desktop/Final project/docs/screenshots\"" -DSHADER_DIR="\"/Users/weichao/Desktop/Final project/shaders\""
   DEP_FILE = CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o.d
+  FLAGS = -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic
+  INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
+  OBJECT_DIR = CMakeFiles/lanterns.dir
+  OBJECT_FILE_DIR = CMakeFiles/lanterns.dir/src/fx
+  TARGET_SUPPORT_DIR = CMakeFiles/lanterns.dir
+
+build CMakeFiles/lanterns.dir/src/fx/SmokeEmitter.cpp.o: CXX_COMPILER__lanterns_unscanned_Debug /Users/weichao/Desktop/Final$ project/src/fx/SmokeEmitter.cpp || cmake_object_order_depends_target_lanterns
+  CONFIG = Debug
+  DEFINES = -DGLFW_INCLUDE_NONE -DSCREENSHOT_DIR="\"/Users/weichao/Desktop/Final project/docs/screenshots\"" -DSHADER_DIR="\"/Users/weichao/Desktop/Final project/shaders\""
+  DEP_FILE = CMakeFiles/lanterns.dir/src/fx/SmokeEmitter.cpp.o.d
   FLAGS = -g -std=c++17 -arch arm64 -Wall -Wextra -Wpedantic
   INCLUDES = -I"/Users/weichao/Desktop/Final project/src" -I"/Users/weichao/Desktop/Final project/external/glad/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glm-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/imgui-src/backends" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/glfw-src/include" -isystem "/Users/weichao/Desktop/Final project/build-debug/_deps/stb-src"
   OBJECT_DIR = CMakeFiles/lanterns.dir
@@ -478,7 +498,7 @@ build CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o: CXX_COMPILER__lanterns_unsca
 #############################################
 # Link the executable lanterns
 
-build lanterns: CXX_EXECUTABLE_LINKER__lanterns_Debug CMakeFiles/lanterns.dir/src/main.cpp.o CMakeFiles/lanterns.dir/src/App.cpp.o CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o CMakeFiles/lanterns.dir/src/gfx/GLCheck.cpp.o CMakeFiles/lanterns.dir/src/gfx/Shader.cpp.o CMakeFiles/lanterns.dir/src/gfx/Mesh.cpp.o CMakeFiles/lanterns.dir/src/gfx/Camera.cpp.o CMakeFiles/lanterns.dir/src/gfx/Framebuffer.cpp.o CMakeFiles/lanterns.dir/src/gfx/GpuTimer.cpp.o CMakeFiles/lanterns.dir/src/gfx/Screenshot.cpp.o CMakeFiles/lanterns.dir/src/render/DebugGridRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/DebugLines.cpp.o CMakeFiles/lanterns.dir/src/render/FlowDebug.cpp.o CMakeFiles/lanterns.dir/src/render/LanternRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/LanternTrails.cpp.o CMakeFiles/lanterns.dir/src/render/LightManager.cpp.o CMakeFiles/lanterns.dir/src/render/ParticleRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/PlanarReflection.cpp.o CMakeFiles/lanterns.dir/src/render/PostProcess.cpp.o CMakeFiles/lanterns.dir/src/render/Renderer.cpp.o CMakeFiles/lanterns.dir/src/render/ShorelineRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/SkyRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaterRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaveCheck.cpp.o CMakeFiles/lanterns.dir/src/sim/Flicker.cpp.o CMakeFiles/lanterns.dir/src/sim/FlowField.cpp.o CMakeFiles/lanterns.dir/src/sim/LanternSim.cpp.o CMakeFiles/lanterns.dir/src/sim/Noise.cpp.o CMakeFiles/lanterns.dir/src/sim/RippleSim.cpp.o CMakeFiles/lanterns.dir/src/sim/SpatialHash.cpp.o CMakeFiles/lanterns.dir/src/sim/WaveModel.cpp.o CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o | external/glad/libglad.a libimgui.a _deps/glfw-build/src/libglfw3.a || _deps/glfw-build/src/libglfw3.a external/glad/libglad.a libimgui.a
+build lanterns: CXX_EXECUTABLE_LINKER__lanterns_Debug CMakeFiles/lanterns.dir/src/main.cpp.o CMakeFiles/lanterns.dir/src/App.cpp.o CMakeFiles/lanterns.dir/src/fx/FireEmitter.cpp.o CMakeFiles/lanterns.dir/src/fx/LodManager.cpp.o CMakeFiles/lanterns.dir/src/fx/ParticleSystem.cpp.o CMakeFiles/lanterns.dir/src/fx/SmokeEmitter.cpp.o CMakeFiles/lanterns.dir/src/gfx/GLCheck.cpp.o CMakeFiles/lanterns.dir/src/gfx/Shader.cpp.o CMakeFiles/lanterns.dir/src/gfx/Mesh.cpp.o CMakeFiles/lanterns.dir/src/gfx/Camera.cpp.o CMakeFiles/lanterns.dir/src/gfx/Framebuffer.cpp.o CMakeFiles/lanterns.dir/src/gfx/GpuTimer.cpp.o CMakeFiles/lanterns.dir/src/gfx/Screenshot.cpp.o CMakeFiles/lanterns.dir/src/render/DebugGridRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/DebugLines.cpp.o CMakeFiles/lanterns.dir/src/render/FlowDebug.cpp.o CMakeFiles/lanterns.dir/src/render/LanternRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/LanternTrails.cpp.o CMakeFiles/lanterns.dir/src/render/LightManager.cpp.o CMakeFiles/lanterns.dir/src/render/ParticleRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/PlanarReflection.cpp.o CMakeFiles/lanterns.dir/src/render/PostProcess.cpp.o CMakeFiles/lanterns.dir/src/render/Renderer.cpp.o CMakeFiles/lanterns.dir/src/render/ShorelineRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/SkyRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaterRenderer.cpp.o CMakeFiles/lanterns.dir/src/render/WaveCheck.cpp.o CMakeFiles/lanterns.dir/src/sim/Flicker.cpp.o CMakeFiles/lanterns.dir/src/sim/FlowField.cpp.o CMakeFiles/lanterns.dir/src/sim/LanternSim.cpp.o CMakeFiles/lanterns.dir/src/sim/Noise.cpp.o CMakeFiles/lanterns.dir/src/sim/RippleSim.cpp.o CMakeFiles/lanterns.dir/src/sim/SpatialHash.cpp.o CMakeFiles/lanterns.dir/src/sim/WaveModel.cpp.o CMakeFiles/lanterns.dir/src/ui/DebugUI.cpp.o | external/glad/libglad.a libimgui.a _deps/glfw-build/src/libglfw3.a || _deps/glfw-build/src/libglfw3.a external/glad/libglad.a libimgui.a
   CONFIG = Debug
   FLAGS = -g -arch arm64
   LINK_FLAGS = -Wl,-search_paths_first -Wl,-headerpad_max_install_names

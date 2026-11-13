@@ -4,27 +4,26 @@ CS 655 final project: a sunset ocean with floating paper lanterns, built in C++1
 (particle fire and smoke, Gerstner waves, flow field, ripples). The full spec is in
 [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md); progress and decisions are logged in [`NOTES.md`](NOTES.md).
 
-**Current state: milestone M7 (ripple simulation).**
-- **Ripple field**: a 512×512 GPU 2D damped wave equation (ping-pong RG32F) covering 64 m × 64 m that
-  follows the camera. Bobbing lanterns leave Gaussian wakes; a left click on the water (or `--splat`
-  in screenshot mode) drops a larger ring. Edges absorb; the field re-centers by whole texels without
-  seams. The water mesh samples ripple height and normals; lanterns feel a one-frame-late 64×64
-  readback for buoyancy. The panel shows the CFL / Courant number and can preview the field.
+**Current state: milestone M8 (smoke, LOD, polish).**
+- **LOD**: nearest 40 lanterns get a full particle flame and smoke; the next 80 get a reduced-rate
+  flame with bigger sprites; the rest use one flicker-scaled glow billboard inside the paper.
+  Tier changes blend over 0.5 s.
+- **Smoke**: thin world-space wisps from near-lantern tops (more when the flame dips), alpha-blended
+  and sorted back to front.
+- Default settings hold **~226 FPS at 1280×720** with 200 lanterns (Performance panel).
 
-From M6: planar reflection with vertically stretched distortion (lantern light streaks on the water)
-and the 16 nearest flickering point lights. From M5: teardrop candle fire (~5,000 particles) and
-per-lantern flicker. From M4: curl-noise current and flow-arrow debug view. From M3: 200 instanced
-lanterns with buoyancy, collisions, and recycling. From M2–M0: Gerstner ocean, sunset sky, shoreline,
-HDR bloom / ACES, fixed timestep, orbit/fly camera.
+From M7: GPU ripple field with lantern/mouse splats. From M6: planar reflection streaks and 16
+point lights. From M5–M0: fire, flicker, curl-noise flow, floating lanterns, Gerstner ocean, sunset
+sky, HDR bloom / ACES.
 
-| M7 reference shot (after a splat) | Reference photo |
+| M8 reference shot | Reference photo |
 |---|---|
-| ![M7 reference shot](docs/screenshots/m7.png) | ![Reference photo](assets/reference/Lantern-floating-Hawaii.jpg) |
+| ![M8 reference shot](docs/screenshots/m8.png) | ![Reference photo](assets/reference/Lantern-floating-Hawaii.jpg) |
 
-![M7 with the Ripples panel (CFL readout)](docs/screenshots/m7_ui.png)
+![M8 with the Performance panel (LOD + FPS)](docs/screenshots/m8_ui.png)
 
-Earlier milestones: [M7 high view](docs/screenshots/m7_high.png), [M6 streaks](docs/screenshots/m6.png),
-[M5 fire](docs/screenshots/m5.png), [M4 flow](docs/screenshots/m4.png).
+Earlier: [M8 close-up](docs/screenshots/m8_close.png), [M7 ripples](docs/screenshots/m7.png),
+[M6 streaks](docs/screenshots/m6.png), [M5 fire](docs/screenshots/m5.png).
 
 ## Requirements
 
@@ -45,7 +44,7 @@ cmake --build build
 ./build/lanterns                      # interactive, orbit camera
 ./build/lanterns --camera reference   # start at the "Reference shot" camera
 ./build/lanterns --camera high --splat   # look down; screenshot mode can drop a ring at the target
-./build/lanterns --camera lantern     # follow one lantern up close to see its flame
+./build/lanterns --camera lantern     # follow one lantern up close (flame + smoke)
 ```
 
 Shaders are loaded at runtime from `shaders/` (absolute path baked in by CMake), so the binary can be
@@ -65,6 +64,7 @@ started from any directory and shaders can be edited live (press F5).
 | `--flow-arrows` | Start with the flow-arrow debug view on |
 | `--trails` | Start with lantern trails on |
 | `--no-fire` | Start with the fire particles off (the paper glow still flickers) |
+| `--no-smoke` | Start with the smoke wisps off |
 | `--no-reflection` | Start with the planar reflection off (the water reflects only the sky) |
 | `--no-ripples` | Start with the ripple height field off |
 | `--splat` | Screenshot mode: drop a mouse-sized ripple once (at the orbit target or ahead of a fly camera) |
@@ -75,19 +75,16 @@ started from any directory and shaders can be edited live (press F5).
 | `--help` | Usage |
 
 In screenshot mode each frame advances the simulation by exactly 1/60 s (so output is deterministic) and
-vsync is off. At exit the app prints average frame time, GPU times (reflection / scene / post / ripples),
-draw calls, and summary lines for reflection, lights, lanterns, flow, spacing, fire, flicker, and ripples
-(CFL, splat counts, readback max \|h\|, feed-lanterns).
+vsync is off. At exit the app prints average frame time, GPU times, draw calls, and summary lines for
+LOD, fire, smoke, reflection, lights, lanterns, flow, spacing, flicker, and ripples.
 
 Examples:
 
 ```sh
-./build/lanterns --screenshot docs/screenshots/m7.png --frames 150 --camera reference --no-ui --splat
-./build/lanterns --screenshot docs/screenshots/m7_ui.png --frames 150 --camera reference --splat
-./build/lanterns --screenshot docs/screenshots/m7_high.png --frames 150 --camera high --no-ui --splat
-./build/lanterns --screenshot out.png --frames 300 --camera reference --window 640x360 --no-ui --splat --ripple-check
-./build/lanterns --screenshot docs/screenshots/m6.png --frames 600 --camera reference --no-ui
-./build/lanterns --screenshot out.png --frames 600 --camera reference --window 640x360 --no-ui --no-ripples
+./build/lanterns --screenshot docs/screenshots/m8.png --frames 600 --camera reference --window 640x360 --no-ui
+./build/lanterns --screenshot docs/screenshots/m8_ui.png --frames 600 --camera reference --window 640x360
+./build/lanterns --screenshot docs/screenshots/m8_close.png --frames 900 --camera lantern --window 640x360 --no-ui
+./build/lanterns --screenshot out.png --frames 600 --camera reference --window 640x360 --no-ui --no-smoke
 ```
 
 ## Controls
@@ -112,12 +109,14 @@ be switched in the panel's **Camera** section.
 
 | Section | Controls |
 |---|---|
-| Performance | FPS, frame-time graph, GPU time (reflection / scene / post / ripples), draw calls, water grid, lanterns, lights, particles, sim steps |
-| Ripples | on/off, feed lanterns, show texture; wave speed c, damping, lantern/mouse splat size and strength; field placement (ahead / re-center / fade); **CFL readout** (Courant, max stable c); splat / recenter / readback stats; **Check re-center**; optional field preview |
-| Reflection | on/off, resolution, clip, distortion, blur, strength, min Fresnel; target preview |
-| Lantern lights | active count 0–16, radius, selection band, intensity, color, height, water specular, light on lanterns |
-| Fire | on/off, spawn rate, life, turbulence, buoyancy, colors; readout (alive, culled, timings) |
+| Performance | FPS, frame-time graph, GPU time (reflection / scene / post / ripples), draw calls, LOD counts, particles (fire / smoke / glow), sim steps |
+| LOD | near/mid counts, blend time, mid spawn rate / sprite scale, far glow size/intensity/color |
+| Fire | on/off, spawn rate (near), life, turbulence, buoyancy, colors; readout (alive, culled, timings) |
+| Smoke | on/off, spawn rate, life, rise, wind, size, max alpha, color |
 | Flicker | amplitude, speed, gusts; nearest-lantern plot |
+| Ripples | on/off, feed lanterns, wave speed c, damping, splats, CFL readout, re-center check |
+| Reflection | on/off, resolution, clip, distortion, blur, strength, min Fresnel |
+| Lantern lights | active count 0–16, radius, selection band, intensity, color, height, water specular |
 | Scene | time scale, pause, sun, lantern count / seed, Respawn all |
 | Flow | drift, swirl, Stokes, arrows, trails, spacing readout, CPU vs GPU check |
 | Lantern physics | buoyancy, tilt, drag, collisions, spawning / recycling |
@@ -127,7 +126,7 @@ be switched in the panel's **Camera** section.
 | Sky / Shoreline | colors and layout |
 | Rendering | exposure, bloom, fog, water grid, wireframe, vsync, reload, screenshot |
 
-Performance and Ripples start open; the other sections start collapsed.
+Performance, LOD, Fire, and Smoke start open; the other sections start collapsed.
 
 ## Layout
 
@@ -140,7 +139,7 @@ src/sim/Noise.*      3D simplex noise; twin of simplex3 in shaders/common/noise.
 src/sim/FlowField.*  curl-noise current + Stokes; twin of shaders/common/flow.glsl
 src/sim/RippleSim.*  GPU ripple height field + PBO readback; twin of shaders/common/ripple.glsl
 src/sim/LanternSim.* buoyancy (wave + ripple), tilt, drift, yaw, collisions, recycling
-src/fx/              ParticleSystem, FireEmitter
+src/fx/              ParticleSystem, LodManager, FireEmitter, SmokeEmitter
 src/render/          Renderer, Sky, Shoreline, Water, Lanterns, Particles, PlanarReflection,
                      LightManager, WaveCheck, FlowDebug, PostProcess, …
 src/ui/DebugUI.*     ImGui panel
@@ -148,15 +147,13 @@ shaders/             GLSL 410 core; common/ holds shared includes
 docs/screenshots/    milestone screenshots
 ```
 
-## Rendering pipeline (so far)
+## Rendering pipeline
 
-1. Collect the previous frame's ripple readback (one frame late). Run fixed-step sim: flicker →
-   lanterns (buoyancy uses wave + ripple heights) → fire particles. Then splat + step the ripple
-   field on the GPU.
-2. Upload SkyBlock, WaveBlock, LightBlock; prepare lantern instances.
-3. Reflection pass (mirrored camera, clip plane, half-res HDR + blur).
-4. Main HDR pass: sky → shoreline → water (Gerstner + ripple height/normals, planar reflection,
-   sun and lantern specular) → lantern solids → city lights → paper far → fire → paper near →
-   debug lines / flow arrows.
+1. Collect the previous frame's ripple readback (one frame late). Run fixed-step sim: LOD blend →
+   flicker → lanterns → fire → smoke. Then splat + step the ripple field on the GPU.
+2. Upload SkyBlock, WaveBlock, LightBlock; prepare lantern and particle instances.
+3. Reflection pass (mirrored camera, clip plane, half-res HDR + blur; includes far glow).
+4. Main HDR pass: sky → shoreline → water → lantern solids → city lights → paper far → fire →
+   far glow → paper near → smoke → debug lines / flow arrows.
 5. Bloom → ACES → sRGB into the window.
 6. ImGui.

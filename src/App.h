@@ -2,7 +2,9 @@
 
 #include "Params.h"
 #include "fx/FireEmitter.h"
+#include "fx/LodManager.h"
 #include "fx/ParticleSystem.h"
+#include "fx/SmokeEmitter.h"
 #include "gfx/Camera.h"
 #include "render/Renderer.h"
 #include "sim/FlowField.h"
@@ -36,6 +38,7 @@ struct AppOptions {
     bool flowArrows = false; // start with the flow arrows shown
     bool trails = false;     // start with the lantern trails shown
     bool noFire = false;     // start with the fire particles off
+    bool noSmoke = false;    // start with the smoke wisps off
     bool noReflection = false; // start with the planar reflection off
     bool noRipples = false;    // start with the ripple field off
     bool rippleCheck = false;  // screenshot mode: force a field re-center and check for seams
@@ -53,7 +56,12 @@ struct ParticleRunStats {
     float maxReachSide = 0.0f, maxReachTop = 0.0f;
     float flickerMin = 2.0f, flickerMax = 0.0f;
 
-    void add(int alive, double fireMs, double prepareMs, const fx::FireStats& fire, float fMin, float fMax);
+    void add(int alive, double fireMs, double smokeMs, double prepareMs, const fx::FireStats& fire,
+             const fx::SmokeStats& smoke, float fMin, float fMax);
+
+    double sumSmokeStepMs = 0.0;
+    int minSmoke = 0, maxSmoke = 0;
+    double sumSmoke = 0.0;
 };
 
 class App {
@@ -101,7 +109,9 @@ private:
     sim::LanternSim lanterns_;
     sim::RippleSim ripples_;
     fx::ParticleSystem particles_;
+    fx::LodManager lod_;
     fx::FireEmitter fire_;
+    fx::SmokeEmitter smoke_;
     DebugUI ui_;
     FrameStats stats_;
     ParticleRunStats particleRun_;

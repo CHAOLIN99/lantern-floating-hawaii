@@ -1074,3 +1074,67 @@ camera; mouse splat count 1 when `--splat` is used. Courant 0.080 (c = 1.2 m/s, 
 - **No seams on re-center**: `--ripple-check` PASS (0 error). ✔
 - 60+ FPS kept: ~206 FPS at 1280×720. ✔
 - `--screenshot ... --frames N` exits 0; `--camera reference` selects the reference shot. ✔
+
+## M8 — Smoke, LOD, polish (2026-11-13)
+
+### What was done
+- **`fx::LodManager`**: each frame sorts lanterns by camera distance and assigns Near (default 40),
+  Mid (80), and Far (the rest). Per-lantern weights blend over `Params::Lod::blendTime` (0.5 s) so
+  changing tiers or the counts in the UI does not pop. Fire uses near+mid, smoke uses near only,
+  far-tier glow uses far.
+- **`fx::SmokeEmitter`** (§6.3): world-space wisps from the top opening of near-tier lanterns.
+  Spawn rate `4/s × (1.3 − flicker)` (more smoke when the flame dips). Life 2–4 s, rise 0.15 m/s
+  with drag toward the flow-field wind, curl-noise turbulence, size 0.05→0.4 m, alpha peak 0.08,
+  warm grey (0.25, 0.22, 0.2). Drawn with normal alpha blending, sorted back to front.
+- **Fire LOD**: near lanterns keep 60/s; mid lanterns use 15/s with `midSpriteScale` 1.8× bigger
+  sprites. `Fire::maxLanterns` / `selectFade` removed — the LodManager owns selection and blending.
+  Fire and smoke share the 20,000-particle pool; `ParticleSystem::update` is typed so each emitter
+  only ages its own particles.
+- **Far-tier glow billboards**: one additive disc at the candle height inside each far-weighted
+  lantern, flicker-scaled via `lanternGlow()`. Included in the planar reflection (no soft-particle
+  fade there). Soft-particle depth still used in the main pass.
+- **Pass order** (§8 with the M5 paper split): paper far → fire → far glow → paper near → smoke.
+  Smoke gets a second depth copy so soft fade sees the near paper.
+- **ImGui**: new **LOD** and **Smoke** sections (open by default) with every parameter and a
+  readout. Performance shows LOD tier counts and fire/smoke/glow sprite counts. Ripples starts
+  collapsed so the new sections fit. Controls §10 were already complete from M7.
+- **CLI**: `--no-smoke`. Screenshot runs print `[LOD]` and `[Smoke]` lines.
+
+### Decisions
+- **Shared pool, typed update.** One 20k pool for fire and smoke matches §6.1. Emitters call
+  `update(dt, type, …)` so they cannot double-age each other's particles.
+- **LOD weights are independent ramps**, not a single selected enum: during a near→mid blend both
+  weights are non-zero for up to 0.5 s, and the fire rate is their weighted sum. Far glow uses
+  `farWeight` the same way.
+- **Smoke stays subtle** at the plan's max alpha 0.08. It reads as a thin wisp above near lanterns
+  in the follow-camera view; from the reference shot it is mostly atmospheric.
+- **Dummy 1×1 depth texture** for draws with soft fade off (reflection far glow), so Metal does
+  not warn about an unloadable sampler on unit 0.
+
+### Deviations / known limits
+- Mid-tier count can briefly show `midCount = target+1` while a lantern is still blending out of
+  mid toward far (both weights > 0). The target counts stay exact.
+- §7.2's scrolling noise detail normals are still not added (same as M2–M7).
+- F5 reload of the particle shader was not exercised interactively; it uses the same
+  `Shader::reload()` path as the others.
+
+### Measurements (Apple M4, macOS, Release, hidden window, vsync off, reference camera)
+| Run | Framebuffer | Avg frame time | FPS | GPU scene | Notes |
+|---|---|---|---|---|---|
+| `--frames 600 --window 640x360 --no-ui` | 1280×720 | 4.43 ms | ~226 | 1.90 ms | fast clock |
+| `--frames 1200 --window 640x360 --no-ui` | 1280×720 | 4.39 ms | ~228 | 1.96 ms | warm |
+| `--frames 600 --window 640x360` (with ImGui) | 1280×720 | 4.37 ms | ~229 | — | panel shows LOD |
+
+Default LOD at 10 s: near 40 / mid 80 / far 80. Particles: ~1,500 fire + ~190 smoke (vs. M7's
+~5,000 fire with every lantern burning). Fire sim ~0.11 ms/frame, smoke ~0.03 ms, sprite upload
+~0.03 ms. Draw calls 28 (M7 was 25: + far glow + smoke, and an extra depth blit before smoke).
+Whole frame ~4.4 ms at the 1280×720 target — well under 16.6 ms / 60 FPS.
+
+### Acceptance check (M8)
+- Clean Release (`--clean-first`) and Debug builds: **0 warnings, 0 errors**. ✔
+- Smoke wisps (world space, sorted), LOD tiers with 0.5 s blending, far-tier glow billboards. ✔
+- ImGui panel covers §9 (LOD + Smoke added; other sections already present). Controls §10 unchanged. ✔
+- **≥ 60 FPS at 1280×720 with 200 lanterns**: ~226–229 FPS; Performance panel shows FPS, LOD
+  counts, and particle breakdown — see `docs/screenshots/m8_ui.png`. ✔
+- Screenshots: `docs/screenshots/m8.png`, `m8_ui.png`, `m8_close.png`. ✔
+- `--screenshot ... --frames N` exits 0; `--camera reference` selects the reference shot. ✔

@@ -19,6 +19,10 @@
 #include "render/WaterRenderer.h"
 #include "render/WaveCheck.h"
 
+namespace fx {
+class LodManager;
+}
+
 namespace gfx {
 class ShaderLibrary;
 }
@@ -33,7 +37,10 @@ struct RenderStats {
     int waterTriangles = 0;
     int lanternInstances = 0; // lanterns drawn this frame
     int flowArrows = 0;       // flow debug arrows drawn this frame
-    int particleInstances = 0;     // particle sprites drawn this frame
+    int particleInstances = 0;     // fire + smoke + far-glow sprites drawn this frame
+    int fireInstances = 0;
+    int smokeInstances = 0;
+    int farGlowInstances = 0;
     float particlePrepareMs = 0.0f; // CPU time to build and upload the sprite instances
     float reflectionGpuMs = 0.0f;   // smoothed GPU time of the planar reflection pass (incl. blur)
     int reflectionWidth = 0, reflectionHeight = 0; // reflection target size (0: off)
@@ -44,7 +51,7 @@ struct RenderStats {
 class Renderer {
 public:
     bool init(gfx::ShaderLibrary& shaders, const Params& params);
-    void render(const RenderContext& ctx);
+    void render(const RenderContext& ctx, const fx::LodManager& lod);
     const RenderStats& stats() const { return stats_; }
 
     // The wave check runs during the next rendered frame (it needs that frame's water depth).
