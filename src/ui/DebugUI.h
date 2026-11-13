@@ -1,0 +1,45 @@
+#pragma once
+
+#include "Params.h"
+
+#include <array>
+#include <string>
+
+namespace gfx {
+class Camera;
+}
+
+struct FrameStats {
+    static constexpr int kHistory = 120;
+
+    float fps = 0.0f;
+    float frameMs = 0.0f;
+    float simMs = 0.0f;      // CPU time spent in fixed steps this frame
+    int substeps = 0;        // fixed steps taken this frame
+    double simTime = 0.0;    // seconds of simulated time
+    long long totalSteps = 0;
+    int framebufferW = 0, framebufferH = 0;
+    int windowW = 0, windowH = 0;
+    std::array<float, kHistory> frameMsHistory{};
+    int historyOffset = 0;
+
+    void push(float ms) {
+        frameMsHistory[static_cast<size_t>(historyOffset)] = ms;
+        historyOffset = (historyOffset + 1) % kHistory;
+    }
+};
+
+// Requests from the UI that the App carries out after drawing.
+struct UiActions {
+    bool reloadShaders = false;
+    bool referenceCamera = false;
+    bool resetOrbitCamera = false;
+    bool toggleCameraMode = false;
+    bool saveScreenshot = false;
+};
+
+class DebugUI {
+public:
+    void draw(Params& params, const FrameStats& stats, const gfx::Camera& camera,
+              const std::string& shaderStatus, UiActions& actions);
+};

@@ -1,0 +1,71 @@
+#include "App.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+namespace {
+
+void printUsage(const char* exe) {
+    std::printf("Usage: %s [options]\n"
+                "  --screenshot <file.png>  render --frames frames, save the last one, and exit\n"
+                "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
+                "  --camera <reference|orbit>  start camera (default orbit)\n"
+                "  --window <W>x<H>         window size in screen points (default 1280x720)\n"
+                "  --help                   show this message\n",
+                exe);
+}
+
+bool parsePositiveInt(const char* s, int& out) {
+    char* end = nullptr;
+    long v = std::strtol(s, &end, 10);
+    if (end == s || *end != '\0' || v <= 0 || v > 1000000) return false;
+    out = static_cast<int>(v);
+    return true;
+}
+
+bool parseSize(const char* s, int& w, int& h) {
+    const char* x = std::strchr(s, 'x');
+    if (!x) return false;
+    std::string ws(s, x);
+    return parsePositiveInt(ws.c_str(), w) && parsePositiveInt(x + 1, h);
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    AppOptions opts;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        const bool hasValue = i + 1 < argc;
+        if (arg == "--help" || arg == "-h") {
+            printUsage(argv[0]);
+            return 0;
+        } else if (arg == "--screenshot" && hasValue) {
+            opts.screenshotPath = argv[++i];
+        } else if (arg == "--frames" && hasValue && parsePositiveInt(argv[i + 1], opts.frames)) {
+            ++i;
+        } else if (arg == "--camera" && hasValue) {
+            const std::string cam = argv[++i];
+            if (cam == "reference") {
+                opts.referenceCamera = true;
+            } else if (cam == "orbit") {
+                opts.referenceCamera = false;
+            } else {
+                std::fprintf(stderr, "Unknown camera '%s'\n", cam.c_str());
+                printUsage(argv[0]);
+                return 2;
+            }
+        } else if (arg == "--window" && hasValue && parseSize(argv[i + 1], opts.windowWidth, opts.windowHeight)) {
+            ++i;
+        } else {
+            std::fprintf(stderr, "Invalid argument '%s'\n", arg.c_str());
+            printUsage(argv[0]);
+            return 2;
+        }
+    }
+
+    App app(opts);
+    return app.run();
+}
