@@ -380,6 +380,8 @@ int WaterRenderer::drawFar(const RenderContext& ctx, gfx::FullscreenTriangle& fu
     farShader_->set("uInvProj", glm::inverse(ctx.proj));
     farShader_->set("uInvView", glm::inverse(ctx.view));
     farShader_->set("uViewProj", ctx.viewProj);
+    farShader_->set("uCenter", gridCenter(ctx));
+    farShader_->set("uWaterHalfSize", r.waterHalfSize);
     setShadeUniforms(*farShader_, ctx);
     fullscreen.draw();
     return 1;

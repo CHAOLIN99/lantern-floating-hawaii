@@ -15,6 +15,13 @@ in vec2 vNdc;
 uniform mat4 uInvProj;
 uniform mat4 uInvView;
 uniform mat4 uViewProj;
+uniform vec2 uCenter;        // world XZ of the Gerstner grid center
+uniform float uWaterHalfSize; // half-size (m) of the square Gerstner grid
+
+// Depth just in front of the cleared 1.0: fails against any mesh fragment, passes on uncovered pixels.
+const float kBehindMesh = 0.9999998;
+// Inside the grid by more than this (m), the displaced mesh is known to cover the pixel.
+const float kMeshEdgeMargin = 50.0;
 
 out vec4 fragColor;
 
@@ -40,10 +47,13 @@ void main() {
     vec3 worldPos = uCameraPos + dir * abs(t);
     worldPos.y = 0.0;
 
-    // Write the plane's depth so later geometry still depth-tests correctly, and so the mesh
-    // (already drawn) wins where it covered the pixel.
+    // Inside the grid the mesh is already drawn; the y = 0 plane is in front of its wave troughs,
+    // so the plane depth would paint flat far shading over them. There, only fill uncovered
+    // pixels. Beyond the grid, write the plane depth so later geometry depth-tests against it.
+    vec2 fromCenter = abs(worldPos.xz - uCenter);
+    bool underMesh = max(fromCenter.x, fromCenter.y) < uWaterHalfSize - kMeshEdgeMargin;
     vec4 clip = uViewProj * vec4(worldPos, 1.0);
-    gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
+    gl_FragDepth = underMesh ? kBehindMesh : clip.z / clip.w * 0.5 + 0.5;
 
     vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0), 0.0);
     float dist = length(uCameraPos - worldPos);
