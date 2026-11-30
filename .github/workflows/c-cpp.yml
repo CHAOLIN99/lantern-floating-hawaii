@@ -8,16 +8,15 @@ on:
 
 jobs:
   build:
-
-    runs-on: ubuntu-latest
+    # The project targets macOS on Apple Silicon (OpenGL 4.1 core).
+    runs-on: macos-latest
 
     steps:
     - uses: actions/checkout@v4
     - name: configure
-      run: ./configure
-    - name: make
-      run: make
-    - name: make check
-      run: make check
-    - name: make distcheck
-      run: make distcheck
+      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    - name: build
+      run: cmake --build build --parallel
+    # Hosted runners have no GPU, so the wave/flow/ripple GPU checks cannot run here.
+    - name: test
+      run: ctest --test-dir build --output-on-failure -R cli_rejects
