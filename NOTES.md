@@ -2,6 +2,9 @@
 
 Running decision log for the floating-lantern project (see `IMPLEMENTATION_PLAN.md`).
 
+Intermediate milestone screenshots cited below were removed from `docs/screenshots/` to keep the
+repo small; they remain in git history (`git log --diff-filter=D -- docs/screenshots`).
+
 ## M0 — Project skeleton (2026-11-12)
 
 ### What was done
