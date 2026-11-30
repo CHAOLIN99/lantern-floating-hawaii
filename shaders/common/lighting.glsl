@@ -11,34 +11,16 @@ float fresnelSchlick(float f0, float cosTheta) {
     return f0 + (1.0 - f0) * pow(1.0 - clamp(cosTheta, 0.0, 1.0), 5.0);
 }
 
-// Water body Fresnel: slightly steeper than classic Schlick so near/mid water stays dark navy until
-// true grazing (photo / ocean_before). Kept softer than pow 6.5 so swell faces do not form sharp
-// dark "puddle" patches against warm sky reflections.
-float fresnelWater(float f0, float cosTheta) {
-    float c = clamp(cosTheta, 0.0, 1.0);
-    return f0 + (1.0 - f0) * pow(1.0 - c, 5.0);
-}
-
 // Roughness-aware Fresnel: high σ² averages the lobe so grazing water does not become a hard white band.
 // Keep the flatten mild so mid-distance water still shows the dark navy body instead of a muddy sky wash.
 float fresnelSchlickRough(float f0, float cosTheta, float sigma2) {
     float flatten = clamp(1.8 * max(sigma2, 0.0), 0.0, 0.4);
     float c = mix(clamp(cosTheta, 0.0, 1.0), 1.0, flatten);
-    return fresnelWater(f0, c);
+    return fresnelSchlick(f0, c);
 }
 
 // 1 while the sun is above the horizon, fading to 0 as it sets.
 float sunVisibility() { return smoothstep(-SUN_SET_FADE, SUN_SET_FADE, uSunDir.y); }
-
-// Sun specular: a sharp Blinn-Phong highlight plus a wide glow, weighted by Fresnel.
-// spec = (sharp intensity, sharp power, glow intensity, glow power).
-vec3 sunSpecular(vec3 n, vec3 v, float f0, vec4 spec) {
-    vec3 l = uSunDir.xyz;
-    vec3 h = normalize(v + l);
-    float nh = max(dot(n, h), 0.0);
-    float lobes = spec.x * pow(nh, spec.y) + spec.z * pow(nh, spec.w);
-    return uSunColor.rgb * lobes * fresnelSchlick(f0, dot(v, h)) * sunVisibility();
-}
 
 // GGX (Trowbridge–Reitz) sun glitter from slope variance σ². α² ≈ 2 σ² (isotropic Bruneton map).
 // `intensity` scales the lobe; `glow` adds a broader secondary path so the glitter stays visible.
@@ -93,7 +75,7 @@ vec3 skyColorRough(vec3 r0, float discScale, float sigma2, float skyRoughScale, 
     vec3 r = normalize(vec3(r0.x, abs(r0.y), r0.z));
     float sigma = sqrt(max(sigma2, 0.0));
     // Small minimum cone: enough to soften the thin bright horizon band, not enough to tint the
-    // whole sea mauve (the old defaults used skyRoughScale≈22 with σ≈0.1 → cone > 2 rad).
+    // whole sea mauve.
     float cone = max(skyRoughScale * sigma, 0.028);
     float w = clamp(cone * 1.15, 0.0, 1.0);
     vec3 up = abs(r.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
@@ -106,7 +88,7 @@ vec3 skyColorRough(vec3 r0, float discScale, float sigma2, float skyRoughScale, 
     vec3 sharp = skyColor(rLift, discScale * (1.0 - 0.8 * w));
     vec3 coolNear = mix(skyBase(normalize(vec3(r.x, max(r.y, 0.15), r.z))), sharp, 0.65);
     // Continuous blend into the Vogel average — a hard `w < 0.08` cut made sharp dark/warm
-    // cell edges (post-fix dark blob patches) wherever σ crossed the threshold.
+    // cell edges wherever σ crossed the threshold.
     float diskAmt = smoothstep(0.04, 0.16, w);
     vec3 col = coolNear;
     if (diskAmt > 0.02) {

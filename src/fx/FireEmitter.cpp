@@ -18,19 +18,12 @@ namespace {
 
 namespace shape = sim::lantern_shape;
 
-constexpr float kTwoPi = 6.28318530718f;
 constexpr int kMaxCapacity = 200000;
 constexpr float kTurbulenceBase = 0.3f;
 constexpr float kPeakAge = 0.5f;
 constexpr uint32_t kRandomSalt = 0x7f4a7c15u;
 
 using Clock = std::chrono::steady_clock;
-
-glm::vec2 diskPoint(float u, float v) {
-    const float r = std::sqrt(u);
-    const float a = kTwoPi * v;
-    return {r * std::cos(a), r * std::sin(a)};
-}
 
 } // namespace
 
@@ -55,8 +48,8 @@ void FireEmitter::emit(ParticleSystem& particles, int lantern, uint32_t lanternS
     Particle* q = particles.emit();
     if (!q) return;
     const float s = p.flameSize;
-    const glm::vec2 offset = diskPoint(random01(), random01()) * (p.wickRadius * s);
-    const glm::vec2 side = diskPoint(random01(), random01()) * (p.sideSpeed * s);
+    const glm::vec2 offset = sim::diskPoint(random01(), random01()) * (p.wickRadius * s);
+    const glm::vec2 side = sim::diskPoint(random01(), random01()) * (p.sideSpeed * s);
     q->pos = glm::vec3(offset.x, shape::kCandleHeight, offset.y);
     q->vel = glm::vec3(side.x, (p.upSpeedMin + (p.upSpeedMax - p.upSpeedMin) * random01()) * s, side.y);
     q->life = p.lifeMin + (p.lifeMax - p.lifeMin) * random01();
@@ -128,7 +121,6 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
             stats_.nearestLantern = static_cast<int>(i);
         }
     }
-    stats_.nearestDistance = 0.0f;
 
     const float s = p.flameSize;
     const float freq = p.turbulenceFrequency;

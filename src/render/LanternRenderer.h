@@ -23,14 +23,11 @@ namespace render {
 
 class DebugLines;
 
-// Unit lantern -> world: translation * tilt * yaw * uniform scale by the lantern size. Shared by the
-// lantern mesh and the lantern-local fire particles.
-glm::mat4 lanternModel(const sim::Lantern& l);
 // The lantern's paper glow: its smoothed flicker times a fixed per-lantern variation. The paper, its
 // reflection, and its point light all use this value, so they flicker together.
 float lanternGlow(const sim::Lantern& l, const Params::LanternLook& look);
 
-// Procedural paper lanterns (§7.1), all drawn with instancing from one unit-size mesh: a flat
+// Procedural paper lanterns, all drawn with instancing from one unit-size mesh: a flat
 // wooden float, a frame of 12 thin beams, and 4 paper side panels. Paper is alpha-blended, with the
 // lanterns sorted back to front, in two passes around the fire: first every lantern's far walls
 // (seen from inside; they write depth), then the candle flames, then the near walls. That way a

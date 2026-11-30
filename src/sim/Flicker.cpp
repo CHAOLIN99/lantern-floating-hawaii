@@ -11,7 +11,7 @@ namespace {
 
 constexpr float kPi = 3.14159265359f;
 constexpr int kOctaves = 4;
-constexpr float kSlowFreq = 3.1f;  // §5.5
+constexpr float kSlowFreq = 3.1f;
 constexpr float kFastFreq = 11.7f;
 constexpr float kSlowAmp = 0.12f;
 constexpr float kFastAmp = 0.06f;

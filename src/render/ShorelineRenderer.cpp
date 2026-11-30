@@ -1,5 +1,7 @@
 #include "render/ShorelineRenderer.h"
 
+#include "sim/Hash.h"
+
 #include "gfx/Shader.h"
 #include "render/SkyRenderer.h"
 
@@ -58,22 +60,8 @@ struct LightVertex {
     glm::vec2 sizeSeed;
 };
 
-uint32_t hashU32(uint32_t x) {
-    x ^= x >> 16;
-    x *= 0x7feb352du;
-    x ^= x >> 15;
-    x *= 0x846ca68bu;
-    x ^= x >> 16;
-    return x;
-}
-
 float hash01(int32_t i, uint32_t seed) {
-    return static_cast<float>(hashU32(static_cast<uint32_t>(i) ^ hashU32(seed)) >> 8) * (1.0f / 16777216.0f);
-}
-
-float smoothstep01(float edge0, float edge1, float x) {
-    const float t = std::fmin(std::fmax((x - edge0) / (edge1 - edge0), 0.0f), 1.0f);
-    return t * t * (3.0f - 2.0f * t);
+    return static_cast<float>(sim::hashU32(static_cast<uint32_t>(i) ^ sim::hashU32(seed)) >> 8) * (1.0f / 16777216.0f);
 }
 
 // 1D value noise in [0, 1] (same construction as valueNoise1 in shaders/common/noise.glsl).
@@ -111,9 +99,9 @@ ShorelineRenderer::RidgeSample ShorelineRenderer::sampleRidge(const Params::Shor
     uint32_t octaveSeed = shore.seed;
     for (const Octave& o : kProfileOctaves) {
         n += o.weight * valueNoise1(s * o.cells, octaveSeed);
-        octaveSeed = hashU32(octaveSeed + 1u);
+        octaveSeed = sim::hashU32(octaveSeed + 1u);
     }
-    const float envelope = smoothstep01(0.0f, kTipFade, s) * (1.0f - smoothstep01(1.0f - kEndFade, 1.0f, s));
+    const float envelope = glm::smoothstep(0.0f, kTipFade, s) * (1.0f - glm::smoothstep(1.0f - kEndFade, 1.0f, s));
     const float angle = glm::radians(shore.maxHeightDeg) * envelope * (kMinShape + (1.0f - kMinShape) * n);
 
     RidgeSample r;
@@ -157,7 +145,7 @@ void ShorelineRenderer::buildRidge(const Params::Shore& shore) {
 }
 
 void ShorelineRenderer::buildLights(const Params::Shore& shore) {
-    std::mt19937 rng(hashU32(shore.seed ^ 0x5bd1e995u));
+    std::mt19937 rng(sim::hashU32(shore.seed ^ 0x5bd1e995u));
     std::uniform_real_distribution<float> u01(0.0f, 1.0f);
     std::normal_distribution<float> spread(0.0f, kLightClusterSpread);
 

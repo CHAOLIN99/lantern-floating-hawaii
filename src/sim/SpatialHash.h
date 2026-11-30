@@ -10,7 +10,7 @@
 
 namespace sim {
 
-// Uniform-grid spatial hash in XZ (§5.4 step 5). Grid cells are hashed into a power-of-two bucket
+// Uniform-grid spatial hash in XZ. Grid cells are hashed into a power-of-two bucket
 // table and the points are sorted into buckets with a counting sort, so a rebuild every step does
 // not allocate once the arrays have grown. Queries visit the 3x3 cells around a point, so the
 // interaction distance must not exceed the cell size.
@@ -38,7 +38,6 @@ public:
         }
     }
 
-    float cellSize() const { return cell_; }
 
 private:
     int cellCoord(float v) const { return static_cast<int>(std::floor(v / cell_)); }

@@ -4,7 +4,7 @@
 #include "common/waves.glsl"
 #include "common/flow.glsl"
 
-// Flow debug view (§5.2): one arrow of u per grid point, lying on the wave surface. Every arrow is
+// Flow debug view: one arrow of u per grid point, lying on the wave surface. Every arrow is
 // a shaft of ARROW_SHAFT_SEGMENTS line segments (so it follows the waves instead of cutting through
 // crests) plus 2 head strokes, built from gl_VertexID; no vertex buffer. The fragment stage is
 // debug_lines.frag.

@@ -175,10 +175,10 @@ void WaterRenderer::bakeDetailNormals() {
         std::copy(slopes.begin(), slopes.end(), allLayers.begin() + static_cast<std::ptrdiff_t>(layerBase));
     }
 
-    detailSlopeVar_ = static_cast<float>(sumVar / static_cast<double>(F * N * N));
-    const float inv = detailSlopeVar_ > 1e-8f ? 1.0f / std::sqrt(detailSlopeVar_) : 1.0f;
+    // Normalise so the baked slopes have unit mean ½|s|²; the shader relies on that.
+    const float slopeVar = static_cast<float>(sumVar / static_cast<double>(F * N * N));
+    const float inv = slopeVar > 1e-8f ? 1.0f / std::sqrt(slopeVar) : 1.0f;
     for (float& s : allLayers) s *= inv;
-    detailSlopeVar_ = 1.0f;
 
     if (!detailNormal_) glGenTextures(1, &detailNormal_);
     glBindTexture(GL_TEXTURE_2D_ARRAY, detailNormal_);
@@ -212,12 +212,12 @@ void WaterRenderer::setShadeUniforms(gfx::Shader& shader, const RenderContext& c
     shader.set("uF0", r.fresnelF0);
     shader.set("uFogDensity", r.fogDensity);
     shader.set("uReflectionSunScale", r.reflectionSunScale);
-    shader.set("uSunSpec", glm::vec4(r.sunSpecIntensity, r.sunSpecPower, r.sunGlowIntensity, r.sunGlowPower));
+    shader.set("uSunSpec", glm::vec2(r.sunSpecIntensity, r.sunGlowIntensity));
     shader.set("uSlopeVar", glm::vec4(r.slopeVarianceBase, r.slopeVarianceScale, r.slopeVarianceDistance,
                                       r.skyRoughScale));
     shader.set("uHorizonFog",
                glm::vec4(r.horizonFogStrength, glm::radians(r.horizonFogAngleDeg), r.meshEdgeFadeStart, 0.0f));
-    // Ocean realism Step 4: crest SSS, view-dependent deep color, specular AA.
+    // Crest SSS, view-dependent deep color, specular AA.
     shader.set("uSssColor", r.waterSssColor);
     shader.set("uSss", glm::vec4(r.waterSssStrength, r.waterSssPower, r.waterSssCrestPower, 0.0f));
     shader.set("uDeepNadir", r.waterDeepNadirColor);
@@ -347,8 +347,8 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     shader_->set("uDetailAngles",
                  glm::vec4(glm::radians(w.detailAngle0Deg), glm::radians(w.detailAngle1Deg),
                            glm::radians(w.detailAngle2Deg), 0.0f));
-    shader_->set("uDetailFade", glm::vec4(w.detailFadeStart, w.detailFadeEnd, w.detailVariance, detailSlopeVar_));
-    // Loop period is fixed by the bake (ω quantized to 2π/T); Params mirrors it for the UI.
+    shader_->set("uDetailFade", glm::vec3(w.detailFadeStart, std::max(w.detailFadeEnd, w.detailFadeStart + 0.01f), w.detailVariance));
+    // Loop period is fixed by the bake (ω quantized to 2π/T).
     shader_->set("uDetailLoop", glm::vec2(kDetailLoopPeriod, static_cast<float>(kDetailLayers)));
 
     glActiveTexture(GL_TEXTURE0);

@@ -60,7 +60,6 @@ float fbm2(vec2 p, float footprint) {
     return sum * NOISE_FBM_NORM;
 }
 
-// ---------------------------------------------------------------------------------------------
 // 3D simplex noise with analytic gradient. CPU twin: sim::simplex3 in src/sim/Noise.cpp.
 
 #define SIMPLEX_SKEW (1.0 / 3.0)   // kSkew

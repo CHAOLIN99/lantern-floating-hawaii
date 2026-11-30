@@ -5,6 +5,8 @@
 #include "sim/LanternShape.h"
 #include "sim/RippleSim.h"
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -17,7 +19,6 @@ namespace {
 namespace shape = lantern_shape;
 
 constexpr float kTwoPi = 6.28318530718f;
-constexpr int kMaxCount = 2000;
 constexpr int kSpawnTries = 24;
 constexpr int kDepthTries = 32;            // rejection-sampling tries for a respawn depth
 constexpr float kMaxExponent = 30.0f;      // keeps exp() finite when the drift is nearly 0
@@ -125,6 +126,12 @@ glm::vec2 wander(uint32_t seed, float t, const Params::LanternPhysics& phys) {
 
 } // namespace
 
+glm::mat4 lanternModel(const Lantern& l) {
+    glm::mat4 model = glm::translate(glm::mat4(1.0f), l.pos) * glm::mat4_cast(l.orientation);
+    model = glm::rotate(model, l.yaw, glm::vec3(0.0f, 1.0f, 0.0f));
+    return glm::scale(model, glm::vec3(l.size));
+}
+
 void LanternSim::sync(const Params& params, const WaveModel& waves, const FlowField& flow,
                       const RippleHeights& ripples, float t, glm::vec2 anchorXZ) {
     anchor_ = anchorXZ;
@@ -176,7 +183,7 @@ LanternSim::SurfaceFit LanternSim::fitSurface(const Lantern& l, const WaveModel&
             const float sx = a ? half : -half;
             const float sz = b ? half : -half;
             const glm::vec2 xz = c + ex * sx + ez * sz;
-            // Wave + one-frame-late ripple (§5.3); RippleHeights::height is 0 when the copy is off.
+            // Wave + one-frame-late ripple; RippleHeights::height is 0 when the copy is off.
             h[a][b] = waves.height(xz, ph) + ripples.height(xz);
         }
     }
@@ -398,9 +405,11 @@ void LanternSim::step(const Params& params, const WaveModel& waves, const FlowFi
         l.yaw = std::fmod(l.yaw + l.yawRate * dt, kTwoPi);
     }
 
-    // 5. Collisions. The cell must cover the largest contact distance.
-    const float cellSize =
-        std::max(1.0f, 2.0f * phys.collisionRadius * std::max(params.lanterns.maxSize, params.lanterns.minSize));
+    // 5. Collisions. The cell must cover the largest contact distance. Sizes are fixed at spawn, so
+    // use the live lanterns (the size params may have changed since, and farSizeScale can exceed 1).
+    float largest = 0.0f;
+    for (const Lantern& l : lanterns_) largest = std::max(largest, l.size);
+    const float cellSize = std::max(1.0f, 2.0f * phys.collisionRadius * largest);
     if (phys.collisions) resolveCollisions(phys, cellSize);
 
     // 6. Recycling: fade out past the strip or at the end of life, then respawn and fade in.

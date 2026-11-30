@@ -4,18 +4,19 @@ CS 655 final project: a sunset ocean with floating paper lanterns, built in C++1
 (particle fire and smoke, Gerstner waves, flow field, ripples). The full spec is in
 [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md); progress and decisions are logged in [`NOTES.md`](NOTES.md).
 
-**Current state: milestone M9 (deliverables) — project complete for the required scope.**
 - Report: [`docs/report.md`](docs/report.md)
 - Demo video: [`docs/demo.mp4`](docs/demo.mp4) (75 s; reference shot, fly-over, ripple clicks, UI
   parameter sweeps, flow-arrow debug view)
-- Default settings hold **~200+ FPS at 1280×720** with 200 lanterns (see the report’s performance table)
+- Performance with 200 lanterns on an Apple M4 (Release, vsync off, measured 2026-11-30): about 87 FPS
+  with a 640×360 window (1280×720 framebuffer) and about 38 FPS with a 1280×720 window (2560×1440
+  Retina framebuffer).
 
-From M8–M0: smoke + LOD, GPU ripples, planar reflection streaks, 16 point lights, candle fire,
+Features: smoke + LOD, GPU ripples (iWave), planar reflection streaks, 16 point lights, candle fire,
 flicker, curl-noise flow, floating lanterns, Gerstner ocean, sunset sky, HDR bloom / ACES.
 
-| M9 reference shot | Reference photo |
+| Reference shot | Reference photo |
 |---|---|
-| ![M9 reference shot](docs/screenshots/m9.png) | ![Reference photo](assets/reference/Lantern-floating-Hawaii.jpg) |
+| ![Reference shot](docs/screenshots/m9.png) | ![Reference photo](assets/reference/Lantern-floating-Hawaii.jpg) |
 
 Earlier: [M8](docs/screenshots/m8.png), [M7 ripples](docs/screenshots/m7.png),
 [M6 streaks](docs/screenshots/m6.png), [M5 fire](docs/screenshots/m5.png).
@@ -41,8 +42,18 @@ cmake --build build
 ./build/lanterns --camera reference   # start at the "Reference shot" camera
 ./build/lanterns --camera high --splat   # look down; screenshot mode can drop a ring at the target
 ./build/lanterns --camera lantern     # follow one lantern up close (flame + smoke)
-./build/lanterns --demo docs/demo.mp4 --window 640x360   # record the 75 s M9 demo (needs ffmpeg)
+./build/lanterns --demo docs/demo.mp4 --window 640x360   # record the 75 s demo (needs ffmpeg)
 ```
+
+## Test
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+The tests run the app's own checks (they need a GPU and a window session): the wave and flow checks
+compare the GPU result with the independent CPU model, the ripple check re-centers the field and
+looks for seams, and the `cli_rejects_*` tests confirm invalid command lines are rejected.
 
 Shaders are loaded at runtime from `shaders/` (absolute path baked in by CMake), so the binary can be
 started from any directory and shaders can be edited live (press F5).
@@ -52,12 +63,14 @@ started from any directory and shaders can be edited live (press F5).
 | Option | Meaning |
 |---|---|
 | `--screenshot <file.png>` | Hidden window: render `--frames` frames, save the last one as PNG, exit with code 0 |
-| `--demo <file.mp4>` | Hidden window: record the scripted 75 s M9 demo via ffmpeg, then exit |
-| `--frames <N>` | Frames to render in screenshot mode (default 60) |
+| `--demo <file.mp4>` | Hidden window: record the scripted 75 s demo via ffmpeg, then exit (non-zero if ffmpeg fails; the path may not contain `"`, `$`, `` ` `` or `\`) |
+| `--series <prefix>` | Hidden window: save `<prefix>_t0.png`, `_t01.png`, … at the `--series-times` (names use 0.1 s steps) |
+| `--series-times <list>` | Comma-separated sim seconds for `--series` (default `0,0.1,0.2,0.5`) |
+| `--frames <N>` | Frames to render with `--screenshot` / `--series` (default 60) |
 | `--camera reference\|orbit\|high\|lantern` | Start camera (default `orbit`; `high` looks down on the water ahead; `lantern` follows a nearby lantern from 1.4 m) |
 | `--window <W>x<H>` | Window size in screen points (default `1280x720`; the framebuffer is 2× on Retina) |
 | `--no-ui` | Start with the ImGui panel hidden (F1 toggles it) |
-| `--lanterns <N>` | Number of lanterns (default 200) |
+| `--lanterns <N>` | Number of lanterns, 1–2000 (default 200) |
 | `--seed <N>` | Lantern seed (placement, sizes, lifespans) |
 | `--flow-arrows` | Start with the flow-arrow debug view on |
 | `--trails` | Start with lantern trails on |
@@ -76,6 +89,9 @@ In screenshot mode each frame advances the simulation by exactly 1/60 s (so outp
 vsync is off. Demo mode uses 1/30 s per frame. At exit the app prints average frame time, GPU times,
 draw calls, and summary lines for LOD, fire, smoke, reflection, lights, lanterns, flow, spacing,
 flicker, and ripples.
+
+Invalid values and options that would have no effect are rejected with exit code 2: for example
+`--lights 17`, `--wave-check` without `--screenshot`, or `--demo` together with `--screenshot`.
 
 Examples:
 
@@ -130,7 +146,7 @@ Performance, LOD, Fire, and Smoke start open; the other sections start collapsed
 
 ```
 src/App.*            window, main loop, fixed timestep (1/120 s, ≤ 8 substeps), input, mouse ripples
-src/DemoDirector.*   scripted M9 demo camera / params / splats → ffmpeg
+src/DemoDirector.*   scripted demo camera / params / splats → ffmpeg
 src/Params.h         all tweakable values (one struct per UI section)
 src/gfx/             Shader, Mesh, Framebuffer, GpuTimer, Camera, Screenshot
 src/sim/WaveModel.*  Gerstner waves (CPU); twin of shaders/common/waves.glsl

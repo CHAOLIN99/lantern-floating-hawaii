@@ -23,7 +23,7 @@ struct SmokeStats {
     float stepMs = 0.0f;
 };
 
-// Thin smoke wisps from the top of near-tier lanterns (§6.3). Particles live in world space so they
+// Thin smoke wisps from the top of near-tier lanterns. Particles live in world space so they
 // trail behind drifting lanterns. Spawn rate rises when the flame dips (1.3 − flicker).
 class SmokeEmitter {
 public:

@@ -23,7 +23,7 @@ struct LodStats {
     int targetFar = 0;
 };
 
-// Per-lantern distance LOD (§6.4). Once per frame `sync` picks the nearest `nearCount` as Near, the
+// Per-lantern distance LOD. Once per frame `sync` picks the nearest `nearCount` as Near, the
 // next `midCount` as Mid, and the rest as Far. `step` blends the three weights over `blendTime` so
 // changing tiers (or the counts in the UI) does not pop. Fire uses near+mid, smoke uses near only,
 // and the far-tier glow billboard uses far.
@@ -37,11 +37,8 @@ public:
     float nearWeight(int lantern) const;
     float midWeight(int lantern) const;
     float farWeight(int lantern) const;
-    // Combined fire emission weight (near at full rate, mid scaled in FireEmitter).
-    float fireWeight(int lantern) const { return nearWeight(lantern) + midWeight(lantern); }
 
     const LodStats& stats() const { return stats_; }
-    int lanternCount() const { return static_cast<int>(state_.size()); }
 
     struct State {
         Tier target = Tier::Far;

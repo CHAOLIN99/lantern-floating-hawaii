@@ -123,7 +123,6 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
         ImGui::SliderFloat("Variance to sigma2", &w.detailVariance, 0.0f, 2.0f);
         ImGui::SliderFloat("Fade start", &w.detailFadeStart, 5.0f, 120.0f, "%.0f m");
         ImGui::SliderFloat("Fade end", &w.detailFadeEnd, 20.0f, 400.0f, "%.0f m");
-        ImGui::SliderFloat("Loop period", &w.detailLoopPeriod, 4.0f, 20.0f, "%.1f s");
         ImGui::SliderFloat("Scale 0", &w.detailScale0, 0.05f, 2.0f, "%.3f /m");
         ImGui::SliderFloat("Scale 1", &w.detailScale1, 0.0f, 4.0f, "%.3f /m");
         ImGui::SliderFloat("Scale 2", &w.detailScale2, 0.0f, 8.0f, "%.3f /m");
@@ -449,9 +448,7 @@ void drawFlicker(Params::Flicker& f, const sim::LanternStats& s, const fx::FireS
     const int n = std::min(fire.historyCount, fx::FireStats::kHistory);
     if (n > 1) {
         const int offset = fire.historyCount > fx::FireStats::kHistory ? fire.historyOffset : 0;
-        char label[64];
-        std::snprintf(label, sizeof(label), "nearest lantern (%.1f m), 2 s", fire.nearestDistance);
-        ImGui::PlotLines("##flicker", fire.flickerHistory, n, offset, label, sim::Flicker::kMin, sim::Flicker::kMax,
+        ImGui::PlotLines("##flicker", fire.flickerHistory, n, offset, "nearest lantern, 2 s", sim::Flicker::kMin, sim::Flicker::kMax,
                          ImVec2(-1.0f, 50.0f));
     }
 }
@@ -679,10 +676,8 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         ImGui::SliderFloat("Fog density", &r.fogDensity, 0.0f, 0.003f, "%.5f /m");
         ImGui::SliderFloat("Sun in reflection", &r.reflectionSunScale, 0.0f, 1.0f);
         ImGui::SliderFloat("Sun specular", &r.sunSpecIntensity, 0.0f, 50.0f);
-        ImGui::SliderFloat("Specular power", &r.sunSpecPower, 10.0f, 5000.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
         ImGui::SliderFloat("Sun glow", &r.sunGlowIntensity, 0.0f, 5.0f);
-        ImGui::SliderFloat("Glow power", &r.sunGlowPower, 1.0f, 500.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
-        if (ImGui::TreeNode("Water roughness (ocean step 1)")) {
+        if (ImGui::TreeNode("Water roughness")) {
             ImGui::SliderFloat("Slope variance base", &r.slopeVarianceBase, 0.0f, 0.05f, "%.4f");
             ImGui::SliderFloat("Filtered-wave scale", &r.slopeVarianceScale, 0.0f, 4.0f);
             ImGui::SliderFloat("Distance variance", &r.slopeVarianceDistance, 0.0f, 0.0002f, "%.6f /m");
@@ -691,14 +686,14 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
             ImGui::SliderFloat("Reflection aniso", &r.reflectionAniso, 0.0f, 8.0f);
             ImGui::TreePop();
         }
-        if (ImGui::TreeNode("Horizon fill (ocean step 3)")) {
+        if (ImGui::TreeNode("Horizon fill")) {
             ImGui::Checkbox("Far water pass", &r.farWater);
             ImGui::SliderFloat("Mesh edge fade start", &r.meshEdgeFadeStart, 0.5f, 0.99f, "%.2f");
             ImGui::SliderFloat("Horizon fog strength", &r.horizonFogStrength, 0.0f, 1.0f);
             ImGui::SliderFloat("Horizon fog angle", &r.horizonFogAngleDeg, 0.5f, 12.0f, "%.1f deg");
             ImGui::TreePop();
         }
-        if (ImGui::TreeNode("Water lighting (ocean step 4)")) {
+        if (ImGui::TreeNode("Water lighting")) {
             hdrColor("Crest SSS color", r.waterSssColor);
             ImGui::SliderFloat("SSS strength", &r.waterSssStrength, 0.0f, 2.0f);
             ImGui::SliderFloat("SSS backlit power", &r.waterSssPower, 0.5f, 8.0f);

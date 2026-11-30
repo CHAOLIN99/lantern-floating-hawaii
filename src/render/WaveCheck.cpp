@@ -74,9 +74,7 @@ void WaveCheck::pickPoints(const RenderContext& ctx) {
     std::mt19937 rng(0x5eedu + runs_);
     auto rand01 = [&rng]() { return static_cast<float>(rng() >> 8) * (1.0f / 16777216.0f); };
 
-    const glm::vec3 forward = -glm::vec3(glm::inverse(ctx.view)[2]);
-    glm::vec2 heading(forward.x, forward.z);
-    heading = glm::length(heading) > 1e-4f ? glm::normalize(heading) : glm::vec2(0.0f, -1.0f);
+    const glm::vec2 heading = viewForwardXZ(ctx.view, glm::vec2(0.0f, -1.0f));
     const glm::vec2 cam(ctx.cameraPos.x, ctx.cameraPos.z);
 
     points_.clear();

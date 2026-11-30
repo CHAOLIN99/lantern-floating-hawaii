@@ -1,4 +1,4 @@
-// Lantern point lights (§7.5), chosen and uploaded each frame by src/render/LightManager.cpp.
+// Lantern point lights, chosen and uploaded each frame by src/render/LightManager.cpp.
 // The block layout must match LightBlock in src/render/LightManager.h (std140, vec4 members only).
 // Include common/lighting.glsl first (for fresnelSchlick).
 

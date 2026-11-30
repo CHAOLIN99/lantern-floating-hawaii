@@ -115,7 +115,6 @@ bool RippleSim::init(gfx::ShaderLibrary& shaders) {
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     clearState();
-    rebuildKernel(0.04f);
 
     glGenVertexArrays(1, &emptyVao_);
     glGenVertexArrays(1, &splatVao_);
@@ -191,7 +190,7 @@ void RippleSim::place(const Params::Ripples& p, glm::vec3 cameraPos, glm::vec3 c
     frame_.origin = glm::vec2(centerCells_) * kCellSize - half;
     frame_.fadeCenter = target;
     frame_.fadeOuter = half - edge - recenterDistance;
-    frame_.fadeInner = std::max(frame_.fadeOuter - std::max(p.fadeWidth, 0.0f), 0.0f);
+    frame_.fadeInner = std::max(frame_.fadeOuter - std::max(p.fadeWidth, 1e-3f), 0.0f);
 }
 
 // Texel i of the new field is texel i + shift of the old one (same world position); texels that
@@ -219,7 +218,7 @@ void RippleSim::recenter(glm::ivec2 newCenterCells) {
     cur_ = 1 - cur_;
 }
 
-int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt, float stepDt) {
+int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float stepDt) {
     splatInstances_.clear();
     const glm::vec2 center = glm::vec2(centerCells_) * kCellSize;
     const float interior = 0.5f * kFieldSize - static_cast<float>(kEdgeTexels) * kCellSize;
@@ -250,7 +249,6 @@ int RippleSim::drawSplats(const Params::Ripples& p, const LanternSim& lanterns, 
         const float vel = depth / (static_cast<float>(impulseSteps) * stepDtSafe);
         splatInstances_.emplace_back(s.x, s.y, s.z, vel);
         ++stats_.mouseSplats;
-        (void)frameDt;
     }
     stats_.mouseSplatsEver += stats_.mouseSplats;
     queued_.clear();
@@ -317,7 +315,8 @@ void RippleSim::update(const Params::Ripples& p, const LanternSim& lanterns, glm
         return;
     }
 
-    if (std::fabs(p.capillaryLength - kernelCapillary_) > 1e-6f) rebuildKernel(std::max(p.capillaryLength, 0.0f));
+    const float capillary = std::max(p.capillaryLength, 0.0f);
+    if (std::fabs(capillary - kernelCapillary_) > 1e-6f) rebuildKernel(capillary);
 
     timer_.begin();
     glDisable(GL_DEPTH_TEST);
@@ -325,7 +324,7 @@ void RippleSim::update(const Params::Ripples& p, const LanternSim& lanterns, glm
     place(p, cameraPos, cameraForward);
     if (steps > 0) {
         const int impulseSteps = std::max(p.impulseSteps, 1);
-        const bool splatted = drawSplats(p, lanterns, static_cast<float>(steps) * dt, dt) > 0;
+        const bool splatted = drawSplats(p, lanterns, dt) > 0;
         const float alpha = std::max(p.alpha, 0.0f);
         // Kernel is in grid units (G00=1); divide by cell size so g has SI units.
         const float gDt2 = (gravity / kCellSize) * dt * dt;

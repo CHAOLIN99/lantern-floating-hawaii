@@ -28,7 +28,7 @@ RenderContext PlanarReflection::begin(const RenderContext& ctx) {
     const float scale = std::clamp(p.resolutionScale, kMinScale, 1.0f);
     const int w = std::max(1, static_cast<int>(std::lround(static_cast<float>(ctx.fbWidth) * scale)));
     const int h = std::max(1, static_cast<int>(std::lround(static_cast<float>(ctx.fbHeight) * scale)));
-    if (!target_.matches(w, h)) {
+    if (!target_.matches(w, h) || !blurTemp_.matches(w, h)) {
         target_.create(w, h, GL_RGBA16F, true);
         blurTemp_.create(w, h, GL_RGBA16F, false);
     }
@@ -83,7 +83,7 @@ int PlanarReflection::end(const Params::Reflection& p, gfx::FullscreenTriangle& 
         draws = 2;
     }
 
-    // Mip chain so the water can soft-blur far / rough planar streaks with textureLod (Step 1).
+    // Mip chain so the water can soft-blur far / rough planar streaks with textureLod.
     glBindTexture(GL_TEXTURE_2D, target_.colorTexture());
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);

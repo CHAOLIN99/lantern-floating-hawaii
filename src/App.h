@@ -30,7 +30,7 @@ struct AppOptions {
     int windowWidth = 1280;
     int windowHeight = 720;
     std::string screenshotPath; // non-empty: render `frames` frames, save the last one, exit
-    std::string demoPath;       // non-empty: record the scripted M9 demo MP4 via ffmpeg, then exit
+    std::string demoPath;       // non-empty: record the scripted demo MP4 via ffmpeg, then exit
     // Non-empty: during screenshot/series capture, also save PNGs at --series-times (sim seconds).
     // Names: <prefix>_t0.png, <prefix>_t01.png, … for 0, 0.1, …
     std::string seriesPrefix;
@@ -114,7 +114,7 @@ private:
     sim::WaveModel waves_;
     sim::FlowField flow_;
     sim::LanternSim lanterns_;
-    sim::RippleSim ripples_;
+    std::unique_ptr<sim::RippleSim> ripples_; // GL objects: reset in shutdown() before the context
     fx::ParticleSystem particles_;
     fx::LodManager lod_;
     fx::FireEmitter fire_;
@@ -150,8 +150,8 @@ private:
 
     void queueMouseSplat(float cursorX, float cursorY);
     void queueAutoSplat();
-    static void demoSplatThunk(void* user, float x, float z);
 
     DemoDirector demo_;
     std::vector<unsigned char> demoRgb_;
+    std::vector<glm::vec2> demoSplats_;
 };

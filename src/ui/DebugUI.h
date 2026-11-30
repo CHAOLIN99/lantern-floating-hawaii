@@ -49,11 +49,9 @@ struct FrameStats {
     float smokeMs = 0.0f;          // CPU time of this frame's smoke steps
     int particlesAlive = 0;
     int particleCapacity = 0;
-    int particleInstances = 0;     // fire + smoke + far-glow sprites drawn
     int fireInstances = 0;
     int smokeInstances = 0;
     int farGlowInstances = 0;
-    int smokeAlive = 0;
     int lodNear = 0, lodMid = 0, lodFar = 0;
     float particlePrepareMs = 0.0f; // CPU time to build and upload the sprites
     int framebufferW = 0, framebufferH = 0;

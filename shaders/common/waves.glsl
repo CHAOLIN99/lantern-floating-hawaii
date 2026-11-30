@@ -75,10 +75,6 @@ vec4 gerstnerNormalVariance(vec2 x0, float footprint, float distanceFade) {
     return vec4(normalize(cross(tz, tx)), sigma2);
 }
 
-vec3 gerstnerNormal(vec2 x0, float footprint, float distanceFade) {
-    return gerstnerNormalVariance(x0, footprint, distanceFade).xyz;
-}
-
 // WaveModel::sample: rest position whose displaced point lies over world position p.
 vec2 gerstnerFindRest(vec2 p) {
     vec2 x0 = p;

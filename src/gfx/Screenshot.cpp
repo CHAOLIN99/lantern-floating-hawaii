@@ -19,7 +19,8 @@ bool readFramebufferRgb(int width, int height, std::vector<unsigned char>& out) 
     const size_t rowBytes = static_cast<size_t>(width) * 3;
     std::vector<unsigned char> pixels(rowBytes * static_cast<size_t>(height));
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    GL_CHECK(glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data()));
+    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+    if (!checkGLError("glReadPixels", __FILE__, __LINE__)) return false;
 
     // GL rows start at the bottom; top-left origin is what PNG and ffmpeg rawvideo expect.
     out.resize(pixels.size());

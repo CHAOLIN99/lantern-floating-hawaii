@@ -14,13 +14,8 @@ namespace {
 
 constexpr float kMinBand = 1e-3f; // m
 
-float smoothstep01(float x) {
-    const float t = std::clamp(x, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
 glm::vec3 lightPosition(const sim::Lantern& l, float height) {
-    return glm::vec3(lanternModel(l) * glm::vec4(0.0f, height, 0.0f, 1.0f));
+    return glm::vec3(sim::lanternModel(l) * glm::vec4(0.0f, height, 0.0f, 1.0f));
 }
 
 } // namespace
@@ -45,9 +40,7 @@ void LightManager::update(const RenderContext& ctx) {
     const int maxLights = std::clamp(p.count, 0, LightBlock::kMaxLights);
 
     // Lanterns more than one light radius behind the camera cannot light anything in view.
-    glm::vec2 forward(-ctx.view[0][2], -ctx.view[2][2]);
-    const float fl = glm::length(forward);
-    forward = fl > 1e-4f ? forward / fl : glm::vec2(0.0f, -1.0f);
+    const glm::vec2 forward = viewForwardXZ(ctx.view, glm::vec2(0.0f, -1.0f));
 
     candidates_.clear();
     for (size_t i = 0; i < lanterns.size(); ++i) {
@@ -77,7 +70,7 @@ void LightManager::update(const RenderContext& ctx) {
     for (size_t k = 0; k < chosen; ++k) {
         const auto [dist, index] = candidates_[k];
         const sim::Lantern& l = lanterns[index];
-        const float weight = cutoff > 0.0f ? smoothstep01((cutoff - dist) / band) : 1.0f;
+        const float weight = cutoff > 0.0f ? glm::smoothstep(0.0f, 1.0f, (cutoff - dist) / band) : 1.0f;
         const float glow = lanternGlow(l, ctx.params.lanternLook);
         const float intensity = p.intensity * glow * l.fade * weight;
         block_.posRadius[k] = glm::vec4(lightPosition(l, p.height), p.radius);

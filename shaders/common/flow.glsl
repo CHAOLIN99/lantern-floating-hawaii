@@ -1,4 +1,4 @@
-// Surface current (§5.2). CPU twin: src/sim/FlowField.cpp. Used on the GPU only by the debug
+// Surface current. CPU twin: src/sim/FlowField.cpp. Used on the GPU only by the debug
 // arrows and the CPU-vs-GPU flow check; the lanterns use the CPU version. Change both together.
 // Needs common/noise.glsl (simplex3) included first.
 

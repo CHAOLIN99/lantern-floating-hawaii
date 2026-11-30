@@ -6,7 +6,6 @@
 #include "sim/LanternSim.h"
 #include "sim/Noise.h"
 
-#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
@@ -19,30 +18,15 @@ namespace {
 
 namespace shape = sim::lantern_shape;
 
-constexpr float kTwoPi = 6.28318530718f;
 constexpr float kSpawnFlickerBase = 1.3f; // rate multiplier = max(0, this − f)
 constexpr uint32_t kRandomSalt = 0xA5C3F19Bu;
 
 using Clock = std::chrono::steady_clock;
 
-glm::vec2 diskPoint(float u, float v) {
-    const float r = std::sqrt(u);
-    const float a = kTwoPi * v;
-    return {r * std::cos(a), r * std::sin(a)};
-}
-
-// Same transform as render::lanternModel (kept here so fx does not depend on render/).
-glm::mat4 lanternModelLocal(const sim::Lantern& l) {
-    const glm::mat4 T = glm::translate(glm::mat4(1.0f), l.pos);
-    const glm::mat4 R = glm::mat4_cast(l.orientation * glm::angleAxis(l.yaw, glm::vec3(0.0f, 1.0f, 0.0f)));
-    const glm::mat4 S = glm::scale(glm::mat4(1.0f), glm::vec3(l.size));
-    return T * R * S;
-}
-
 // Top opening of the lantern in world space (center of the open top face).
 glm::vec3 smokeSpawnWorld(const sim::Lantern& l) {
     const float y = shape::kFloatHeight + shape::kBodyHeight;
-    return glm::vec3(lanternModelLocal(l) * glm::vec4(0.0f, y, 0.0f, 1.0f));
+    return glm::vec3(sim::lanternModel(l) * glm::vec4(0.0f, y, 0.0f, 1.0f));
 }
 
 } // namespace
@@ -67,7 +51,7 @@ void SmokeEmitter::emit(ParticleSystem& particles, const sim::Lantern& lantern, 
     Particle* q = particles.emit();
     if (!q) return;
     const glm::vec3 origin = smokeSpawnWorld(lantern);
-    const glm::vec2 offset = diskPoint(random01(), random01()) * (0.15f * lantern.size);
+    const glm::vec2 offset = sim::diskPoint(random01(), random01()) * (0.15f * lantern.size);
     q->pos = origin + glm::vec3(offset.x, 0.02f * lantern.size, offset.y);
     q->vel = glm::vec3((random01() - 0.5f) * 0.04f, p.riseSpeed * (0.7f + 0.6f * random01()),
                        (random01() - 0.5f) * 0.04f);

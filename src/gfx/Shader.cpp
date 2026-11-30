@@ -38,13 +38,8 @@ std::string parseInclude(const std::string& line) {
     return line.substr(open + 1, close - open - 1);
 }
 
-bool preprocess(const std::string& relPath, Preprocessed& pp, std::vector<std::string>& stack, std::string& err) {
-    for (const std::string& s : stack) {
-        if (s == relPath) {
-            err = "circular #include of " + relPath;
-            return false;
-        }
-    }
+// Each file is included at most once, so include cycles are harmless.
+bool preprocess(const std::string& relPath, Preprocessed& pp, std::string& err) {
     std::string text;
     if (!readFile(fs::path(SHADER_DIR) / relPath, text)) {
         err = "cannot read " + (fs::path(SHADER_DIR) / relPath).string();
@@ -52,7 +47,6 @@ bool preprocess(const std::string& relPath, Preprocessed& pp, std::vector<std::s
     }
     const int fileIndex = static_cast<int>(pp.files.size());
     pp.files.push_back(relPath);
-    stack.push_back(relPath);
 
     if (fileIndex != 0) pp.source += "#line 1 " + std::to_string(fileIndex) + "\n";
 
@@ -70,14 +64,13 @@ bool preprocess(const std::string& relPath, Preprocessed& pp, std::vector<std::s
         bool already = false;
         for (const std::string& f : pp.files) already = already || (f == inc);
         if (!already) {
-            if (!preprocess(inc, pp, stack, err)) {
+            if (!preprocess(inc, pp, err)) {
                 err += "\n  included from " + relPath + ":" + std::to_string(lineNo);
                 return false;
             }
         }
         pp.source += "#line " + std::to_string(lineNo + 1) + " " + std::to_string(fileIndex) + "\n";
     }
-    stack.pop_back();
     return true;
 }
 
@@ -89,8 +82,7 @@ std::string fileLegend(const Preprocessed& pp) {
 
 GLuint compileStage(GLenum stage, const std::string& relPath, std::string& err) {
     Preprocessed pp;
-    std::vector<std::string> stack;
-    if (!preprocess(relPath, pp, stack, err)) return 0;
+    if (!preprocess(relPath, pp, err)) return 0;
 
     GLuint sh = glCreateShader(stage);
     const char* src = pp.source.c_str();

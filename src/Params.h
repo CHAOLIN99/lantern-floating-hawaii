@@ -56,7 +56,7 @@ struct Params {
 
     // Procedural sunset sky (linear HDR colors). Uploaded as the SkyBlock UBO.
     struct Sky {
-        // More saturated than the plan's (1.6, 0.7, 0.25): ACES desaturates bright values, and this
+        // Boosted saturation: ACES desaturates bright values, and this
         // lands on the photo's horizon orange (~243, 160, 83 sRGB) after tone mapping.
         glm::vec3 horizonColor{1.9f, 0.46f, 0.1f};
         glm::vec3 midColor{0.6f, 0.3f, 0.18f}; // peach
@@ -87,7 +87,7 @@ struct Params {
         float cloudUnderGlow = 0.5f;  // horizon light on the band's lower edge
     } sky;
 
-    // Gerstner wave set (§5.1 + ocean realism Step 2). WaveModel regenerates whenever these change.
+    // Gerstner wave set. WaveModel regenerates whenever these change.
     struct Waves {
         int count = 28; // 1..32
         unsigned seed = 1;
@@ -103,7 +103,7 @@ struct Params {
         float minAmplitude = 0.001f; // soft floor after the spectrum (m)
         float maxAmplitude = 0.10f;  // soft clamp after the spectrum (m)
         float wavelengthJitter = 0.12f; // random ± fraction applied to each wavelength
-        // JONSWAP spectrum → per-wave amplitude (instead of a straight log amplitude ramp).
+        // JONSWAP spectrum → per-wave amplitude.
         float windSpeed = 4.6f;     // U10, m/s; calm-harbor peak inside 0.6–14 m
         float jonswapGamma = 3.1f;  // peak enhancement
         float spectrumScale = 0.62f; // overall energy into Gerstner amplitudes
@@ -114,13 +114,12 @@ struct Params {
 
         // Dispersive detail normals (look only; looping Tessendorf slope array, not CPU buoyancy).
         // Two non-integer UV scales with large relative rotations; time blends array layers so the
-        // pattern evolves at ω=√(gk) instead of rigidly scrolling (fixes the "floating oil" look).
+        // pattern evolves at ω=√(gk) instead of rigidly scrolling.
         bool detailNormals = true;
         float detailStrength = 0.085f;
         float detailScale0 = 0.125f; // 1/m — matches 8 m bake tile
         float detailScale1 = 0.34f;  // ~2.72× layer 0 (non-integer)
         float detailScale2 = 0.0f;   // off by default (two scales as recommended)
-        float detailLoopPeriod = 10.0f; // seconds; must match bake quantization (2π/T)
         float detailAngle0Deg = 11.0f;  // UV + slope rotation from -Z toward +X
         float detailAngle1Deg = -47.0f; // ~58° from layer 0
         float detailAngle2Deg = 79.0f;  // unused while scale2 == 0
@@ -131,7 +130,7 @@ struct Params {
         bool showMarkers = true; // markers from the CPU-vs-GPU check
     } waves;
 
-    // Surface current that carries the lanterns (§5.2): u = drift + curl swirl + Stokes drift.
+    // Surface current that carries the lanterns: u = drift + curl swirl + Stokes drift.
     struct Flow {
         float driftSpeed = 0.15f; // m/s
         float driftDirDeg = 0.0f; // azimuth from -Z toward +X: straight away from the reference camera
@@ -156,7 +155,7 @@ struct Params {
         float trailInterval = 0.5f;  // s between recorded points
     } flow;
 
-    // Lantern population, spawning, and recycling (§5.4).
+    // Lantern population, spawning, and recycling.
     struct Lanterns {
         int count = 200; // 20..500
         unsigned seed = 1;
@@ -202,18 +201,18 @@ struct Params {
         float yawDamping = 0.5f; // 1/s
         bool collisions = true;
         int collisionIterations = 3;
-        // Collision radius in units of size. The plan's 0.6 sqrt(2) = 0.85 is smaller than the float's
-        // half-diagonal (0.65 sqrt(2) = 0.92), which let rotated floats overlap at the corners.
+        // Collision radius in units of size: the float's half-diagonal (0.65 sqrt(2) = 0.92), so rotated
+        // floats cannot overlap at the corners.
         float collisionRadius = 0.92f;
         float restitution = 0.1f;
         bool showCollisionCircles = false;
     } lanternPhysics;
 
-    // Lantern materials (§7.1). The glow is scaled by each lantern's smoothed flicker (mean ~0.9).
+    // Lantern materials. The glow is scaled by each lantern's smoothed flicker (mean ~0.9).
     struct LanternLook {
         glm::vec3 paperCream{1.0f, 0.85f, 0.6f}; // per-lantern tint is picked between these two
         glm::vec3 paperOrange{1.0f, 0.6f, 0.3f};
-        glm::vec3 candleColor{1.0f, 0.6f, 0.25f}; // warm candle light (the §7.5 light color)
+        glm::vec3 candleColor{1.0f, 0.6f, 0.25f}; // warm candle light
         float glow = 5.5f;          // HDR candle light transmitted through the paper, at flicker 1
         float glowRadius = 0.38f;   // falloff distance from the candle, in lantern sizes
         float glowVariation = 0.15f; // +- per-lantern glow
@@ -234,7 +233,7 @@ struct Params {
         float candleOnWood = 1.0f;  // candle light on the float and the frame's inner faces
     } lanternLook;
 
-    // Per-lantern candle flicker (§5.5): f = base + amplitude (0.12 fbm(t 3.1 speed) + 0.06 fbm(t 11.7 speed))
+    // Per-lantern candle flicker: f = base + amplitude (0.12 fbm(t 3.1 speed) + 0.06 fbm(t 11.7 speed))
     // + gust, clamped to [0.6, 1.2]. Drives the fire spawn rate and size and the paper glow.
     struct Flicker {
         float base = 0.9f;
@@ -248,7 +247,7 @@ struct Params {
         float glowSmoothing = 0.05f;   // s, time constant of the paper-glow follower
     } flicker;
 
-    // Distance LOD for fire, smoke, and far glow billboards (§6.4). Tier sizes are counts of the
+    // Distance LOD for fire, smoke, and far glow billboards. Tier sizes are counts of the
     // nearest lanterns; changing them blends over `blendTime` so nothing pops.
     struct Lod {
         int nearCount = 40; // full particle flame + smoke
@@ -263,7 +262,7 @@ struct Params {
         glm::vec3 farGlowColor{4.0f, 2.6f, 0.9f};
     } lod;
 
-    // Candle fire (§6.2): CPU particles in lantern-local space, measured in lantern sizes (the paper
+    // Candle fire: CPU particles in lantern-local space, measured in lantern sizes (the paper
     // body's edge), so a flame keeps its shape on every lantern. Speeds are sizes/s, accelerations sizes/s^2.
     // Which lanterns burn is decided by Params::Lod (near + mid tiers).
     struct Fire {
@@ -301,11 +300,11 @@ struct Params {
         float stop2 = 0.42f;      // alpha fades out from here to the end of life
         float intensity = 2.6f;  // per-sprite brightness (sprites add up; must punch through paper)
         float stretch = 1.75f;    // sprites are this much taller than wide (teardrop)
-        float softDistance = 0.0f; // soft fade off for fire: float/candle depth was eating the base
+        float softDistance = 0.0f; // soft fade off for fire: float/candle depth would eat the base
         float minPixels = 1.5f;   // smaller sprites are enlarged to this diameter with their energy conserved
     } fire;
 
-    // Smoke wisps from the top of near-tier lanterns (§6.3). World-space particles so they trail
+    // Smoke wisps from the top of near-tier lanterns. World-space particles so they trail
     // behind drifting lanterns. Drawn with normal alpha blending, sorted back to front.
     struct Smoke {
         bool enabled = true;
@@ -349,16 +348,16 @@ struct Params {
         float lightFlickerSpeed = 2.5f;
     } shore;
 
-    // Planar reflection (§7.3): the scene above the water, seen by the camera mirrored about y = 0,
+    // Planar reflection: the scene above the water, seen by the camera mirrored about y = 0,
     // into a reduced-resolution HDR target that the water samples with a wave-normal offset.
     struct Reflection {
         bool enabled = true;
-        float resolutionScale = 0.5f; // of the framebuffer size (first cut if over budget, §13)
+        float resolutionScale = 0.5f; // of the framebuffer size
         float clipOffset = 0.3f;      // m: geometry above y = -this is kept (lanterns ride the wave troughs)
         // Screen-uv offset per unit of horizontal normal tilt: across the view and along it.
         // Modest vertical distort wobbles streaks under lanterns (photo); large values detached them.
         float distortH = 0.022f;
-        float distortV = 0.09f; // wave breakup of streaks (was 0.58 — ran columns to screen bottom)
+        float distortV = 0.09f; // wave breakup of streaks
         float blurH = 0.9f; // separable Gaussian radius in texels of the reflection target
         float blurV = 1.8f; // short vertical smear in the reflection FBO (~1.5–3 lantern heights)
         float strength = 5.6f; // scales the reflected objects (the sky reflection is analytic)
@@ -368,7 +367,7 @@ struct Params {
         bool showTexture = false; // shows the reflection target in the panel
     } reflection;
 
-    // Interactive ripple height field (ocean realism Step 6 / Tessendorf iWave): a dispersive deep-water
+    // Interactive ripple height field (Tessendorf iWave): a dispersive deep-water
     // convolution on a GPU texture that follows the camera. Lanterns and mouse clicks disturb it; the
     // water and the lanterns' buoyancy read it.
     struct Ripples {
@@ -395,7 +394,7 @@ struct Params {
         bool showTexture = false;      // preview of the field in the panel
     } ripples;
 
-    // Lantern point lights (§7.5): the nearest lit lanterns light the water (specular) and the
+    // Lantern point lights: the nearest lit lanterns light the water (specular) and the
     // neighbouring lanterns' wood and paper (diffuse).
     struct Lights {
         int count = 16;       // 0..16 active lights
@@ -419,16 +418,13 @@ struct Params {
         float bloomClamp = 64.0f; // caps very bright pixels before blurring
         float vignette = 0.25f;
 
-        glm::vec3 waterDeepColor{0.006f, 0.02f, 0.055f}; // dark navy (photo / ocean_before)
+        glm::vec3 waterDeepColor{0.006f, 0.02f, 0.055f}; // dark navy, as in the reference photo
         float fresnelF0 = 0.018f;
         float fogDensity = 0.00028f; // 1/m
         float reflectionSunScale = 0.45f; // scales the sun disc seen in the reflected sky
-        // Sun specular on the analytic wave normal. Intensity/glow scale the GGX glitter path;
-        // the old Blinn-Phong powers are kept for the Reset defaults and unused once roughness is on.
+        // Sun specular on the analytic wave normal: scales of the GGX glitter path.
         float sunSpecIntensity = 14.0f;
-        float sunSpecPower = 900.0f;
         float sunGlowIntensity = 1.15f; // soft path is far-only; near water uses GGX glints
-        float sunGlowPower = 40.0f;
 
         // Rough water reflections (Bruneton): filtered Gerstner slope variance → sky blur, wider sun
         // glitter, and mip-blurred planar streaks. Look only; not used by CPU buoyancy.
@@ -441,14 +437,14 @@ struct Params {
         float reflectionMipScale = 6.0f;        // planar textureLod across-streak; along uses denser mip
         float reflectionAniso = 4.0f;           // scales capped vertical streak length (~2 lantern heights)
 
-        // Ocean to the horizon (ocean realism Step 3): fullscreen far-water fill + mesh edge fade
+        // Ocean to the horizon: fullscreen far-water fill + mesh edge fade
         // + aerial fog that melts the sea into the sky's horizon color.
         bool farWater = true;
         float meshEdgeFadeStart = 0.38f;     // early blend hides nested-ring horizontal bands from high view
         float horizonFogStrength = 0.92f;    // 0..1 extra fog toward the geometric horizon
         float horizonFogAngleDeg = 5.5f;     // soft join; kills thin horizontal horizon bands
 
-        // Lighting details that sell "real water" (ocean realism Step 4). Look only.
+        // Lighting details that sell "real water". Look only.
         // Crest SSS: warm/teal transmission on backlit steep faces. Deep color: lighter/greener
         // when looking down near the camera. Specular AA: screen-space normal variance → σ² so
         // single-pixel sun/lantern sparkles do not flicker between frames.

@@ -28,7 +28,7 @@ struct ParticleForce {
     float ageRate = 1.0f; // > 1 makes the particle age faster (fade out sooner)
 };
 
-// Fixed-size CPU particle pool (§6.1) with a free list and a dense list of live slots. Emitting,
+// Fixed-size CPU particle pool with a free list and a dense list of live slots. Emitting,
 // updating, and killing never allocate; only `setCapacity` with a new size does (and clears the pool).
 class ParticleSystem {
 public:

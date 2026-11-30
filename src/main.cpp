@@ -1,4 +1,8 @@
 #include "App.h"
+#include "render/LightManager.h"
+#include "sim/LanternSim.h"
+
+#include <cmath>
 
 #include <cstdio>
 #include <cstdlib>
@@ -11,14 +15,14 @@ namespace {
 void printUsage(const char* exe) {
     std::printf("Usage: %s [options]\n"
                 "  --screenshot <file.png>  render --frames frames, save the last one, and exit\n"
-                "  --demo <file.mp4>        record the scripted 75 s M9 demo (needs ffmpeg on PATH) and exit\n"
+                "  --demo <file.mp4>        record the scripted 75 s demo (needs ffmpeg on PATH) and exit\n"
                 "  --series <prefix>        save PNGs at --series-times as <prefix>_t0.png, _t01.png, …\n"
                 "  --series-times <list>    comma-separated sim seconds (default 0,0.1,0.2,0.5)\n"
                 "  --frames <N>             number of frames to render in screenshot mode (default 60)\n"
                 "  --camera <reference|orbit|high|lantern>  start camera (default orbit; lantern follows one\n"
                 "                           lantern near the reference view up close)\n"
                 "  --window <W>x<H>         window size in screen points (default 1280x720)\n"
-                "  --lanterns <N>           lantern count (default 200)\n"
+                "  --lanterns <N>           lantern count, 1..2000 (default 200)\n"
                 "  --seed <N>               lantern seed (default 1)\n"
                 "  --no-ui                  start with the ImGui panel hidden (F1 toggles it)\n"
                 "  --wave-check             screenshot mode: run the CPU-vs-GPU wave check on the last\n"
@@ -62,6 +66,8 @@ bool parseSize(const char* s, int& w, int& h) {
     return parsePositiveInt(ws.c_str(), w) && parsePositiveInt(x + 1, h);
 }
 
+constexpr float kMaxSeriesTime = 3600.0f; // s
+
 bool parseSeriesTimes(const char* s, std::vector<float>& out) {
     out.clear();
     const char* p = s;
@@ -69,7 +75,7 @@ bool parseSeriesTimes(const char* s, std::vector<float>& out) {
         char* end = nullptr;
         const float v = std::strtof(p, &end);
         if (end == p) return false;
-        if (v < 0.0f) return false;
+        if (!std::isfinite(v) || v < 0.0f || v > kMaxSeriesTime) return false;
         out.push_back(v);
         p = end;
         if (*p == ',') {
@@ -86,6 +92,7 @@ bool parseSeriesTimes(const char* s, std::vector<float>& out) {
 
 int main(int argc, char** argv) {
     AppOptions opts;
+    bool framesGiven = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const bool hasValue = i + 1 < argc;
@@ -101,6 +108,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--series-times" && hasValue && parseSeriesTimes(argv[i + 1], opts.seriesTimes)) {
             ++i;
         } else if (arg == "--frames" && hasValue && parsePositiveInt(argv[i + 1], opts.frames)) {
+            framesGiven = true;
             ++i;
         } else if (arg == "--camera" && hasValue) {
             const std::string cam = argv[++i];
@@ -119,7 +127,8 @@ int main(int argc, char** argv) {
             }
         } else if (arg == "--window" && hasValue && parseSize(argv[i + 1], opts.windowWidth, opts.windowHeight)) {
             ++i;
-        } else if (arg == "--lanterns" && hasValue && parsePositiveInt(argv[i + 1], opts.lanternCount)) {
+        } else if (arg == "--lanterns" && hasValue && parsePositiveInt(argv[i + 1], opts.lanternCount) &&
+                   opts.lanternCount <= sim::LanternSim::kMaxCount) {
             ++i;
         } else if (arg == "--seed" && hasValue && parsePositiveInt(argv[i + 1], opts.lanternSeed)) {
             ++i;
@@ -145,13 +154,34 @@ int main(int argc, char** argv) {
             opts.autoSplat = true;
         } else if (arg == "--ripple-check") {
             opts.rippleCheck = true;
-        } else if (arg == "--lights" && hasValue && parseNonNegativeInt(argv[i + 1], opts.lightCount)) {
+        } else if (arg == "--lights" && hasValue && parseNonNegativeInt(argv[i + 1], opts.lightCount) &&
+                   opts.lightCount <= render::LightBlock::kMaxLights) {
             ++i;
         } else {
             std::fprintf(stderr, "Invalid argument '%s'\n", arg.c_str());
             printUsage(argv[0]);
             return 2;
         }
+    }
+
+    // Options that only act in a timed capture must not be accepted and then silently ignored.
+    const bool timedCapture = !opts.screenshotPath.empty() || !opts.seriesPrefix.empty();
+    const char* needsCapture = opts.waveCheck     ? "--wave-check"
+                               : opts.flowCheck   ? "--flow-check"
+                               : opts.rippleCheck ? "--ripple-check"
+                               : framesGiven      ? "--frames"
+                                                  : nullptr;
+    if (needsCapture && (!timedCapture || !opts.demoPath.empty())) {
+        std::fprintf(stderr, "Invalid argument '%s': needs --screenshot or --series (and no --demo)\n", needsCapture);
+        return 2;
+    }
+    if (!opts.seriesTimes.empty() && opts.seriesPrefix.empty()) {
+        std::fprintf(stderr, "Invalid argument '--series-times': needs --series\n");
+        return 2;
+    }
+    if (!opts.demoPath.empty() && timedCapture) {
+        std::fprintf(stderr, "Invalid argument '--demo': cannot be combined with --screenshot or --series\n");
+        return 2;
     }
 
     App app(opts);

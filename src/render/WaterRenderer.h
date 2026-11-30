@@ -37,7 +37,7 @@ public:
     // Rebuilds the grid first if its layout parameters changed. `reflection` is the planar reflection
     // texture (0: sky reflection only). Returns the draw-call count.
     int draw(const RenderContext& ctx, GLuint reflection);
-    // Fullscreen far-water fill for rays that hit y = 0 beyond the mesh (ocean realism Step 3).
+    // Fullscreen far-water fill for rays that hit y = 0 beyond the mesh.
     // Depth-tested so mesh-covered pixels stay; call immediately after draw().
     int drawFar(const RenderContext& ctx, gfx::FullscreenTriangle& fullscreen);
     // Draws the same grid (same center and vertex shader input) with another program that uses
@@ -51,9 +51,6 @@ public:
 
     int vertexCount() const { return vertexCount_; }
     int triangleCount() const { return triangleCount_; }
-    float detailSlopeVariance() const { return detailSlopeVar_; } // mean ½|s|² of the baked map
-    float detailLoopPeriod() const { return kDetailLoopPeriod; }
-    int detailLayerCount() const { return kDetailLayers; }
 
 private:
     void buildGrid(const Params::Rendering& r);
@@ -63,7 +60,6 @@ private:
     GLuint ubo_ = 0;
     GLuint noReflection_ = 0; // 1x1 transparent texture
     GLuint detailNormal_ = 0; // 128² × layers RG16F looping slope field (TEXTURE_2D_ARRAY)
-    float detailSlopeVar_ = 0.0f;
     gfx::Mesh grid_;
     gfx::Shader* shader_ = nullptr;
     gfx::Shader* farShader_ = nullptr;

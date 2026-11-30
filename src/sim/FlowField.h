@@ -1,6 +1,6 @@
 #pragma once
 
-// Surface current (§5.2). GPU twin: shaders/common/flow.glsl (used by the debug arrows and the
+// Surface current. GPU twin: shaders/common/flow.glsl (used by the debug arrows and the
 // CPU-vs-GPU flow check); velocity() there mirrors velocity() here, change both together.
 
 #include "Params.h"

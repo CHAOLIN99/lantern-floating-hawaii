@@ -18,7 +18,6 @@ public:
     void begin();
     void end();
 
-    float lastMs() const { return lastMs_; }
     float smoothedMs() const { return smoothedMs_; }
 
 private:
@@ -32,7 +31,6 @@ private:
     int slot_ = 0;
     bool active_ = false;
     bool created_ = false;
-    float lastMs_ = 0.0f;
     float smoothedMs_ = 0.0f;
 };
 

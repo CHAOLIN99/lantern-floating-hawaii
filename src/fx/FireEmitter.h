@@ -18,7 +18,7 @@ namespace fx {
 struct FireStats {
     static constexpr int kHistory = 240; // flicker samples of the nearest lantern (one per fixed step, 2 s)
 
-    int burning = 0;     // lanterns with fireWeight > 0
+    int burning = 0;     // lanterns with near + mid LOD weight > 0
     float stepMs = 0.0f; // CPU time of the last fire step (update + emission)
     // Containment check over the particles alive after the last step, as fractions of the limits
     // (<= 1 means every sprite lies inside the lantern's inner box): sideways reach of the sprite
@@ -26,13 +26,12 @@ struct FireStats {
     float maxReachSide = 0.0f;
     float maxReachTop = 0.0f;
     int nearestLantern = -1;      // the lantern whose flicker is recorded
-    float nearestDistance = 0.0f; // m
     float flickerHistory[kHistory] = {};
     int historyOffset = 0;
     int historyCount = 0;
 };
 
-// Candle flame inside near- and mid-tier lanterns (§6.2). Particles live in lantern-local space, in
+// Candle flame inside near- and mid-tier lanterns. Particles live in lantern-local space, in
 // units of the lantern size, so they follow their lantern. Near-tier lanterns use the full spawn
 // rate; mid-tier ones use Params::Lod::midSpawnRate with bigger sprites. The LodManager supplies
 // the per-lantern weights (blended over 0.5 s).

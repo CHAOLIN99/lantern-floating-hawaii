@@ -1,5 +1,8 @@
 #pragma once
 
+#include <glm/glm.hpp>
+
+#include <cmath>
 #include <cstdint>
 
 namespace sim {
@@ -16,5 +19,12 @@ inline uint32_t hashU32(uint32_t x) {
 
 // Uniform value in [0, 1) from a seed.
 inline float hash01(uint32_t x) { return static_cast<float>(hashU32(x) >> 8) * (1.0f / 16777216.0f); }
+
+// Uniform point in the unit disk from two uniform values in [0, 1).
+inline glm::vec2 diskPoint(float u, float v) {
+    const float r = std::sqrt(u);
+    const float a = 6.28318530718f * v;
+    return {r * std::cos(a), r * std::sin(a)};
+}
 
 } // namespace sim

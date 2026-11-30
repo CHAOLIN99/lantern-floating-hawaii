@@ -14,7 +14,7 @@ class ShaderLibrary;
 
 namespace render {
 
-// Planar reflection target (§7.3): the caller draws the scene above the water between begin() and
+// Planar reflection target: the caller draws the scene above the water between begin() and
 // end() with the mirrored context that begin() returns (view mirrored about y = 0, clip plane on,
 // clockwise front faces). The target is cleared to transparent black, so its alpha is the coverage
 // by reflected objects and its color is premultiplied; the water shows the analytic sky where it is
