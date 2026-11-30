@@ -103,5 +103,8 @@ struct UiInputs {
 
 class DebugUI {
 public:
+    // Installs the panel font and theme; call once after ImGui::CreateContext().
+    // framebufferScale is framebuffer pixels per window point (2 on Retina).
+    static void setupStyle(float framebufferScale);
     void draw(Params& params, const UiInputs& in, UiActions& actions);
 };
