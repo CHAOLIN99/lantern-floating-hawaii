@@ -32,7 +32,10 @@ void Renderer::render(const RenderContext& ctx, const fx::LodManager& lod) {
     if (ctx.fbWidth <= 0 || ctx.fbHeight <= 0) return; // minimized
     if (!hdr_.matches(ctx.fbWidth, ctx.fbHeight)) {
         if (!hdr_.create(ctx.fbWidth, ctx.fbHeight, GL_RGBA16F, true)) return;
-        post_.resize(ctx.fbWidth, ctx.fbHeight);
+        if (!post_.resize(ctx.fbWidth, ctx.fbHeight)) {
+            hdr_.destroy(); // retried next frame
+            return;
+        }
     }
     sky_.upload(ctx.params, ctx.time);
     water_.uploadWaves(ctx.waves.makeBlock(ctx.time));
@@ -72,7 +75,7 @@ void Renderer::render(const RenderContext& ctx, const fx::LodManager& lod) {
     }
     draws += lanterns_.drawSolid(ctx);
     draws += shore_.drawLights(ctx);
-    // §8: paper far → fire → far glow → paper near → smoke. Soft particles sample a depth copy.
+    // Paper far → fire → far glow → paper near → smoke. Soft particles sample a depth copy.
     draws += lanterns_.drawPaper(ctx, LanternRenderer::PaperSide::Far);
     const bool needDepth =
         particles_.fireCount() > 0 || particles_.farGlowCount() > 0 || particles_.smokeCount() > 0;
@@ -115,14 +118,13 @@ void Renderer::render(const RenderContext& ctx, const fx::LodManager& lod) {
     stats_.fireInstances = particles_.fireCount();
     stats_.smokeInstances = particles_.smokeCount();
     stats_.farGlowInstances = particles_.farGlowCount();
-    stats_.particleInstances = particles_.instanceCount();
     stats_.particlePrepareMs = particles_.prepareMs();
     stats_.reflectionWidth = ctx.params.reflection.enabled ? reflection_.width() : 0;
     stats_.reflectionHeight = ctx.params.reflection.enabled ? reflection_.height() : 0;
 }
 
-// §8 step 4: the scene above the water seen by the mirrored camera. The sky is left out (the water
-// reflects the analytic sky wherever this target is uncovered). Fire and smoke are left out (§7.3);
+// The scene above the water seen by the mirrored camera. The sky is left out (the water
+// reflects the analytic sky wherever this target is uncovered). Fire and smoke are left out;
 // far-tier glow billboards are included so distant lanterns still streak.
 int Renderer::renderReflection(const RenderContext& ctx) {
     const RenderContext mirrored = reflection_.begin(ctx);

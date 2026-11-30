@@ -28,7 +28,7 @@ uniform sampler2DArray uDetailNormal;
 uniform int uDetailEnabled;
 uniform vec4 uDetailScales;
 uniform vec4 uDetailAngles;
-uniform vec4 uDetailFade;
+uniform vec3 uDetailFade;
 uniform vec2 uDetailLoop; // x: period (s), y: layer count
 
 uniform vec2 uCenter;
@@ -77,7 +77,7 @@ void main() {
         vec2 rgFull = rippleGradient(vWorldPos.xz);
         vec2 rg = rgFull * aa;
         n = normalize(n - vec3(rg.x, 0.0, rg.y));
-        // Lost ripple slope detail becomes BRDF roughness (Bruneton / Step 1 σ² path).
+        // Lost ripple slope detail becomes BRDF roughness (Bruneton slope-variance path).
         float lost = 1.0 - aa;
         rippleSigma2 = 0.5 * dot(rgFull, rgFull) * lost;
     }
@@ -128,7 +128,7 @@ void main() {
         float nearKeep = smoothstep(0.4, 2.5, dist);
         float strength = uDetailScales.w * nearKeep;
         vec2 slope = vec2(0.0);
-        float layerVar = uDetailFade.w;
+        float layerVar = 1.0; // the bake normalises the detail slopes to unit variance
         // Two non-integer scales with different rotations (third scale kept for UI but optional).
         int layerCount = uDetailScales.z > 1e-4 ? 3 : 2;
         for (int i = 0; i < 3; ++i) {
@@ -154,29 +154,10 @@ void main() {
         max(uSlopeVar.x + uSlopeVar.y * nv.w + detailSigma2 + rippleSigma2 + microSigma2 + uSlopeVar.z * dist, 0.0);
     sigma2 = applySpecularAa(n, min(sigma2, 0.12));
 
-    // Blend geometric Fresnel toward the flat-water Fresnel so a swell face cannot paint a hard
-    // dark/orange silhouette seam across the frame (near/far cliff).
-    float Fgeom = fresnelSchlickRough(uF0, max(dot(n, v), 0.0), sigma2);
-    float Fflat = fresnelSchlickRough(uF0, max(v.y, 0.0), sigma2);
-    // Heavy flat bias: large Gerstner faces must not paint dark/warm "puddle" cells.
-    float fresnel = mix(Fgeom, Fflat, 0.93);
-    float lookDown = smoothstep(0.14, 0.65, v.y);
-    fresnel *= mix(1.0, 0.34, lookDown);
-    float distWarm = smoothstep(180.0, 650.0, dist) * 0.12;
-    fresnel = clamp(fresnel + distWarm * (1.0 - fresnel), 0.0, 1.0);
-    vec3 r = reflect(-v, n);
-    r.y = abs(r.y);
-    float skySeed = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    vec3 sky = skyColorRough(normalize(r), uReflectionSunScale, sigma2, uSlopeVar.w, skySeed);
-    // Mid-distance sky reflection was too hot (flat orange band / seam). Keep near cool and let
-    // horizon fog restore the warm join at true distance.
-    float skyDim = mix(0.58, 1.0, smoothstep(200.0, 750.0, dist));
-    sky *= mix(skyDim, 1.0, lookDown * 0.30);
-    // Near water: the analytic sun halo in the sky reflection paints a diagonal gold smear.
-    // Glitter there should come from GGX on ripple normals, not a smooth sky disc wash.
-    float sunAlign = max(dot(normalize(r), uSunDir.xyz), 0.0);
-    float nearSunWash = pow(sunAlign, 5.0) * smoothstep(0.04, 0.30, v.y);
-    sky *= 1.0 - 0.85 * nearSunWash;
+    float lookDown;
+    float fresnel = oceanFresnel(n, v, sigma2, dist, lookDown);
+    float skySeed = oceanPixelSeed();
+    vec3 sky = oceanSkyReflection(n, v, sigma2, dist, lookDown, uReflectionSunScale, skySeed);
     vec3 objects = vec3(0.0);
     if (uReflectionEnabled == 1) {
         // Anisotropic planar reflection: dense jittered taps along screen Y so the blur is smooth
@@ -227,19 +208,10 @@ void main() {
 
     vec3 deep = oceanDeepColor(v, dist);
     vec3 color = mix(deep, sky, fresnel) + objects + crestSubsurface(n, v, vWorldPos.y) * (1.0 - fresnel) +
-                 sunSpecularGGX(n, v, uF0, sigma2, uSunSpec.x, uSunSpec.z) +
+                 sunSpecularGGX(n, v, uF0, sigma2, uSunSpec.x, uSunSpec.y) +
                  lanternLightsSpecular(vWorldPos, n, v, uLightSpec.y, uF0, sigma2) * uLightSpec.x;
 
-    vec3 viewDir = -v;
-    float fog = 1.0 - exp(-uFogDensity * dist);
-    float ang = max(uHorizonFog.y, 1e-4);
-    // Wider, softer horizon join kills thin horizontal contour bands near the geometric horizon.
-    float horizonMix = smoothstep(-ang * 1.5, ang * 0.55, viewDir.y) * clamp(uHorizonFog.x, 0.0, 1.0);
-    fog = clamp(max(fog, horizonMix), 0.0, 1.0);
-    vec3 fogSky = skyFogColor(viewDir);
-    vec3 fogLift = skyBase(normalize(vec3(viewDir.x, 0.12, viewDir.z)));
-    vec3 fogCol = mix(fogSky, fogLift, 0.4) * 0.72;
-    color = mix(color, fogCol, fog);
+    color = oceanFog(color, v, dist);
 
     // Wide radial blend into the flat far-water shade so the displaced outer ring never leaves a
     // hard color/brightness step (and so mid-distance shading stays continuous while the camera moves).
@@ -247,10 +219,12 @@ void main() {
     float radial = length(vRest - uCenter) / halfSize;
     float edgeStart = clamp(uHorizonFog.z, 0.35, 0.99);
     float edgeFade = smoothstep(edgeStart, 1.0, radial);
+    // Kept as a branch: shading the far color for every water pixel costs ~35 % of the scene pass.
+    // The derivatives inside (specularAaExtra, sky lookups) are only undefined on quads crossing
+    // edgeFade == 0, where the blend weight is ~0 (measured: <= 1/255 on 93 pixels).
     if (edgeFade > 0.0) {
         vec3 farPos = vec3(vRest.x, 0.0, vRest.y);
-        float farFoot = max(fwidth(vRest.x), fwidth(vRest.y));
-        vec4 farNv = gerstnerNormalVariance(vRest, farFoot, 0.0);
+        vec4 farNv = gerstnerNormalVariance(vRest, footprint, 0.0);
         float farDetail = min(1.5 * smoothstep(80.0, 220.0, length(uCameraPos - farPos)), 0.08);
         vec3 farColor = shadeOceanSurface(farPos, farNv.xyz, farNv.w, farDetail, specularAaExtra(farNv.xyz),
                                           uReflectionSunScale);

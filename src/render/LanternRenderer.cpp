@@ -9,9 +9,6 @@
 #include "sim/LanternShape.h"
 #include "sim/LanternSim.h"
 
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -91,14 +88,8 @@ void createMesh(gfx::Mesh& mesh, const MeshData& m) {
 
 } // namespace
 
-glm::mat4 lanternModel(const sim::Lantern& l) {
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), l.pos) * glm::mat4_cast(l.orientation);
-    model = glm::rotate(model, l.yaw, glm::vec3(0.0f, 1.0f, 0.0f));
-    return glm::scale(model, glm::vec3(l.size));
-}
-
 float lanternGlow(const sim::Lantern& l, const Params::LanternLook& look) {
-    // §5.5: the paper glow follows the candle's flicker, smoothed over ~50 ms.
+    // The paper glow follows the candle's flicker, smoothed over ~50 ms.
     return (1.0f + look.glowVariation * (2.0f * sim::hash01(l.seed ^ kGlowSalt) - 1.0f)) * l.flicker.glow;
 }
 
@@ -198,7 +189,7 @@ void LanternRenderer::prepare(const RenderContext& ctx) {
     for (const auto& entry : order_) {
         const sim::Lantern& l = lanterns[entry.second];
         const glm::vec3 tint = glm::mix(look.paperCream, look.paperOrange, sim::hash01(l.seed ^ kTintSalt));
-        instances_.push_back({lanternModel(l), glm::vec4(tint, lanternGlow(l, look)),
+        instances_.push_back({sim::lanternModel(l), glm::vec4(tint, lanternGlow(l, look)),
                               glm::vec4(l.fade, sim::hash01(l.seed ^ kPatternSalt), 0.0f, 0.0f)});
     }
 

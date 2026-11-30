@@ -13,6 +13,7 @@ uniform vec3 uCameraUp;
 uniform float uPixelScale; // pixels per meter at distance 1 along the view axis (fbHeight / 2 * proj[1][1])
 uniform float uMinPixels;
 uniform float uStretch;
+uniform vec4 uClipPlane; // world-space clip plane (used by the mirrored reflection pass)
 
 out vec2 vUV;
 out float vLife;
@@ -46,4 +47,5 @@ void main() {
     vAlpha = iMisc.y / (grow * grow);
     vMode = iMisc.w;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
+    gl_ClipDistance[0] = dot(uClipPlane, vec4(vWorldPos, 1.0));
 }

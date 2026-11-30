@@ -43,7 +43,6 @@ public:
     int fireCount() const { return static_cast<int>(fire_.size()); }
     int smokeCount() const { return static_cast<int>(smoke_.size()); }
     int farGlowCount() const { return static_cast<int>(farGlow_.size()); }
-    int instanceCount() const { return fireCount() + smokeCount() + farGlowCount(); }
     float prepareMs() const { return prepareMs_; }
 
 private:

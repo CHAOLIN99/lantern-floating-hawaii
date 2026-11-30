@@ -37,4 +37,11 @@ struct RenderContext {
     bool mirrored = false; // view mirrored about y = 0 (reflection pass)
 };
 
+// Camera forward projected on the water plane (unit length); `fallback` when looking straight down.
+inline glm::vec2 viewForwardXZ(const glm::mat4& view, glm::vec2 fallback) {
+    const glm::vec2 f(-view[0][2], -view[2][2]);
+    const float len = glm::length(f);
+    return len > 1e-4f ? f / len : fallback;
+}
+
 } // namespace render

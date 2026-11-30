@@ -14,7 +14,7 @@ class ShaderLibrary;
 
 namespace render {
 
-// A batch of colored world-space line segments rebuilt every frame (markers, later flow arrows).
+// A batch of colored world-space line segments rebuilt every frame (markers, flow arrows).
 // Drawn with depth test on and depth writes off, in linear HDR color.
 class DebugLines {
 public:

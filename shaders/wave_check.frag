@@ -2,7 +2,7 @@
 
 #include "common/waves.glsl"
 
-// M2 debug check: one fragment per query point. Runs the same rest-position search and
+// Debug check: one fragment per query point. Runs the same rest-position search and
 // displacement as WaveModel::sample on the CPU, so the two heights can be compared.
 uniform sampler2D uPoints; // RG32F, world XZ of query i at texel (i, 0)
 

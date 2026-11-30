@@ -34,8 +34,11 @@ struct Lantern {
     float fade = 0.0f;      // 0..1 presence: ramps up after a spawn and down before a recycle
     bool recycling = false; // fading out; respawned once fade reaches 0
     float respawnDepth = -1.0f; // >= 0: left the strip over a side edge, respawn this far ahead (m)
-    FlickerState flicker;   // candle flicker (§5.5)
+    FlickerState flicker;   // candle flicker
 };
+
+// Unit lantern -> world: translation * tilt * yaw * uniform scale by the lantern size.
+glm::mat4 lanternModel(const Lantern& l);
 
 struct LanternStats {
     static constexpr float kOverlapTolerance = 0.001f; // m; shallower contacts count as touching
@@ -69,7 +72,7 @@ struct LanternStats {
     int gustsActive = 0;          // lanterns inside a gust right now
     long long gustsEver = 0;      // gusts started since the last respawn-all
 
-    // Spacing (M4 clumping check), measured every kSpacingInterval steps: the mean distance from
+    // Spacing, measured every kSpacingInterval steps: the mean distance from
     // each lantern to its nearest neighbour, over all lanterns and over those < kBandEdges[1] ahead
     // ("near"). The baseline is the first measurement after a respawn-all or a count change; the
     // ratios to it are tracked as min/max since then.
@@ -88,11 +91,13 @@ struct LanternStats {
 
 class FlowField;
 
-// Lantern dynamics (§5.4): buoyancy and tilt from the waves (spring-dampers), drift with the
-// current (§5.2 flow field), yaw spin from the flow's vorticity, soft collisions through a spatial
+// Lantern dynamics: buoyancy and tilt from the waves (spring-dampers), drift with the
+// current (flow field), yaw spin from the flow's vorticity, soft collisions through a spatial
 // hash, and recycling inside a play strip that follows the camera.
 class LanternSim {
 public:
+    static constexpr int kMaxCount = 2000; // lantern count cap (UI and --lanterns)
+
     // Matches the lantern count to the params (spawning or dropping lanterns) and carries out a
     // requested respawn. Call once per frame before the fixed steps; `anchorXZ` is the camera XZ.
     void sync(const Params& params, const WaveModel& waves, const FlowField& flow, const RippleHeights& ripples,

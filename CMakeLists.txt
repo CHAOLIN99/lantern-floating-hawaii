@@ -51,7 +51,6 @@ add_subdirectory(external/glad)
 
 add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp
-    ${imgui_SOURCE_DIR}/imgui_demo.cpp
     ${imgui_SOURCE_DIR}/imgui_draw.cpp
     ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp
@@ -119,3 +118,23 @@ endif()
 
 # Put the executable at build/lanterns regardless of generator.
 set_target_properties(lanterns PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# ---------------------------------------------------------------------------
+# Tests (ctest). The check modes compare the GPU result against an independent CPU model and exit
+# non-zero on failure, so they need a GPU and a window session; screenshots go to the build tree.
+# ---------------------------------------------------------------------------
+enable_testing()
+set(LANTERNS_TEST_ARGS --window 640x360 --no-ui)
+add_test(NAME wave_check
+    COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_wave.png ${LANTERNS_TEST_ARGS} --frames 60 --wave-check)
+add_test(NAME flow_check
+    COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_flow.png ${LANTERNS_TEST_ARGS} --frames 60 --flow-check)
+add_test(NAME ripple_check
+    COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_ripple.png ${LANTERNS_TEST_ARGS}
+            --frames 300 --camera reference --splat --ripple-check)
+# Invalid command lines must be rejected with a message instead of being clamped or ignored.
+foreach(bad "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
+    string(REPLACE ";" "_" name "${bad}")
+    add_test(NAME cli_rejects${name} COMMAND lanterns ${bad})
+    set_tests_properties(cli_rejects${name} PROPERTIES PASS_REGULAR_EXPRESSION "Invalid argument|Unknown camera")
+endforeach()

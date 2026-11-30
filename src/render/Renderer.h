@@ -37,7 +37,6 @@ struct RenderStats {
     int waterTriangles = 0;
     int lanternInstances = 0; // lanterns drawn this frame
     int flowArrows = 0;       // flow debug arrows drawn this frame
-    int particleInstances = 0;     // fire + smoke + far-glow sprites drawn this frame
     int fireInstances = 0;
     int smokeInstances = 0;
     int farGlowInstances = 0;
@@ -46,7 +45,7 @@ struct RenderStats {
     int reflectionWidth = 0, reflectionHeight = 0; // reflection target size (0: off)
 };
 
-// Runs the frame's passes (§8 of the plan) into an RGBA16F scene FBO, then post-processes to the
+// Runs the frame's passes into an RGBA16F scene FBO, then post-processes to the
 // default framebuffer. ImGui is drawn afterwards by the App.
 class Renderer {
 public:

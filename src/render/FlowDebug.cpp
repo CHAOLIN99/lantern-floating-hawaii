@@ -59,9 +59,7 @@ int FlowDebug::drawArrows(const RenderContext& ctx) {
     const int perRow = std::clamp(2 * static_cast<int>(p.arrowExtent / spacing) + 1, 1, kMaxArrowsPerRow);
 
     // Center the grid a little ahead of the camera, snapped to the spacing so arrows don't swim.
-    const glm::vec3 forward = -glm::vec3(glm::inverse(ctx.view)[2]);
-    glm::vec2 heading(forward.x, forward.z);
-    heading = glm::length(heading) > 1e-4f ? glm::normalize(heading) : glm::vec2(0.0f);
+    const glm::vec2 heading = viewForwardXZ(ctx.view, glm::vec2(0.0f));
     const glm::vec2 center = glm::vec2(ctx.cameraPos.x, ctx.cameraPos.z) + heading * (kGridAhead * p.arrowExtent);
     const glm::vec2 origin = glm::round(center / spacing) * spacing - spacing * 0.5f * static_cast<float>(perRow - 1);
 

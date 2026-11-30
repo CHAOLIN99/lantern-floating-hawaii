@@ -1,6 +1,6 @@
 #pragma once
 
-// Interactive ripple height field (Tessendorf iWave / ocean realism Step 6). The field itself lives
+// Interactive ripple height field (Tessendorf iWave). The field itself lives
 // on the GPU; the CPU keeps a block-averaged copy for buoyancy. GLSL twin of RippleFrame::weight and
 // RippleHeights::height: shaders/common/ripple.glsl (rippleWeight, rippleHeight); change both together.
 
@@ -48,8 +48,6 @@ public:
     // Visible ripple height at world XZ (bilinear between block centers, times the frame's weight);
     // 0 when there is no valid copy. GLSL: rippleHeight (which reads the full-resolution field).
     float height(glm::vec2 xz) const;
-    bool valid() const { return valid_; }
-    const RippleFrame& frame() const { return frame_; }
 
 private:
     friend class RippleSim;
@@ -118,14 +116,13 @@ public:
     // Takes the oldest finished readback as the CPU copy (one frame late). With `wait`, blocks until
     // it is ready (deterministic --screenshot runs); otherwise it keeps the old copy if not.
     void collectReadback(const Params::Ripples& p, bool wait);
-    // §8 step 2: re-centers on the camera, splats the lanterns and queued splats, runs `steps` fixed
+    // Re-centers on the camera, splats the lanterns and queued splats, runs `steps` fixed
     // steps of `dt`, then starts the downsampled readback.
     void update(const Params::Ripples& p, const LanternSim& lanterns, glm::vec3 cameraPos, glm::vec3 cameraForward,
                 int steps, float dt);
 
     bool active() const { return active_; } // enabled and simulated (the water should sample it)
     GLuint texture() const { return state_[cur_].colorTexture(); }
-    const RippleFrame& frame() const { return frame_; }
     const RippleHeights& heights() const { return heights_; }
     const RippleStats& stats() const { return stats_; }
     // Binds the field to texture `unit` and sets the uniforms of common/ripple.glsl on the bound
@@ -158,7 +155,7 @@ private:
     void place(const Params::Ripples& p, glm::vec3 cameraPos, glm::vec3 cameraForward);
     void recenter(glm::ivec2 newCenterCells);
     void clearState();
-    int drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float frameDt, float stepDt);
+    int drawSplats(const Params::Ripples& p, const LanternSim& lanterns, float stepDt);
     void step(float dt, float alpha, float gDt2, bool addSplats);
     void startReadback();
     void readFull(std::vector<glm::vec2>& out); // RG: current and previous height

@@ -36,7 +36,7 @@ struct LightStats {
     float minFlicker = 0.0f, maxFlicker = 0.0f; // glow of the chosen lanterns
 };
 
-// Picks the nearest lit lanterns as point lights (§7.5) and uploads them in the LightBlock UBO.
+// Picks the nearest lit lanterns as point lights and uploads them in the LightBlock UBO.
 // A light's position is a point inside its paper body, its intensity follows the same glow as the
 // paper. Lights fade out continuously as they approach the distance of the first lantern that
 // was not chosen, so a lantern entering or leaving the set never pops.

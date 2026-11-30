@@ -3,20 +3,13 @@
 #include <glm/glm.hpp>
 
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 
 namespace {
 
-float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
-float smooth01(float t) {
-    t = clampf(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-float lerp(float a, float b, float t) { return a + (b - a) * t; }
-
-float segment(float t, float a, float b) { return smooth01((t - a) / (b - a)); }
+// 0 before `a`, 1 after `b`, smoothstep in between.
+float segment(float t, float a, float b) { return glm::smoothstep(a, b, t); }
 
 } // namespace
 
@@ -28,15 +21,25 @@ bool DemoDirector::begin(const std::string& outputPath, int width, int height) {
     }
     width_ = width;
     height_ = height;
-    frame_ = 0;
-    splatMask_ = 0;
+
+    // The path goes to /bin/sh inside double quotes, where these characters are still special.
+    if (outputPath.find_first_of("\"$`\\") != std::string::npos) {
+        std::fprintf(stderr, "[Demo] output path must not contain \", $, ` or \\: %s\n", outputPath.c_str());
+        return false;
+    }
 
     // yuv420p needs even dims; CRF 20 is a good size/quality trade for a course demo.
     char cmd[1024];
-    std::snprintf(cmd, sizeof(cmd),
+    const int len = std::snprintf(cmd, sizeof(cmd),
                   "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - "
                   "-an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p \"%s\"",
                   width, height, kFps, outputPath.c_str());
+    if (len < 0 || static_cast<size_t>(len) >= sizeof(cmd)) {
+        std::fprintf(stderr, "[Demo] output path too long: %s\n", outputPath.c_str());
+        return false;
+    }
+    // If ffmpeg is missing or dies, writes must fail with EPIPE instead of killing the process.
+    std::signal(SIGPIPE, SIG_IGN);
     pipe_ = popen(cmd, "w");
     if (!pipe_) {
         std::fprintf(stderr, "[Demo] failed to start ffmpeg\n");
@@ -47,16 +50,16 @@ bool DemoDirector::begin(const std::string& outputPath, int width, int height) {
     return true;
 }
 
-void DemoDirector::end() {
-    if (pipe_) {
-        const int status = pclose(pipe_);
-        pipe_ = nullptr;
-        if (status != 0) {
-            std::fprintf(stderr, "[Demo] ffmpeg exited with status %d\n", status);
-        } else {
-            std::printf("[Demo] finished (%d frames written)\n", frame_);
-        }
+bool DemoDirector::end() {
+    if (!pipe_) return true;
+    const int status = pclose(pipe_);
+    pipe_ = nullptr;
+    if (status != 0) {
+        std::fprintf(stderr, "[Demo] ffmpeg exited with status %d\n", status);
+        return false;
     }
+    std::printf("[Demo] finished (%d frames written)\n", frame_);
+    return true;
 }
 
 bool DemoDirector::writeFrame(const unsigned char* rgb, int width, int height) {
@@ -69,18 +72,15 @@ bool DemoDirector::writeFrame(const unsigned char* rgb, int width, int height) {
     return true;
 }
 
-bool DemoDirector::tick(float simTime, gfx::Camera& camera, Params& params, bool& showUi,
-                        void (*addSplat)(void* user, float x, float z), void* splatUser) {
+void DemoDirector::tick(gfx::Camera& camera, Params& params, bool& showUi, std::vector<glm::vec2>& splats) {
     if (frame_ == 0) defaults_ = params;
     const float t = static_cast<float>(frame_) / static_cast<float>(kFps);
-    applyAt(t, camera, params, showUi, addSplat, splatUser);
-    (void)simTime;
+    applyAt(t, camera, params, showUi, splats);
     ++frame_;
-    return frame_ < totalFrames();
 }
 
 void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& showUi,
-                           void (*addSplat)(void* user, float x, float z), void* splatUser) {
+                           std::vector<glm::vec2>& splats) {
     // Restore base look, then layer the active section on top.
     params.fire.flameSize = defaults_.fire.flameSize;
     params.flow.curlStrength = defaults_.flow.curlStrength;
@@ -114,8 +114,8 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
         const glm::vec3 start = c.referencePos;
         const glm::vec3 end(2.0f, 8.0f, -18.0f);
         const glm::vec3 pos = glm::mix(start, end, u);
-        const float yaw = glm::radians(lerp(c.referenceYawDeg, 12.0f, u));
-        const float pitch = glm::radians(lerp(c.referencePitchDeg, -22.0f, u));
+        const float yaw = glm::radians(glm::mix(c.referenceYawDeg, 12.0f, u));
+        const float pitch = glm::radians(glm::mix(c.referencePitchDeg, -22.0f, u));
         camera.setFly(pos, yaw, pitch);
         params.camera.fovDeg = c.referenceFovDeg;
         return;
@@ -136,7 +136,7 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
         for (int i = 0; i < 4; ++i) {
             if (t >= splatTimes[i] && (splatMask_ & (1u << i)) == 0) {
                 splatMask_ |= (1u << i);
-                if (addSplat) addSplat(splatUser, splatXZ[i].x, splatXZ[i].y);
+                splats.push_back(splatXZ[i]);
             }
         }
         return;
@@ -147,8 +147,8 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
         // Ease back toward a slightly higher reference for the UI section.
         const float u = segment(t, 35.0f, 38.0f);
         const glm::vec3 pos = glm::mix(glm::vec3(2.0f, 8.0f, -18.0f), glm::vec3(0.0f, 3.5f, 4.0f), u);
-        const float yaw = glm::radians(lerp(12.0f, 0.0f, u));
-        const float pitch = glm::radians(lerp(-22.0f, -14.5f, u));
+        const float yaw = glm::radians(glm::mix(12.0f, 0.0f, u));
+        const float pitch = glm::radians(glm::mix(-22.0f, -14.5f, u));
         camera.setFly(pos, yaw, pitch);
         params.camera.fovDeg = c.referenceFovDeg;
         showUi = true;
@@ -156,18 +156,18 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
         if (t < 40.0f) {
             params.demoUiFocus = 1; // Fire
             // Flame size: 1 → 2.2
-            params.fire.flameSize = lerp(1.0f, 2.2f, segment(t, 36.0f, 40.0f));
+            params.fire.flameSize = glm::mix(1.0f, 2.2f, segment(t, 36.0f, 40.0f));
         } else if (t < 45.0f) {
             params.demoUiFocus = 2; // Flow
             params.fire.flameSize = 2.2f;
             // Flow swirl: 0.25 → 0.7
-            params.flow.curlStrength = lerp(0.25f, 0.7f, segment(t, 40.0f, 45.0f));
+            params.flow.curlStrength = glm::mix(0.25f, 0.7f, segment(t, 40.0f, 45.0f));
         } else {
             params.demoUiFocus = 3; // Waves
             params.fire.flameSize = 2.2f;
             params.flow.curlStrength = 0.7f;
             // Wave height: 1 → 2.5
-            params.waves.amplitudeScale = lerp(1.0f, 2.5f, segment(t, 45.0f, 50.0f));
+            params.waves.amplitudeScale = glm::mix(1.0f, 2.5f, segment(t, 45.0f, 50.0f));
         }
         return;
     }
@@ -178,25 +178,17 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
         params.flow.showArrows = true;
         // A slow yaw orbit so the eddies read while the camera turns.
         const float u = segment(t, 50.0f, 65.0f);
-        const float yawDeg = lerp(c.highYawDeg, c.highYawDeg + 40.0f, u);
+        const float yawDeg = glm::mix(c.highYawDeg, c.highYawDeg + 40.0f, u);
         camera.setOrbit(c.highTarget, glm::radians(yawDeg), glm::radians(c.highPitchDeg), c.highDistance);
         return;
     }
 
-    // --- 65–75 s: return to the reference shot ---
-    {
-        const float u = segment(t, 65.0f, 70.0f);
-        if (u < 1.0f) {
-            // Blend high → reference by teleporting once the blend finishes; during the blend keep high
-            // then cut to reference (avoids a broken orbit/fly mix).
-            if (u < 0.5f) {
-                setHigh();
-                params.flow.showArrows = true;
-            } else {
-                setReference();
-            }
-        } else {
-            setReference();
-        }
+    // --- 65–75 s: hold the high view, then cut to the reference shot at 67.5 s (blending an orbit
+    // camera into a fly camera looks broken) ---
+    if (t < 67.5f) {
+        setHigh();
+        params.flow.showArrows = true;
+    } else {
+        setReference();
     }
 }

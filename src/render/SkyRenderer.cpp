@@ -5,6 +5,7 @@
 #include "gfx/Shader.h"
 #include "render/WaterRenderer.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace render {
@@ -41,7 +42,8 @@ SkyBlock SkyRenderer::makeBlock(const Params& params, float time) {
     b.sunHalo = glm::vec4(s.haloIntensity, s.haloPower, s.glowIntensity, s.glowPower);
     b.horizonColor = glm::vec4(s.horizonColor, s.antiSunHorizon);
     b.midColor = glm::vec4(s.midColor, glm::radians(s.midElevationDeg));
-    b.topColor = glm::vec4(s.topColor, glm::radians(s.topElevationDeg));
+    // smoothstep(mid, top, el) needs top above mid.
+    b.topColor = glm::vec4(s.topColor, glm::radians(std::max(s.topElevationDeg, s.midElevationDeg + 0.1f)));
     b.cloudBand = glm::vec4(glm::radians(s.cloudLowDeg), glm::radians(s.cloudHighDeg), glm::radians(s.cloudLowFadeDeg),
                             glm::radians(s.cloudHighFadeDeg));
     b.cloudShape = glm::vec4(s.cloudScale, s.cloudCurvature, s.cloudSoftness, s.cloudSpeed * time);

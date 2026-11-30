@@ -31,7 +31,7 @@ struct FlowCheckResult {
     bool passed() const { return valid && maxError < kTolerance; }
 };
 
-// Flow-field debug tools (§5.2): an arrow grid of the current on the water, evaluated on the GPU
+// Flow-field debug tools: an arrow grid of the current on the water, evaluated on the GPU
 // with common/flow.glsl, and a check that the GLSL current matches sim::FlowField at random points.
 class FlowDebug {
 public:

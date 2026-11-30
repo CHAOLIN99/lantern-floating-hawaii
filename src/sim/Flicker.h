@@ -6,7 +6,7 @@
 
 namespace sim {
 
-// Per-lantern flicker state (§5.5).
+// Per-lantern flicker state.
 struct FlickerState {
     float value = 1.0f;       // f(t), in [kMin, kMax]
     float glow = 1.0f;        // f smoothed over Params::Flicker::glowSmoothing (drives the paper glow)

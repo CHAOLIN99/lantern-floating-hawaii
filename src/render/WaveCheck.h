@@ -20,7 +20,7 @@ class DebugLines;
 class WaterRenderer;
 
 struct WaveCheckResult {
-    static constexpr float kTolerance = 0.01f; // m (§11 M2)
+    static constexpr float kTolerance = 0.01f; // m
 
     bool valid = false;
     float time = 0.0f;          // sim time of the check
@@ -36,7 +36,7 @@ struct WaveCheckResult {
     }
 };
 
-// M2 debug check. Samples random on-screen water points with the CPU WaveModel and compares them
+// Debug check. Samples random on-screen water points with the CPU WaveModel and compares them
 // (a) with the GLSL wave functions evaluated on the GPU at the same points, and (b) with the
 // rendered water mesh: for each point the grid is drawn through water.vert into one pixel whose
 // center is exactly the point's XZ (top-down orthographic), so the rasterizer returns the mesh

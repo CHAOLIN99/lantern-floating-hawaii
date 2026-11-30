@@ -15,8 +15,8 @@ void GpuTimer::collect(int slot) {
     GLuint64 ns = 0;
     glGetQueryObjectui64v(q, GL_QUERY_RESULT, &ns);
     pending_[static_cast<size_t>(slot)] = false;
-    lastMs_ = static_cast<float>(static_cast<double>(ns) * 1e-6);
-    smoothedMs_ = smoothedMs_ <= 0.0f ? lastMs_ : smoothedMs_ + (lastMs_ - smoothedMs_) * kSmoothing;
+    const float ms = static_cast<float>(static_cast<double>(ns) * 1e-6);
+    smoothedMs_ = smoothedMs_ <= 0.0f ? ms : smoothedMs_ + (ms - smoothedMs_) * kSmoothing;
 }
 
 void GpuTimer::begin() {

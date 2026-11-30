@@ -3,7 +3,7 @@
 #include "common/noise.glsl"
 #include "common/flow.glsl"
 
-// M4 debug check: one fragment per query point, evaluating the same current as FlowField::velocity
+// Debug check: one fragment per query point, evaluating the same current as FlowField::velocity
 // on the CPU, so the two can be compared.
 uniform sampler2D uPoints; // RG32F, world XZ of query i at texel (i, 0)
 

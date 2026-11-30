@@ -23,7 +23,7 @@ void main() {
     vec3 dir = normalize(mat3(uInvView) * (viewRay.xyz / viewRay.w));
 
     // Derivatives before discard: neighbors straddling the horizon would otherwise break fwidth /
-    // dFdx (and that hung the Metal GL driver in Step 3).
+    // dFdx (and that hung the Metal GL driver).
     float tDeriv = abs(uCameraPos.y) / max(abs(dir.y), 1e-5);
     vec3 derivPos = uCameraPos + dir * tDeriv;
     derivPos.y = 0.0;
@@ -31,12 +31,13 @@ void main() {
     vec4 nvDeriv = gerstnerNormalVariance(derivPos.xz, max(footprint, 0.0), 0.0);
     float aaExtra = specularAaExtra(nvDeriv.xyz);
 
-    if (dir.y >= -1e-5) discard;
+    // Rays that miss the plane are shaded anyway and discarded at the end, so every derivative
+    // below (sky lookups inside shadeOceanSurface) runs in uniform control flow.
+    bool hits = dir.y < -1e-5;
+    float t = -uCameraPos.y / min(dir.y, -1e-5);
+    hits = hits && t > 0.0;
 
-    float t = -uCameraPos.y / dir.y;
-    if (t <= 0.0) discard;
-
-    vec3 worldPos = uCameraPos + dir * t;
+    vec3 worldPos = uCameraPos + dir * abs(t);
     worldPos.y = 0.0;
 
     // Write the plane's depth so later geometry still depth-tests correctly, and so the mesh
@@ -49,4 +50,5 @@ void main() {
     // Smooth far roughness ramp — avoid a step that reads as horizontal bands near the horizon.
     float detailSigma2 = min(1.2 * smoothstep(100.0, 320.0, dist), 0.06);
     fragColor = vec4(shadeOceanSurface(worldPos, nv.xyz, nv.w, detailSigma2, aaExtra, uReflectionSunScale), 1.0);
+    if (!hits) discard;
 }

@@ -21,7 +21,8 @@ public:
 
     bool init(gfx::ShaderLibrary& shaders);
     // Sizes the bloom chain for a scene of fbWidth x fbHeight (level 0 is half resolution).
-    void resize(int fbWidth, int fbHeight);
+    // Returns false if a bloom target could not be created.
+    bool resize(int fbWidth, int fbHeight);
     // Returns the number of draw calls issued.
     int apply(const gfx::Framebuffer& hdr, const Params::Rendering& r, gfx::FullscreenTriangle& fullscreen,
               int fbWidth, int fbHeight);

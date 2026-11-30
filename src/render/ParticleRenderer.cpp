@@ -48,7 +48,8 @@ bool ParticleRenderer::init(gfx::ShaderLibrary& shaders) {
     glBindTexture(GL_TEXTURE_2D, dummyDepth_);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1, 1, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    const float farDepth = 1.0f;
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1, 1, 0, GL_DEPTH_COMPONENT, GL_FLOAT, &farDepth);
     glBindTexture(GL_TEXTURE_2D, 0);
     // Instance attribs are rebound per draw onto the shared quad VAO.
     shader_ = &shaders.create("particle.vert", "particle.frag");
@@ -67,7 +68,7 @@ void ParticleRenderer::prepare(const RenderContext& ctx, const fx::LodManager& l
     const Clock::time_point start = Clock::now();
     const std::vector<sim::Lantern>& lanterns = ctx.lanterns.lanterns();
     lanternModels_.resize(lanterns.size());
-    for (size_t i = 0; i < lanterns.size(); ++i) lanternModels_[i] = lanternModel(lanterns[i]);
+    for (size_t i = 0; i < lanterns.size(); ++i) lanternModels_[i] = sim::lanternModel(lanterns[i]);
 
     fire_.clear();
     smoke_.clear();
@@ -102,7 +103,7 @@ void ParticleRenderer::prepare(const RenderContext& ctx, const fx::LodManager& l
     // Smoke: back to front (largest distance first).
     std::sort(smoke_.begin(), smoke_.end(),
               [](const Instance& a, const Instance& b) { return a.misc.z > b.misc.z; });
-    for (Instance& s : smoke_) s.misc.z = 2.0f; // max diameter unused for smoke (no min-pixel grow cap)
+    for (Instance& s : smoke_) s.misc.z = 2.0f; // max diameter (m) a distant smoke sprite may grow to under the min-pixel rule
 
     // Far-tier glow billboards at the candle height inside each far-weighted lantern.
     const Params::Lod& lodP = ctx.params.lod;
@@ -139,6 +140,7 @@ int ParticleRenderer::drawInstances(const RenderContext& ctx, GLuint sceneDepth,
 
     shader_->use();
     shader_->set("uViewProj", ctx.viewProj);
+    shader_->set("uClipPlane", ctx.clipPlane);
     shader_->set("uCameraRight", glm::vec3(ctx.view[0][0], ctx.view[1][0], ctx.view[2][0]));
     shader_->set("uCameraUp", glm::vec3(ctx.view[0][1], ctx.view[1][1], ctx.view[2][1]));
     shader_->set("uPixelScale", 0.5f * static_cast<float>(ctx.fbHeight) * ctx.proj[1][1]);

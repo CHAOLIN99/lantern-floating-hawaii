@@ -30,12 +30,14 @@ bool PostProcess::init(gfx::ShaderLibrary& shaders) {
     return brightPass_->valid() && blur_->valid() && composite_->valid();
 }
 
-void PostProcess::resize(int fbWidth, int fbHeight) {
+bool PostProcess::resize(int fbWidth, int fbHeight) {
+    bool ok = true;
     for (int i = 0; i < kBloomLevels; ++i) {
         const int w = std::max(1, fbWidth >> (i + 1));
         const int h = std::max(1, fbHeight >> (i + 1));
-        bloom_[static_cast<size_t>(i)].create(w, h, GL_RGBA16F, false);
+        ok = bloom_[static_cast<size_t>(i)].create(w, h, GL_RGBA16F, false) && ok;
     }
+    return ok;
 }
 
 int PostProcess::apply(const gfx::Framebuffer& hdr, const Params::Rendering& r, gfx::FullscreenTriangle& fullscreen,

@@ -2,7 +2,7 @@
 
 #include "common/ripple.glsl"
 
-// One fixed step of Tessendorf iWave (ocean realism Step 6):
+// One fixed step of Tessendorf iWave:
 //   vd = G ∗ h   (13×13 vertical-derivative kernel, deep-water ± capillary)
 //   h_new = (h·(2 − α Δt) − h_prev − g Δt² · vd) / (1 + α Δt)
 // Splats are velocity impulses: h_new += splat · Δt (applied on the first few steps of a frame).

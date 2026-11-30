@@ -21,12 +21,6 @@ bool sameWaves(const Params::Waves& a, const Params::Waves& b) {
            a.fadeStartWavelengths == b.fadeStartWavelengths && a.fadeEndWavelengths == b.fadeEndWavelengths;
 }
 
-// Same definition as GLSL smoothstep.
-float smoothstepf(float e0, float e1, float x) {
-    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
 // Fully developed JONSWAP / Pierson–Moskowitz-style peak frequency (rad/s) from U10.
 float jonswapPeakOmega(float windSpeed) {
     const float U = std::max(windSpeed, 0.5f);
@@ -76,7 +70,7 @@ void WaveModel::generate(const Params::Waves& p) {
         const float u = count > 1 ? (static_cast<float>(i) + rand01()) / static_cast<float>(count) : 0.5f;
         const float jitter = 1.0f + p.wavelengthJitter * (2.0f * rand01() - 1.0f);
         lambdas[static_cast<size_t>(i)] =
-            std::clamp(std::exp(logMin + (logMax - logMin) * u) * jitter, minL, maxL) * p.wavelengthScale;
+            std::clamp(std::exp(logMin + (logMax - logMin) * u) * jitter, minL, maxL) * std::max(p.wavelengthScale, 0.05f);
     }
     std::sort(lambdas.begin(), lambdas.end(), std::greater<float>());
 
@@ -110,7 +104,7 @@ void WaveModel::generate(const Params::Waves& p) {
         float A = energy * std::sqrt(std::max(2.0f * S * dOmega, 0.0f));
         // Cap short-wave slope: JONSWAP bins at λ ≲ 1.5 m keep similar kA to the swell and read as
         // bright contour sparkle when fully resolved. Detail normals cover that band instead.
-        const float shortT = smoothstepf(0.4f, 1.8f, L);
+        const float shortT = glm::smoothstep(0.4f, 1.8f, L);
         A *= 0.2f + 0.8f * shortT;
         A = std::clamp(A, minA, maxA);
 
@@ -138,8 +132,7 @@ void WaveModel::generate(const Params::Waves& p) {
     }
 
     clamped_ = kaSum_ > 1e-6f && p.steepness * kaSum_ > kMaxSteepnessSum;
-    steepness_ = (kaSum_ > 1e-6f && clamped_) ? kMaxSteepnessSum / kaSum_ : p.steepness;
-    if (kaSum_ <= 1e-6f) steepness_ = p.steepness;
+    steepness_ = clamped_ ? kMaxSteepnessSum / kaSum_ : p.steepness;
     fadeStart_ = p.fadeStartWavelengths;
     fadeEnd_ = std::max(p.fadeEndWavelengths, p.fadeStartWavelengths + 0.01f);
 }
@@ -161,7 +154,7 @@ WaveModel::Phases WaveModel::phasesAt(float t) const {
 
 // GLSL: waveDistanceFade
 float WaveModel::fade(const GerstnerWave& w, float dist) const {
-    return 1.0f - smoothstepf(fadeStart_ * w.wavelength, fadeEnd_ * w.wavelength, dist);
+    return 1.0f - glm::smoothstep(fadeStart_ * w.wavelength, fadeEnd_ * w.wavelength, dist);
 }
 
 // GLSL: gerstnerDisplace
@@ -181,7 +174,7 @@ glm::vec3 WaveModel::displace(glm::vec2 x0, const Phases& ph) const {
     return p;
 }
 
-// GLSL: gerstnerNormal (distance fade on, no footprint fade). Cross product of the exact tangents
+// GLSL: gerstnerNormalVariance (distance fade on, no footprint fade). Cross product of the exact tangents
 // dP/dx0.z x dP/dx0.x of the displacement above.
 glm::vec3 WaveModel::normal(glm::vec2 x0, const Phases& ph) const {
     const glm::vec2 rel = x0 - origin_;
@@ -199,10 +192,6 @@ glm::vec3 WaveModel::normal(glm::vec2 x0, const Phases& ph) const {
     }
     return glm::normalize(glm::cross(tz, tx));
 }
-
-glm::vec3 WaveModel::displace(glm::vec2 x0, float t) const { return displace(x0, phasesAt(t)); }
-
-glm::vec3 WaveModel::normal(glm::vec2 x0, float t) const { return normal(x0, phasesAt(t)); }
 
 // GLSL: gerstnerFindRest. Fixed-point search for the rest position that lands on worldXZ.
 glm::vec2 WaveModel::findRest(glm::vec2 worldXZ, const Phases& ph) const {
@@ -225,7 +214,6 @@ WaveSample WaveModel::sample(glm::vec2 worldXZ, float t) const {
     WaveSample s{};
     s.height = p.y;
     s.normal = normal(x0, ph);
-    s.restXZ = x0;
     s.residual = glm::length(glm::vec2(p.x, p.z) - worldXZ);
     return s;
 }

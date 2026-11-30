@@ -1,4 +1,4 @@
-// Ripple height field (Tessendorf iWave / §5.3). CPU twin: src/sim/RippleSim.cpp
+// Ripple height field (Tessendorf iWave). CPU twin: src/sim/RippleSim.cpp
 // (rippleWeight = RippleFrame::weight, rippleHeight = RippleHeights::height). The CPU reads a
 // block-averaged copy for buoyancy; here the full-resolution field is read. Uniforms are set by
 // sim::RippleSim::setUniforms.
