@@ -19,9 +19,23 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cfloat>
+#include <cstdarg>
 #include <cstdio>
+#include <type_traits>
 
 namespace {
+
+// Panel palette: slate surfaces with the lantern-paper amber as the single accent.
+const ImVec4 kAccent(1.00f, 0.69f, 0.33f, 1.00f);
+const ImVec4 kGood(0.45f, 0.86f, 0.55f, 1.00f);
+const ImVec4 kWarn(1.00f, 0.72f, 0.30f, 1.00f);
+const ImVec4 kBad(1.00f, 0.42f, 0.42f, 1.00f);
+
+ImVec4 withAlpha(ImVec4 c, float a) {
+    c.w = a;
+    return c;
+}
 
 bool resetButton(const char* id) {
     ImGui::PushID(id);
@@ -34,8 +48,68 @@ bool hdrColor(const char* label, glm::vec3& c) {
     return ImGui::ColorEdit3(label, glm::value_ptr(c), ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 }
 
+void tooltip(const char* text) {
+    ImGui::SetItemTooltip("%s", text);
+}
+
+// One label / value row of a two-column readout table.
+void statRow(const char* label, const char* fmt, ...) IM_FMTARGS(2);
+void statRow(const char* label, const char* fmt, ...) {
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::TextDisabled("%s", label);
+    ImGui::TableNextColumn();
+    va_list args;
+    va_start(args, fmt);
+    ImGui::TextV(fmt, args);
+    va_end(args);
+}
+
+bool beginStatTable(const char* id) {
+    if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX)) return false;
+    ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 7.0f);
+    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+    return true;
+}
+
+// Collapsing header with a quiet "Reset" button on its right edge, usable while collapsed.
+// --demo can force one section open (and the others closed) so the swept slider stays visible.
+bool section(const char* label, bool defaultOpen, int focusId, int demoFocus, bool* reset) {
+    if (demoFocus != 0) ImGui::SetNextItemOpen(demoFocus == focusId, ImGuiCond_Always);
+    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_AllowOverlap;
+    if (demoFocus == 0 && defaultOpen) flags |= ImGuiTreeNodeFlags_DefaultOpen;
+    const bool open = ImGui::CollapsingHeader(label, flags);
+    if (reset != nullptr) {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float w = ImGui::CalcTextSize("Reset").x + style.FramePadding.x * 2.0f;
+        ImGui::SameLine();
+        ImGui::SetCursorScreenPos(ImVec2(max.x - w - style.FramePadding.x,
+                                         min.y + (max.y - min.y - ImGui::GetTextLineHeight()) * 0.5f -
+                                             style.FramePadding.y));
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        if (resetButton(label)) *reset = true;
+        ImGui::PopStyleColor(2);
+        tooltip("Restore this section's defaults");
+    }
+    return open;
+}
+
+// Buttons sharing one row at equal width.
+bool rowButton(const char* label, int index, int count) {
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    if (index == 0) ImGui::BeginGroup();
+    if (index > 0) ImGui::SameLine();
+    const float w = (ImGui::GetContentRegionAvail().x - spacing * static_cast<float>(count - 1 - index)) /
+                    static_cast<float>(count - index);
+    const bool pressed = ImGui::Button(label, ImVec2(w, 0.0f));
+    if (index == count - 1) ImGui::EndGroup();
+    return pressed;
+}
+
 void drawSky(Params::Sky& s) {
-    if (resetButton("sky")) s = Params::Sky{};
     ImGui::SeparatorText("Gradient");
     hdrColor("Horizon", s.horizonColor);
     hdrColor("Mid", s.midColor);
@@ -67,7 +141,6 @@ void drawSky(Params::Sky& s) {
 }
 
 void drawShore(Params::Shore& s) {
-    if (resetButton("shore")) s = Params::Shore{};
     ImGui::SeparatorText("Layout (rebuilds mesh)");
     int seed = static_cast<int>(s.seed);
     if (ImGui::InputInt("Seed", &seed)) s.seed = static_cast<unsigned>(std::max(seed, 0));
@@ -90,7 +163,6 @@ void drawShore(Params::Shore& s) {
 
 void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::WaveCheckResult& check,
                UiActions& actions) {
-    if (resetButton("waves")) w = Params::Waves{};
     ImGui::SliderFloat("Amplitude scale", &w.amplitudeScale, 0.0f, 3.0f);
     ImGui::SliderFloat("Wavelength scale", &w.wavelengthScale, 0.25f, 3.0f);
     ImGui::SliderFloat("Wind direction", &w.windDirDeg, -180.0f, 180.0f, "%.0f deg");
@@ -98,6 +170,7 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
     ImGui::SliderFloat("Steepness Q", &w.steepness, 0.0f, 1.0f);
     ImGui::SliderInt("Wave count", &w.count, 1, sim::WaveModel::kMaxWaves);
     int seed = static_cast<int>(w.seed);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0f);
     if (ImGui::InputInt("Seed", &seed)) w.seed = static_cast<unsigned>(std::max(seed, 0));
     ImGui::SameLine();
     if (ImGui::Button("Randomize")) ++w.seed;
@@ -161,7 +234,7 @@ void drawWaves(Params::Waves& w, const sim::WaveModel& model, const render::Wave
     ImGui::SameLine();
     ImGui::Checkbox("Markers", &w.showMarkers);
     if (check.valid) {
-        const ImVec4 color = check.passed() ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+        const ImVec4 color = check.passed() ? kGood : kBad;
         ImGui::TextColored(color, "%s (tolerance %.0f cm) at t = %.2f s", check.passed() ? "PASS" : "FAIL",
                            render::WaveCheckResult::kTolerance * 100.0f, check.time);
         ImGui::Text("CPU vs GLSL height: max %.2e m (%d points)", check.maxGpuError, check.points);
@@ -184,7 +257,7 @@ void drawSpacing(const sim::LanternStats& s) {
     const float ratio = s.nnStart > 0.0f ? s.nnMean / s.nnStart : 1.0f;
     const float nearRatio = s.nnStartNear > 0.0f ? s.nnMeanNear / s.nnStartNear : 1.0f;
     const float worst = std::max(std::fabs(s.nnRatioMin - 1.0f), std::fabs(s.nnRatioMax - 1.0f));
-    const ImVec4 color = worst <= 0.2f ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+    const ImVec4 color = worst <= 0.2f ? kGood : kBad;
     ImGui::Text("Mean nearest-neighbour distance: %.2f m", s.nnMean);
     ImGui::TextColored(color, "  start %.2f m (t = %.1f s), now x%.3f, range x%.3f .. x%.3f", s.nnStart,
                        s.nnStartTime, ratio, s.nnRatioMin, s.nnRatioMax);
@@ -200,7 +273,6 @@ void drawSpacing(const sim::LanternStats& s) {
 
 void drawFlow(Params::Flow& f, const sim::FlowField& flow, const sim::LanternStats& lanterns,
               const render::FlowCheckResult& check, UiActions& actions) {
-    if (resetButton("flow")) f = Params::Flow{};
     ImGui::SliderFloat("Drift speed", &f.driftSpeed, 0.0f, 1.0f, "%.3f m/s");
     ImGui::SliderFloat("Drift direction", &f.driftDirDeg, -180.0f, 180.0f, "%.0f deg");
     ImGui::SliderFloat("Curl strength", &f.curlStrength, 0.0f, 1.0f, "%.3f m/s rms");
@@ -237,7 +309,7 @@ void drawFlow(Params::Flow& f, const sim::FlowField& flow, const sim::LanternSta
     ImGui::SeparatorText("CPU vs GPU check");
     if (ImGui::Button("Check flow")) actions.runFlowCheck = true;
     if (check.valid) {
-        const ImVec4 color = check.passed() ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+        const ImVec4 color = check.passed() ? kGood : kBad;
         ImGui::SameLine();
         ImGui::TextColored(color, "%s at t = %.2f s: max error %.2e m/s over %d points", check.passed() ? "PASS" : "FAIL",
                            check.time, check.maxError, check.points);
@@ -245,7 +317,6 @@ void drawFlow(Params::Flow& f, const sim::FlowField& flow, const sim::LanternSta
 }
 
 void drawLanternPhysics(Params::LanternPhysics& p, Params::Lanterns& l, const sim::LanternStats& s) {
-    if (resetButton("lanternPhysics")) p = Params::LanternPhysics{};
     ImGui::SeparatorText("Buoyancy and tilt");
     ImGui::SliderFloat("Buoyancy k", &p.buoyancyK, 1.0f, 200.0f, "%.1f 1/s^2", ImGuiSliderFlags_Logarithmic);
     ImGui::SliderFloat("Damping ratio", &p.buoyancyDamping, 0.05f, 2.0f);
@@ -296,7 +367,7 @@ void drawLanternPhysics(Params::LanternPhysics& p, Params::Lanterns& l, const si
     ImGui::SeparatorText("Readout");
     ImGui::Text("%d lanterns: %d fading in, %d recycling; %lld respawned", s.count, s.fadingIn, s.recycling,
                 s.respawns);
-    const ImVec4 color = s.overlapPairs == 0 ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+    const ImVec4 color = s.overlapPairs == 0 ? kGood : kBad;
     ImGui::TextColored(color, "Overlapping pairs: %d (deepest %.1f mm)", s.overlapPairs, s.maxOverlap * 1000.0f);
     ImGui::Text("Worst since respawn: %.1f mm, in %lld steps", s.maxOverlapEver * 1000.0f, s.overlapStepsEver);
     ImGui::Text("Contact pair-steps resolved since respawn: %lld", s.contactsEver);
@@ -307,7 +378,6 @@ void drawLanternPhysics(Params::LanternPhysics& p, Params::Lanterns& l, const si
 }
 
 void drawLanternLook(Params::LanternLook& l) {
-    if (resetButton("lanternLook")) l = Params::LanternLook{};
     ImGui::SeparatorText("Paper");
     hdrColor("Cream tint", l.paperCream);
     hdrColor("Orange tint", l.paperOrange);
@@ -332,7 +402,6 @@ void drawLanternLook(Params::LanternLook& l) {
 }
 
 void drawLod(Params::Lod& lod, const FrameStats& stats, const fx::LodStats& s) {
-    if (resetButton("lod")) lod = Params::Lod{};
     ImGui::SliderInt("Near count", &lod.nearCount, 0, 200);
     ImGui::SliderInt("Mid count", &lod.midCount, 0, 300);
     ImGui::SliderFloat("Blend time", &lod.blendTime, 0.05f, 2.0f, "%.2f s");
@@ -350,7 +419,6 @@ void drawLod(Params::Lod& lod, const FrameStats& stats, const fx::LodStats& s) {
 }
 
 void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fire) {
-    if (resetButton("fire")) f = Params::Fire{};
     ImGui::Checkbox("Enabled", &f.enabled);
     ImGui::SliderFloat("Flame size", &f.flameSize, 0.25f, 2.0f);
     ImGui::SliderFloat("Spawn rate", &f.spawnRate, 0.0f, 200.0f, "%.0f /s x flicker (near)");
@@ -398,13 +466,12 @@ void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fir
     ImGui::Text("%d lanterns burning; fire sim %.3f ms/frame, upload %.3f ms", fire.burning, stats.fireMs,
                 stats.particlePrepareMs);
     const bool inside = fire.maxReachSide <= 1.0f && fire.maxReachTop <= 1.0f;
-    ImGui::TextColored(inside ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+    ImGui::TextColored(inside ? kGood : kBad,
                        "Sprite reach: %.2f of inner half-width, %.2f of paper top", fire.maxReachSide,
                        fire.maxReachTop);
 }
 
 void drawSmoke(Params::Smoke& s, const FrameStats& stats, const fx::SmokeStats& smoke) {
-    if (resetButton("smoke")) s = Params::Smoke{};
     ImGui::Checkbox("Enabled", &s.enabled);
     ImGui::SliderFloat("Spawn rate", &s.spawnRate, 0.0f, 20.0f, "%.1f /s x (1.3-f)");
     ImGui::SliderFloat("Life min", &s.lifeMin, 0.5f, 8.0f, "%.2f s");
@@ -433,7 +500,6 @@ void drawSmoke(Params::Smoke& s, const FrameStats& stats, const fx::SmokeStats& 
 }
 
 void drawFlicker(Params::Flicker& f, const sim::LanternStats& s, const fx::FireStats& fire) {
-    if (resetButton("flicker")) f = Params::Flicker{};
     ImGui::SliderFloat("Base", &f.base, sim::Flicker::kMin, sim::Flicker::kMax);
     ImGui::SliderFloat("Amplitude", &f.amplitude, 0.0f, 3.0f);
     ImGui::SliderFloat("Speed", &f.speed, 0.0f, 5.0f);
@@ -454,7 +520,6 @@ void drawFlicker(Params::Flicker& f, const sim::LanternStats& s, const fx::FireS
 }
 
 void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned texture) {
-    if (resetButton("reflection")) r = Params::Reflection{};
     ImGui::Checkbox("Enabled", &r.enabled);
     ImGui::SameLine();
     ImGui::Checkbox("Show texture", &r.showTexture);
@@ -477,7 +542,6 @@ void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned tex
 
 void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::RippleShiftCheck& check,
                  unsigned preview, UiActions& actions) {
-    if (resetButton("ripples")) r = Params::Ripples{};
     ImGui::Checkbox("Enabled", &r.enabled);
     ImGui::SameLine();
     ImGui::Checkbox("Feed lanterns", &r.feedLanterns);
@@ -498,11 +562,11 @@ void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::Rippl
     ImGui::SeparatorText("iWave");
     const float omega = sim::RippleSim::maxOmega(r.gravity);
     if (s.limited) {
-        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f),
+        ImGui::TextColored(kWarn,
                            "ω_max·dt %.3f > %.2f (ω_max %.1f /s); raise α or lower g", s.courant,
                            sim::RippleSim::kMaxOmegaDt, omega);
     } else {
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "ω_max·dt %.3f (ω_max %.1f /s, c_ref %.2f m/s)",
+        ImGui::TextColored(kGood, "ω_max·dt %.3f (ω_max %.1f /s, c_ref %.2f m/s)",
                            s.courant, omega, s.speed);
     }
     ImGui::Text("Field %.0f m / %d^2 (%.1f cm/texel)", sim::RippleSim::kFieldSize, sim::RippleSim::kResolution,
@@ -514,7 +578,7 @@ void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::Rippl
     ImGui::Text("Readback max |h| %.4f m; readbacks %lld (skipped %lld)", s.maxAbs, s.readbacks, s.readbackSkips);
     if (ImGui::Button("Check re-center")) actions.runRippleCheck = true;
     if (check.valid) {
-        const ImVec4 col = check.passed() ? ImVec4(0.4f, 0.9f, 0.4f, 1.0f) : ImVec4(1.0f, 0.35f, 0.35f, 1.0f);
+        const ImVec4 col = check.passed() ? kGood : kBad;
         ImGui::TextColored(col, "%s shift (%d, %d): copy %.2e, exposed %.2e, visible %.2e m (%d pts)",
                            check.passed() ? "PASS" : "FAIL", check.shift.x, check.shift.y, check.maxCopyError,
                            check.maxExposed, check.maxVisibleError, check.visiblePoints);
@@ -526,7 +590,6 @@ void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::Rippl
 }
 
 void drawLights(Params::Lights& l, const render::LightStats& s) {
-    if (resetButton("lights")) l = Params::Lights{};
     ImGui::SliderInt("Active lights", &l.count, 0, render::LightBlock::kMaxLights);
     ImGui::SliderFloat("Radius", &l.radius, 0.5f, 12.0f, "%.1f m");
     ImGui::SliderFloat("Selection band", &l.selectBand, 0.1f, 10.0f, "%.1f m");
@@ -548,181 +611,367 @@ void drawLights(Params::Lights& l, const render::LightStats& s) {
 
 } // namespace
 
+void DebugUI::setupStyle(float framebufferScale) {
+    ImGuiIO& io = ImGui::GetIO();
+    // Rasterize at framebuffer resolution and scale back to points so text is crisp on HiDPI screens.
+    const float scale = framebufferScale > 0.0f ? framebufferScale : 1.0f;
+    ImFontConfig config;
+    config.OversampleH = 2;
+    // Latin plus Greek for the α and ω labels in the ripple section.
+    const ImWchar* ranges = io.Fonts->GetGlyphRangesGreek();
+    if (io.Fonts->AddFontFromFileTTF(UI_FONT_PATH, 15.0f * scale, &config, ranges) != nullptr) {
+        io.FontGlobalScale = 1.0f / scale;
+    } else {
+        std::fprintf(stderr, "UI font %s not found; using the built-in ImGui font\n", UI_FONT_PATH);
+        io.Fonts->AddFontDefault();
+    }
+
+    ImGuiStyle& style = ImGui::GetStyle();
+    style = ImGuiStyle{};
+    style.WindowPadding = ImVec2(12.0f, 12.0f);
+    style.FramePadding = ImVec2(8.0f, 4.0f);
+    style.ItemSpacing = ImVec2(8.0f, 6.0f);
+    style.ItemInnerSpacing = ImVec2(6.0f, 4.0f);
+    style.IndentSpacing = 14.0f;
+    style.ScrollbarSize = 10.0f;
+    style.GrabMinSize = 10.0f;
+    style.WindowBorderSize = 1.0f;
+    style.ChildBorderSize = 0.0f;
+    style.PopupBorderSize = 1.0f;
+    style.FrameBorderSize = 0.0f;
+    style.TabBorderSize = 0.0f;
+    style.TabBarBorderSize = 1.0f;
+    style.TabBarOverlineSize = 2.0f;
+    style.WindowRounding = 10.0f;
+    style.ChildRounding = 6.0f;
+    style.FrameRounding = 5.0f;
+    style.PopupRounding = 6.0f;
+    style.ScrollbarRounding = 6.0f;
+    style.GrabRounding = 4.0f;
+    style.TabRounding = 5.0f;
+    style.SeparatorTextBorderSize = 1.0f;
+    style.SeparatorTextPadding = ImVec2(0.0f, 4.0f);
+    style.CellPadding = ImVec2(4.0f, 2.0f);
+
+    const ImVec4 text(0.91f, 0.92f, 0.94f, 1.00f);
+    const ImVec4 textDim(0.55f, 0.58f, 0.65f, 1.00f);
+    const ImVec4 window(0.065f, 0.072f, 0.095f, 0.94f);
+    const ImVec4 frame(0.13f, 0.14f, 0.18f, 1.00f);
+    const ImVec4 frameHover(0.18f, 0.19f, 0.24f, 1.00f);
+    const ImVec4 header(0.12f, 0.13f, 0.17f, 1.00f);
+    const ImVec4 line(1.00f, 1.00f, 1.00f, 0.08f);
+
+    ImVec4* c = style.Colors;
+    c[ImGuiCol_Text] = text;
+    c[ImGuiCol_TextDisabled] = textDim;
+    c[ImGuiCol_WindowBg] = window;
+    c[ImGuiCol_ChildBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.09f, 0.12f, 0.98f);
+    c[ImGuiCol_Border] = line;
+    c[ImGuiCol_BorderShadow] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_FrameBg] = frame;
+    c[ImGuiCol_FrameBgHovered] = frameHover;
+    c[ImGuiCol_FrameBgActive] = ImVec4(0.21f, 0.22f, 0.28f, 1.00f);
+    c[ImGuiCol_TitleBg] = window;
+    c[ImGuiCol_TitleBgActive] = window;
+    c[ImGuiCol_TitleBgCollapsed] = window;
+    c[ImGuiCol_MenuBarBg] = header;
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_ScrollbarGrab] = ImVec4(1.0f, 1.0f, 1.0f, 0.12f);
+    c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(1.0f, 1.0f, 1.0f, 0.20f);
+    c[ImGuiCol_ScrollbarGrabActive] = withAlpha(kAccent, 0.60f);
+    c[ImGuiCol_CheckMark] = kAccent;
+    c[ImGuiCol_SliderGrab] = withAlpha(kAccent, 0.85f);
+    c[ImGuiCol_SliderGrabActive] = kAccent;
+    c[ImGuiCol_Button] = frame;
+    c[ImGuiCol_ButtonHovered] = withAlpha(kAccent, 0.30f);
+    c[ImGuiCol_ButtonActive] = withAlpha(kAccent, 0.50f);
+    c[ImGuiCol_Header] = header;
+    c[ImGuiCol_HeaderHovered] = frameHover;
+    c[ImGuiCol_HeaderActive] = withAlpha(kAccent, 0.25f);
+    c[ImGuiCol_Separator] = line;
+    c[ImGuiCol_SeparatorHovered] = withAlpha(kAccent, 0.50f);
+    c[ImGuiCol_SeparatorActive] = kAccent;
+    c[ImGuiCol_ResizeGrip] = ImVec4(1.0f, 1.0f, 1.0f, 0.06f);
+    c[ImGuiCol_ResizeGripHovered] = withAlpha(kAccent, 0.40f);
+    c[ImGuiCol_ResizeGripActive] = kAccent;
+    c[ImGuiCol_Tab] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_TabHovered] = frameHover;
+    c[ImGuiCol_TabSelected] = frame;
+    c[ImGuiCol_TabSelectedOverline] = kAccent;
+    c[ImGuiCol_TabDimmed] = c[ImGuiCol_Tab];
+    c[ImGuiCol_TabDimmedSelected] = frame;
+    c[ImGuiCol_TabDimmedSelectedOverline] = withAlpha(kAccent, 0.50f);
+    c[ImGuiCol_PlotLines] = kAccent;
+    c[ImGuiCol_PlotLinesHovered] = text;
+    c[ImGuiCol_PlotHistogram] = kAccent;
+    c[ImGuiCol_PlotHistogramHovered] = text;
+    c[ImGuiCol_TableHeaderBg] = header;
+    c[ImGuiCol_TableBorderStrong] = line;
+    c[ImGuiCol_TableBorderLight] = line;
+    c[ImGuiCol_TableRowBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_TableRowBgAlt] = ImVec4(1.0f, 1.0f, 1.0f, 0.03f);
+    c[ImGuiCol_TextSelectedBg] = withAlpha(kAccent, 0.30f);
+    c[ImGuiCol_NavCursor] = kAccent;
+}
+
 void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     const FrameStats& stats = in.stats;
     const gfx::Camera& camera = in.camera;
     const sim::LanternStats& lanterns = in.lanterns;
-    ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(380.0f, 0.0f), ImGuiCond_FirstUseEver);
-    ImGui::Begin("Lanterns");
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float margin = 12.0f;
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin), ImGuiCond_FirstUseEver);
+    const float width = std::min(400.0f, viewport->WorkSize.x * 0.6f); // leave the scene visible on small windows
+    ImGui::SetNextWindowSize(ImVec2(width, viewport->WorkSize.y - 2.0f * margin), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f, 200.0f), ImVec2(FLT_MAX, FLT_MAX));
+    ImGui::Begin("Lanterns", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
 
-    // --demo can force one section open (and close the others) so the swept slider stays visible
-    // on a short 640×360 window where Performance would otherwise fill the panel.
+    // Header: title, FPS, and the controls used most often. It stays put while the tab body scrolls.
+    ImGui::TextColored(kAccent, "Floating Lanterns");
+    {
+        char fps[48];
+        std::snprintf(fps, sizeof(fps), "%.0f fps  %.1f ms", stats.fps, stats.frameMs);
+        const ImVec4 fpsColor = stats.fps >= 55.0f ? kGood : (stats.fps >= 30.0f ? kWarn : kBad);
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(fps).x);
+        ImGui::TextColored(fpsColor, "%s", fps);
+    }
+    ImGui::TextDisabled("F1 hide  ·  Space pause  ·  1 reference view");
+
+    const float buttonW = ImGui::GetFontSize() * 5.0f;
+    if (ImGui::Button(params.scene.paused ? "Resume" : "Pause", ImVec2(buttonW, 0.0f))) {
+        params.scene.paused = !params.scene.paused;
+    }
+    tooltip("Pause or resume the simulation (Space)");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 2.0f * (buttonW + ImGui::GetStyle().ItemSpacing.x));
+    ImGui::SliderFloat("##timescale", &params.scene.timeScale, 0.0f, 3.0f, "speed %.2fx");
+    tooltip("Simulation time scale");
+    ImGui::SameLine();
+    if (ImGui::Button("Capture", ImVec2(buttonW, 0.0f))) actions.saveScreenshot = true;
+    tooltip("Save a screenshot (F12)");
+    ImGui::SameLine();
+    if (ImGui::Button("Reload", ImVec2(buttonW, 0.0f))) actions.reloadShaders = true;
+    tooltip("Reload shaders from disk (F5)");
+    if (!in.shaderStatus.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", in.shaderStatus.c_str());
+        ImGui::PopStyleColor();
+    }
+    ImGui::Spacing();
+
     const int demoFocus = params.demoUiFocus;
-    auto header = [demoFocus](const char* label, bool defaultOpen, int focusId) {
-        if (demoFocus != 0) ImGui::SetNextItemOpen(demoFocus == focusId, ImGuiCond_Always);
-        const ImGuiTreeNodeFlags flags =
-            (demoFocus == 0 && defaultOpen) ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
-        return ImGui::CollapsingHeader(label, flags);
+    auto tabFlags = [demoFocus](int focusId) {
+        return demoFocus != 0 && demoFocus == focusId ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+    };
+    // A section whose header "Reset" restores Params defaults for that struct.
+    auto resettable = [demoFocus](const char* label, bool defaultOpen, int focusId, auto& value, auto&& body) {
+        bool reset = false;
+        if (section(label, defaultOpen, focusId, demoFocus, &reset)) body();
+        if (reset) value = std::decay_t<decltype(value)>{};
+    };
+    // Tab bodies scroll in a child window; labels get a fixed column so long names are not cut off.
+    auto beginBody = [] {
+        ImGui::BeginChild("body", ImVec2(0.0f, 0.0f));
+        ImGui::PushItemWidth(-ImGui::GetFontSize() * 10.0f);
+    };
+    auto endBody = [] {
+        ImGui::PopItemWidth();
+        ImGui::EndChild();
     };
 
-    if (header("Performance", true, 0)) {
-        ImGui::Text("FPS: %.1f  (%.2f ms)", stats.fps, stats.frameMs);
-        float maxMs = *std::max_element(stats.frameMsHistory.begin(), stats.frameMsHistory.end());
-        ImGui::PlotLines("##frametime", stats.frameMsHistory.data(), FrameStats::kHistory, stats.historyOffset,
-                         "frame time (ms)", 0.0f, std::max(maxMs, 20.0f), ImVec2(-1.0f, 50.0f));
-        ImGui::Text("GPU: reflection %.3f, scene %.3f, post %.3f, ripples %.3f ms", stats.reflectionGpuMs,
-                    stats.sceneGpuMs, stats.postGpuMs, stats.rippleGpuMs);
-        ImGui::Text("Lantern lights: %d active", in.lights.active);
-        ImGui::Text("Draw calls: %d (+ ImGui)", stats.drawCalls);
-        ImGui::Text("Water grid: %d vertices, %d triangles", stats.waterVertices, stats.waterTriangles);
-        ImGui::Text("Lanterns: %d simulated, %d drawn; flow arrows: %d", lanterns.count, stats.lanternInstances,
-                    stats.flowArrows);
-        ImGui::Text("LOD: near %d, mid %d, far %d", stats.lodNear, stats.lodMid, stats.lodFar);
-        ImGui::Text("Particles: %d alive / %d (fire %d, smoke %d, glow %d drawn)", stats.particlesAlive,
-                    stats.particleCapacity, stats.fireInstances, stats.smokeInstances, stats.farGlowInstances);
-        ImGui::Text("Sim: %d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs, lanterns.stepMs);
-        ImGui::Text("Fire: %.3f ms/frame, smoke: %.3f ms, sprite upload %.3f ms", stats.fireMs, stats.smokeMs,
-                    stats.particlePrepareMs);
-        ImGui::Text("Sim time: %.2f s  (%lld steps)", stats.simTime, stats.totalSteps);
-        ImGui::Text("Framebuffer %dx%d  (window %dx%d)", stats.framebufferW, stats.framebufferH, stats.windowW,
-                    stats.windowH);
+    if (!ImGui::BeginTabBar("tabs", ImGuiTabBarFlags_FittingPolicyResizeDown)) {
+        ImGui::End();
+        return;
     }
 
-    if (header("Scene", false, -1)) {
-        if (resetButton("scene")) {
+    if (ImGui::BeginTabItem("Overview")) {
+        beginBody();
+        if (section("Performance", true, 0, demoFocus, nullptr)) {
+            const float maxMs = *std::max_element(stats.frameMsHistory.begin(), stats.frameMsHistory.end());
+            char overlay[32];
+            std::snprintf(overlay, sizeof(overlay), "frame time, peak %.1f ms", maxMs);
+            ImGui::PlotLines("##frametime", stats.frameMsHistory.data(), FrameStats::kHistory, stats.historyOffset,
+                             overlay, 0.0f, std::max(maxMs, 20.0f), ImVec2(-1.0f, 56.0f));
+            if (beginStatTable("perf")) {
+                statRow("Frame", "%.1f fps (%.2f ms)", stats.fps, stats.frameMs);
+                statRow("GPU scene", "%.3f ms", stats.sceneGpuMs);
+                statRow("GPU post", "%.3f ms", stats.postGpuMs);
+                statRow("GPU reflection", "%.3f ms", stats.reflectionGpuMs);
+                statRow("GPU ripples", "%.3f ms", stats.rippleGpuMs);
+                statRow("Simulation", "%d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs,
+                        lanterns.stepMs);
+                statRow("Fire / smoke", "%.3f / %.3f ms, upload %.3f ms", stats.fireMs, stats.smokeMs,
+                        stats.particlePrepareMs);
+                statRow("Draw calls", "%d (+ ImGui)", stats.drawCalls);
+                statRow("Water grid", "%d verts, %d tris", stats.waterVertices, stats.waterTriangles);
+                statRow("Lanterns", "%d simulated, %d drawn", lanterns.count, stats.lanternInstances);
+                statRow("Lights", "%d active", in.lights.active);
+                statRow("LOD", "near %d, mid %d, far %d", stats.lodNear, stats.lodMid, stats.lodFar);
+                statRow("Particles", "%d / %d alive", stats.particlesAlive, stats.particleCapacity);
+                statRow("Sprites", "fire %d, smoke %d, glow %d", stats.fireInstances, stats.smokeInstances,
+                        stats.farGlowInstances);
+                statRow("Flow arrows", "%d", stats.flowArrows);
+                statRow("Sim time", "%.2f s (%lld steps)", stats.simTime, stats.totalSteps);
+                statRow("Framebuffer", "%dx%d (window %dx%d)", stats.framebufferW, stats.framebufferH,
+                        stats.windowW, stats.windowH);
+                ImGui::EndTable();
+            }
+        }
+
+        bool resetScene = false;
+        if (section("Scene", true, -1, demoFocus, &resetScene)) {
+            ImGui::SliderInt("Lantern count", &params.lanterns.count, 20, 500);
+            int lanternSeed = static_cast<int>(params.lanterns.seed);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0f);
+            if (ImGui::InputInt("Seed", &lanternSeed)) params.lanterns.seed = static_cast<unsigned>(std::max(lanternSeed, 0));
+            ImGui::SameLine();
+            if (ImGui::Button("Respawn all")) actions.respawnLanterns = true;
+            ImGui::SliderFloat("Sun height", &params.scene.sunElevationDeg, -5.0f, 60.0f, "%.1f deg");
+            ImGui::SliderFloat("Sun angle", &params.scene.sunAzimuthDeg, -180.0f, 180.0f, "%.1f deg");
+        }
+        if (resetScene) {
             params.scene = Params::Scene{};
             params.lanterns.count = Params::Lanterns{}.count;
             params.lanterns.seed = Params::Lanterns{}.seed;
         }
-        ImGui::SliderInt("Lantern count", &params.lanterns.count, 20, 500);
-        int lanternSeed = static_cast<int>(params.lanterns.seed);
-        if (ImGui::InputInt("Lantern seed", &lanternSeed)) params.lanterns.seed = static_cast<unsigned>(std::max(lanternSeed, 0));
-        ImGui::SameLine();
-        if (ImGui::Button("Respawn all")) actions.respawnLanterns = true;
-        ImGui::SliderFloat("Time scale", &params.scene.timeScale, 0.0f, 3.0f);
-        ImGui::Checkbox("Paused (Space)", &params.scene.paused);
-        ImGui::SliderFloat("Sun height", &params.scene.sunElevationDeg, -5.0f, 60.0f, "%.1f deg");
-        ImGui::SliderFloat("Sun angle", &params.scene.sunAzimuthDeg, -180.0f, 180.0f, "%.1f deg");
+
+        resettable("Camera", true, -1, params.camera, [&] {
+            if (rowButton("Reference", 0, 4)) actions.referenceCamera = true;
+            tooltip("Reference photo framing (1)");
+            if (rowButton("Orbit", 1, 4)) actions.resetOrbitCamera = true;
+            tooltip("Reset the orbit view");
+            if (rowButton("High", 2, 4)) actions.highCamera = true;
+            tooltip("High overview of the lantern field");
+            if (rowButton("Follow", 3, 4)) actions.followLantern = true;
+            tooltip("Follow one lantern up close");
+            int mode = camera.mode() == gfx::CameraMode::Orbit ? 0 : 1;
+            int newMode = mode;
+            ImGui::RadioButton("Orbit mode", &newMode, 0);
+            ImGui::SameLine();
+            ImGui::RadioButton("Fly mode", &newMode, 1);
+            if (newMode != mode) actions.toggleCameraMode = true;
+            ImGui::SliderFloat("FOV", &params.camera.fovDeg, 20.0f, 100.0f, "%.0f deg");
+            ImGui::SliderFloat("Fly speed", &params.camera.flySpeed, 0.5f, 200.0f, "%.1f m/s",
+                               ImGuiSliderFlags_Logarithmic);
+            ImGui::SliderFloat("Look sensitivity", &params.camera.lookSensitivity, 0.001f, 0.02f, "%.4f");
+            const glm::vec3 p = camera.position();
+            if (beginStatTable("camera")) {
+                statRow("Position", "%.2f, %.2f, %.2f", p.x, p.y, p.z);
+                statRow("Yaw / pitch", "%.1f / %.1f deg", glm::degrees(camera.yaw()), glm::degrees(camera.pitch()));
+                ImGui::EndTable();
+            }
+        });
+        endBody();
+        ImGui::EndTabItem();
     }
 
-    if (header("Camera", false, -1)) {
-        if (resetButton("camera")) params.camera = Params::Camera{};
-        if (ImGui::Button("Reference shot (1)")) actions.referenceCamera = true;
-        ImGui::SameLine();
-        if (ImGui::Button("Orbit view")) actions.resetOrbitCamera = true;
-        ImGui::SameLine();
-        if (ImGui::Button("High view")) actions.highCamera = true;
-        ImGui::SameLine();
-        if (ImGui::Button("Follow lantern")) actions.followLantern = true;
-        int mode = camera.mode() == gfx::CameraMode::Orbit ? 0 : 1;
-        int newMode = mode;
-        ImGui::RadioButton("Orbit", &newMode, 0);
-        ImGui::SameLine();
-        ImGui::RadioButton("Fly", &newMode, 1);
-        if (newMode != mode) actions.toggleCameraMode = true;
-        ImGui::SliderFloat("FOV", &params.camera.fovDeg, 20.0f, 100.0f, "%.0f deg");
-        ImGui::SliderFloat("Fly speed", &params.camera.flySpeed, 0.5f, 200.0f, "%.1f m/s",
-                           ImGuiSliderFlags_Logarithmic);
-        ImGui::SliderFloat("Look sensitivity", &params.camera.lookSensitivity, 0.001f, 0.02f, "%.4f");
-        glm::vec3 p = camera.position();
-        ImGui::Text("Pos (%.2f, %.2f, %.2f)", p.x, p.y, p.z);
-        ImGui::Text("Yaw %.1f  Pitch %.1f deg", glm::degrees(camera.yaw()), glm::degrees(camera.pitch()));
+    if (ImGui::BeginTabItem("Water", nullptr, tabFlags(3))) {
+        beginBody();
+        resettable("Waves", true, 3, params.waves, [&] { drawWaves(params.waves, in.waves, in.waveCheck, actions); });
+        resettable("Ripples", false, -1, params.ripples,
+                   [&] { drawRipples(params.ripples, in.ripples, in.rippleCheck, in.rippleTexture, actions); });
+        resettable("Reflection", false, -1, params.reflection,
+                   [&] { drawReflection(params.reflection, stats, in.reflectionTexture); });
+        endBody();
+        ImGui::EndTabItem();
     }
 
-    if (header("Waves", false, 3)) drawWaves(params.waves, in.waves, in.waveCheck, actions);
-    if (header("Ripples", false, -1)) {
-        drawRipples(params.ripples, in.ripples, in.rippleCheck, in.rippleTexture, actions);
+    if (ImGui::BeginTabItem("Lanterns", nullptr, tabFlags(2))) {
+        beginBody();
+        resettable("Physics", true, -1, params.lanternPhysics,
+                   [&] { drawLanternPhysics(params.lanternPhysics, params.lanterns, lanterns); });
+        resettable("Flow", false, 2, params.flow, [&] { drawFlow(params.flow, in.flow, lanterns, in.flowCheck, actions); });
+        resettable("Look", false, -1, params.lanternLook, [&] { drawLanternLook(params.lanternLook); });
+        resettable("Lights", false, -1, params.lights, [&] { drawLights(params.lights, in.lights); });
+        endBody();
+        ImGui::EndTabItem();
     }
-    if (header("Reflection", false, -1)) {
-        drawReflection(params.reflection, stats, in.reflectionTexture);
-    }
-    if (header("Lantern lights", false, -1)) {
-        drawLights(params.lights, in.lights);
-    }
-    if (header("LOD", true, -1)) {
-        drawLod(params.lod, stats, in.lod);
-    }
-    if (header("Fire", true, 1)) {
-        drawFire(params.fire, stats, in.fire);
-    }
-    if (header("Smoke", true, -1)) {
-        drawSmoke(params.smoke, stats, in.smoke);
-    }
-    if (header("Flicker", false, -1)) {
-        drawFlicker(params.flicker, lanterns, in.fire);
-    }
-    if (header("Flow", false, 2)) {
-        drawFlow(params.flow, in.flow, lanterns, in.flowCheck, actions);
-    }
-    if (header("Lantern physics", false, -1)) {
-        drawLanternPhysics(params.lanternPhysics, params.lanterns, lanterns);
-    }
-    if (header("Lantern look", false, -1)) drawLanternLook(params.lanternLook);
-    if (header("Sky", false, -1)) drawSky(params.sky);
-    if (header("Shoreline", false, -1)) drawShore(params.shore);
 
-    if (header("Rendering", false, -1)) {
+    if (ImGui::BeginTabItem("Fire", nullptr, tabFlags(1))) {
+        beginBody();
+        resettable("Fire", true, 1, params.fire, [&] { drawFire(params.fire, stats, in.fire); });
+        resettable("Smoke", false, -1, params.smoke, [&] { drawSmoke(params.smoke, stats, in.smoke); });
+        resettable("Flicker", false, -1, params.flicker, [&] { drawFlicker(params.flicker, lanterns, in.fire); });
+        resettable("Level of detail", false, -1, params.lod, [&] { drawLod(params.lod, stats, in.lod); });
+        endBody();
+        ImGui::EndTabItem();
+    }
+
+    if (ImGui::BeginTabItem("Sky")) {
+        beginBody();
+        resettable("Sky", true, -1, params.sky, [&] { drawSky(params.sky); });
+        resettable("Shoreline", false, -1, params.shore, [&] { drawShore(params.shore); });
+        endBody();
+        ImGui::EndTabItem();
+    }
+
+    if (ImGui::BeginTabItem("Render")) {
+        beginBody();
         Params::Rendering& r = params.rendering;
-        if (resetButton("rendering")) r = Params::Rendering{};
-        ImGui::SliderFloat("Exposure", &r.exposure, 0.05f, 8.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
-        ImGui::SliderFloat("Bloom strength", &r.bloomStrength, 0.0f, 3.0f);
-        ImGui::SliderFloat("Bloom threshold", &r.bloomThreshold, 0.0f, 5.0f);
-        ImGui::SliderFloat("Bloom knee", &r.bloomKnee, 0.0f, 2.0f);
-        ImGui::SliderFloat("Bloom radius", &r.bloomRadius, 0.5f, 3.0f);
-        ImGui::SliderFloat("Vignette", &r.vignette, 0.0f, 1.0f);
-        hdrColor("Deep water", r.waterDeepColor);
-        ImGui::SliderFloat("Fresnel F0", &r.fresnelF0, 0.0f, 0.2f, "%.3f");
-        ImGui::SliderFloat("Fog density", &r.fogDensity, 0.0f, 0.003f, "%.5f /m");
-        ImGui::SliderFloat("Sun in reflection", &r.reflectionSunScale, 0.0f, 1.0f);
-        ImGui::SliderFloat("Sun specular", &r.sunSpecIntensity, 0.0f, 50.0f);
-        ImGui::SliderFloat("Sun glow", &r.sunGlowIntensity, 0.0f, 5.0f);
-        if (ImGui::TreeNode("Water roughness")) {
-            ImGui::SliderFloat("Slope variance base", &r.slopeVarianceBase, 0.0f, 0.05f, "%.4f");
-            ImGui::SliderFloat("Filtered-wave scale", &r.slopeVarianceScale, 0.0f, 4.0f);
-            ImGui::SliderFloat("Distance variance", &r.slopeVarianceDistance, 0.0f, 0.0002f, "%.6f /m");
-            ImGui::SliderFloat("Sky rough scale", &r.skyRoughScale, 0.0f, 40.0f);
-            ImGui::SliderFloat("Reflection mip scale", &r.reflectionMipScale, 0.0f, 48.0f);
-            ImGui::SliderFloat("Reflection aniso", &r.reflectionAniso, 0.0f, 8.0f);
-            ImGui::TreePop();
-        }
-        if (ImGui::TreeNode("Horizon fill")) {
-            ImGui::Checkbox("Far water pass", &r.farWater);
-            ImGui::SliderFloat("Mesh edge fade start", &r.meshEdgeFadeStart, 0.5f, 0.99f, "%.2f");
-            ImGui::SliderFloat("Horizon fog strength", &r.horizonFogStrength, 0.0f, 1.0f);
-            ImGui::SliderFloat("Horizon fog angle", &r.horizonFogAngleDeg, 0.5f, 12.0f, "%.1f deg");
-            ImGui::TreePop();
-        }
-        if (ImGui::TreeNode("Water lighting")) {
-            hdrColor("Crest SSS color", r.waterSssColor);
-            ImGui::SliderFloat("SSS strength", &r.waterSssStrength, 0.0f, 2.0f);
-            ImGui::SliderFloat("SSS backlit power", &r.waterSssPower, 0.5f, 8.0f);
-            ImGui::SliderFloat("SSS crest power", &r.waterSssCrestPower, 0.5f, 6.0f);
-            hdrColor("Deep nadir color", r.waterDeepNadirColor);
-            ImGui::SliderFloat("Nadir mix", &r.waterDeepNadirStrength, 0.0f, 1.0f);
-            ImGui::SliderFloat("Nadir power", &r.waterDeepNadirPower, 0.5f, 4.0f);
-            ImGui::SliderFloat("Nadir fade", &r.waterDeepNadirFadeM, 10.0f, 300.0f, "%.0f m");
-            ImGui::SliderFloat("Specular AA scale", &r.specularAaScale, 0.0f, 4.0f);
-            ImGui::SliderFloat("Specular AA clamp", &r.specularAaClamp, 0.0f, 0.2f, "%.3f");
-            ImGui::TreePop();
-        }
-        if (ImGui::TreeNode("Water grid (rebuilds mesh)")) {
-            ImGui::SliderFloat("Cell size", &r.waterCellSize, 0.05f, 2.0f, "%.3f m", ImGuiSliderFlags_Logarithmic);
-            ImGui::SliderInt("Inner cells", &r.waterInnerCells, 16, 1024);
-            ImGui::SliderFloat("Ring stretch", &r.waterRingStretch, 0.5f, 8.0f);
-            ImGui::SliderFloat("Half-size", &r.waterHalfSize, 100.0f, 5000.0f, "%.0f m");
-            ImGui::TreePop();
-        }
-        ImGui::Checkbox("Wireframe water", &r.wireframeWater);
-        ImGui::SameLine();
-        ImGui::Checkbox("Show grid", &r.showGrid);
-        ImGui::SameLine();
-        ImGui::Checkbox("VSync", &r.vsync);
-        if (ImGui::Button("Reload shaders (F5)")) actions.reloadShaders = true;
-        ImGui::SameLine();
-        if (ImGui::Button("Screenshot (F12)")) actions.saveScreenshot = true;
-        if (!in.shaderStatus.empty()) ImGui::TextWrapped("%s", in.shaderStatus.c_str());
+        resettable("Rendering", true, -1, r, [&] {
+            ImGui::SeparatorText("Tone and bloom");
+            ImGui::SliderFloat("Exposure", &r.exposure, 0.05f, 8.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+            ImGui::SliderFloat("Bloom strength", &r.bloomStrength, 0.0f, 3.0f);
+            ImGui::SliderFloat("Bloom threshold", &r.bloomThreshold, 0.0f, 5.0f);
+            ImGui::SliderFloat("Bloom knee", &r.bloomKnee, 0.0f, 2.0f);
+            ImGui::SliderFloat("Bloom radius", &r.bloomRadius, 0.5f, 3.0f);
+            ImGui::SliderFloat("Vignette", &r.vignette, 0.0f, 1.0f);
+            ImGui::SliderFloat("Fog density", &r.fogDensity, 0.0f, 0.003f, "%.5f /m");
+            ImGui::SeparatorText("Water shading");
+            hdrColor("Deep water", r.waterDeepColor);
+            ImGui::SliderFloat("Fresnel F0", &r.fresnelF0, 0.0f, 0.2f, "%.3f");
+            ImGui::SliderFloat("Sun in reflection", &r.reflectionSunScale, 0.0f, 1.0f);
+            ImGui::SliderFloat("Sun specular", &r.sunSpecIntensity, 0.0f, 50.0f);
+            ImGui::SliderFloat("Sun glow", &r.sunGlowIntensity, 0.0f, 5.0f);
+            if (ImGui::TreeNode("Water roughness")) {
+                ImGui::SliderFloat("Slope variance base", &r.slopeVarianceBase, 0.0f, 0.05f, "%.4f");
+                ImGui::SliderFloat("Filtered-wave scale", &r.slopeVarianceScale, 0.0f, 4.0f);
+                ImGui::SliderFloat("Distance variance", &r.slopeVarianceDistance, 0.0f, 0.0002f, "%.6f /m");
+                ImGui::SliderFloat("Sky rough scale", &r.skyRoughScale, 0.0f, 40.0f);
+                ImGui::SliderFloat("Reflection mip scale", &r.reflectionMipScale, 0.0f, 48.0f);
+                ImGui::SliderFloat("Reflection aniso", &r.reflectionAniso, 0.0f, 8.0f);
+                ImGui::TreePop();
+            }
+            if (ImGui::TreeNode("Horizon fill")) {
+                ImGui::Checkbox("Far water pass", &r.farWater);
+                ImGui::SliderFloat("Mesh edge fade start", &r.meshEdgeFadeStart, 0.5f, 0.99f, "%.2f");
+                ImGui::SliderFloat("Horizon fog strength", &r.horizonFogStrength, 0.0f, 1.0f);
+                ImGui::SliderFloat("Horizon fog angle", &r.horizonFogAngleDeg, 0.5f, 12.0f, "%.1f deg");
+                ImGui::TreePop();
+            }
+            if (ImGui::TreeNode("Water lighting")) {
+                hdrColor("Crest SSS color", r.waterSssColor);
+                ImGui::SliderFloat("SSS strength", &r.waterSssStrength, 0.0f, 2.0f);
+                ImGui::SliderFloat("SSS backlit power", &r.waterSssPower, 0.5f, 8.0f);
+                ImGui::SliderFloat("SSS crest power", &r.waterSssCrestPower, 0.5f, 6.0f);
+                hdrColor("Deep nadir color", r.waterDeepNadirColor);
+                ImGui::SliderFloat("Nadir mix", &r.waterDeepNadirStrength, 0.0f, 1.0f);
+                ImGui::SliderFloat("Nadir power", &r.waterDeepNadirPower, 0.5f, 4.0f);
+                ImGui::SliderFloat("Nadir fade", &r.waterDeepNadirFadeM, 10.0f, 300.0f, "%.0f m");
+                ImGui::SliderFloat("Specular AA scale", &r.specularAaScale, 0.0f, 4.0f);
+                ImGui::SliderFloat("Specular AA clamp", &r.specularAaClamp, 0.0f, 0.2f, "%.3f");
+                ImGui::TreePop();
+            }
+            if (ImGui::TreeNode("Water grid (rebuilds mesh)")) {
+                ImGui::SliderFloat("Cell size", &r.waterCellSize, 0.05f, 2.0f, "%.3f m", ImGuiSliderFlags_Logarithmic);
+                ImGui::SliderInt("Inner cells", &r.waterInnerCells, 16, 1024);
+                ImGui::SliderFloat("Ring stretch", &r.waterRingStretch, 0.5f, 8.0f);
+                ImGui::SliderFloat("Half-size", &r.waterHalfSize, 100.0f, 5000.0f, "%.0f m");
+                ImGui::TreePop();
+            }
+            ImGui::SeparatorText("Debug");
+            ImGui::Checkbox("Wireframe water", &r.wireframeWater);
+            ImGui::SameLine();
+            ImGui::Checkbox("Show grid", &r.showGrid);
+            ImGui::SameLine();
+            ImGui::Checkbox("VSync", &r.vsync);
+        });
+        endBody();
+        ImGui::EndTabItem();
     }
 
+    ImGui::EndTabBar();
     ImGui::End();
 }

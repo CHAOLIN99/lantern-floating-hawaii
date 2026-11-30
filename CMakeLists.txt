@@ -108,7 +108,8 @@ target_link_libraries(lanterns PRIVATE glad glm::glm imgui stb) # imgui brings g
 target_compile_definitions(lanterns PRIVATE
     GLFW_INCLUDE_NONE
     SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
-    SCREENSHOT_DIR="${CMAKE_SOURCE_DIR}/docs/screenshots")
+    SCREENSHOT_DIR="${CMAKE_SOURCE_DIR}/docs/screenshots"
+    UI_FONT_PATH="${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf")
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(lanterns PRIVATE -Wall -Wextra -Wpedantic)

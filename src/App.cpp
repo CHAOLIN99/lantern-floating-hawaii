@@ -99,7 +99,12 @@ bool App::init() {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
-    ImGui::StyleColorsDark();
+    {
+        int fbW = 0, fbH = 0, winW = 0, winH = 0;
+        glfwGetFramebufferSize(window_, &fbW, &fbH);
+        glfwGetWindowSize(window_, &winW, &winH);
+        DebugUI::setupStyle(winW > 0 ? static_cast<float>(fbW) / static_cast<float>(winW) : 1.0f);
+    }
     ImGui_ImplGlfw_InitForOpenGL(window_, true);
     ImGui_ImplOpenGL3_Init("#version 410 core");
     imguiReady_ = true;
