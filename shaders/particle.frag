@@ -44,7 +44,7 @@ void main() {
     if (abs(vMode - PARTICLE_MODE_SMOKE) < 0.5) {
         // Normal alpha blending: warm grey, soft falloff, fog toward transparent.
         float a = shape * soft * vAlpha * uSmokeMaxAlpha * (1.0 - fog);
-        fragColor = vec4(uSmokeColor * a, a);
+        fragColor = vec4(uSmokeColor, a); // straight alpha: blended with SRC_ALPHA, ONE_MINUS_SRC_ALPHA
         return;
     }
 
