@@ -30,7 +30,7 @@ float lanternGlow(const sim::Lantern& l, const Params::LanternLook& look);
 // Procedural paper lanterns, all drawn with instancing from one unit-size mesh: a flat
 // wooden float, a frame of 12 thin beams, and 4 paper side panels wrapped around the outside of the
 // frame, so the beams only show as a faint shadow through the paper, and a twine cord tied around the
-// paper's bottom. Paper is alpha-blended, with the
+// paper's bottom, with flowers heaped on the board beside it. Paper is alpha-blended, with the
 // lanterns sorted back to front, in two passes around the fire: first every lantern's far walls
 // (seen from inside; they write depth), then the candle flames, then the near walls. That way a
 // flame sits between its lantern's walls and shows through one layer of paper, not two.

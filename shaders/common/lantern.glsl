@@ -7,6 +7,9 @@
 #define LANTERN_MAT_PAPER 2
 #define LANTERN_MAT_CANDLE 3
 #define LANTERN_MAT_CORD 4
+#define LANTERN_MAT_BLOSSOM 5
+#define LANTERN_MAT_LEAF 6
+#define FLOWER_VARIATION 0.35 // +- albedo per blossom / leaf (from its random value)
 #define LANTERN_BODY_HEIGHT 1.15 // matches sim::lantern_shape::kBodyHeight
 #define LANTERN_BODY_WIDTH 1.0   // matches sim::lantern_shape::kBodyWidth
 

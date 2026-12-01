@@ -228,6 +228,8 @@ struct Params {
         glm::vec3 floatColor{0.42f, 0.36f, 0.29f}; // pale weathered board
         glm::vec3 frameColor{0.035f, 0.022f, 0.015f};
         glm::vec3 cordColor{0.62f, 0.56f, 0.45f}; // pale twine around the bottom of the paper
+        glm::vec3 blossomColor{0.78f, 0.75f, 0.68f}; // small pale flowers heaped on the board
+        glm::vec3 leafColor{0.05f, 0.07f, 0.035f};   // dark foliage under them
         glm::vec3 candleWaxColor{0.14f, 0.09f, 0.05f}; // dark wax body under the flame (readable through paper)
         float ambient = 1.0f;       // hemisphere sky/water light
         float sunDiffuse = 1.0f;

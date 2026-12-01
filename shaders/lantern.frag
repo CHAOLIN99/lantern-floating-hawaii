@@ -35,6 +35,8 @@ uniform float uTextChance;
 uniform vec3 uFloatColor;
 uniform vec3 uFrameColor;
 uniform vec3 uCordColor;
+uniform vec3 uBlossomColor;
+uniform vec3 uLeafColor;
 uniform vec3 uCandleWaxColor;
 uniform float uAmbient;
 uniform float uSunDiffuse;
@@ -106,7 +108,12 @@ void main() {
         vec3 albedo = material == LANTERN_MAT_FLOAT    ? uFloatColor
                       : material == LANTERN_MAT_CANDLE ? uCandleWaxColor
                       : material == LANTERN_MAT_CORD   ? uCordColor * cordPlies(vUV, uvWidth.x)
-                                                       : uFrameColor;
+                      : material == LANTERN_MAT_BLOSSOM ? uBlossomColor
+                      : material == LANTERN_MAT_LEAF    ? uLeafColor
+                                                        : uFrameColor;
+        if (material == LANTERN_MAT_BLOSSOM || material == LANTERN_MAT_LEAF) {
+            albedo *= 1.0 + FLOWER_VARIATION * (2.0 * vPart.y - 1.0);
+        }
         if (material == LANTERN_MAT_FLOAT) {
             vec2 warp = vec2(0.0, WOOD_WARP * valueNoise2(vLocalPos.xz * WOOD_WARP_FREQ + seed));
             float grain = fbm2(grainUV + warp, max(grainWidth.x, grainWidth.y));
@@ -127,7 +134,7 @@ void main() {
         vec3 bounce = vec3(0.0);
         if (material == LANTERN_MAT_FLOAT) {
             bounce = paperGlow * WOOD_PAPER_BOUNCE * woodTopness(normalize(vLocalNormal).y);
-        } else if (material == LANTERN_MAT_CORD) {
+        } else if (material == LANTERN_MAT_CORD || material == LANTERN_MAT_BLOSSOM || material == LANTERN_MAT_LEAF) {
             // Wrapped: the side facing the paper sees it fully, the far side not at all.
             vec2 toBody = -normalize(vLocalPos.xz);
             bounce = paperGlow * CORD_PAPER_BOUNCE * (0.5 + 0.5 * dot(normalize(vLocalNormal.xz + 1e-5), toBody));
