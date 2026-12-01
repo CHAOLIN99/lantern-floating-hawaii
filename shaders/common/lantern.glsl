@@ -15,6 +15,14 @@
 
 #define PAPER_GLOW_VERTICAL_SCALE 0.8 // squashes the candle falloff vertically (bright lower halves)
 #define PAPER_INNER_BOOST 1.3         // inner paper faces see the candle directly
+#define INTERIOR_FILL 0.1 // candle light bounced around inside the lantern (fraction), on the inner
+                          // paper faces, the frame and the wax, so the inside glows away from the flame
+// Color of the light through the paper: near the flame it is hot and pale, farther out the longer
+// scattering path through the fibres leaves a deeper amber. Mixed by the candle falloff (1 at the wick).
+#define PAPER_HOT_TRANSMISSION vec3(1.0, 0.97, 0.85)
+#define PAPER_COOL_TRANSMISSION vec3(1.0, 0.6, 0.34)
+#define PAPER_HEAT_START 0.15
+#define PAPER_HEAT_END 0.8
 #define PAPER_FIBRE_FREQ vec2(9.0, 30.0) // fibre noise cells across / up a panel (long vertical fibres)
 #define PAPER_FIBRE_SEED_OFFSET 37.0
 #define PAPER_CLOUD_FREQ vec2(2.5, 3.0) // low-frequency thickness variation (uneven pulp)
@@ -89,6 +97,17 @@ float cordPlies(vec2 uv, float alongWidth) {
     float shade = mix(CORD_GROOVE, 1.0, sqrt(ridge));
     float resolved = 1.0 - smoothstep(0.25 * CORD_TWIST_PITCH, 0.5 * CORD_TWIST_PITCH, alongWidth);
     return mix(mix(CORD_GROOVE, 1.0, 0.66), shade, resolved);
+}
+
+// Glow on the near paper around the flame's apparent position: a tight core over a wide tail.
+// `miss` is how far the view ray passes from the flame, in lantern sizes.
+#define FLAME_BLOOM_CORE 0.07
+#define FLAME_BLOOM_TAIL 0.22
+#define FLAME_BLOOM_TAIL_WEIGHT 0.35
+float flameBloom(float miss) {
+    float core = exp(-(miss * miss) / (FLAME_BLOOM_CORE * FLAME_BLOOM_CORE));
+    float t = miss / FLAME_BLOOM_TAIL;
+    return core + FLAME_BLOOM_TAIL_WEIGHT / (1.0 + t * t);
 }
 
 // 1 inside the folded double layer along a panel's edges.

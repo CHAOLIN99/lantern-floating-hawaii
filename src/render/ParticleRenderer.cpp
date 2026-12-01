@@ -35,6 +35,7 @@ ParticleRenderer::~ParticleRenderer() {
     if (fireVbo_) glDeleteBuffers(1, &fireVbo_);
     if (smokeVbo_) glDeleteBuffers(1, &smokeVbo_);
     if (glowVbo_) glDeleteBuffers(1, &glowVbo_);
+    if (haloVbo_) glDeleteBuffers(1, &haloVbo_);
     if (dummyDepth_) glDeleteTextures(1, &dummyDepth_);
 }
 
@@ -44,6 +45,7 @@ bool ParticleRenderer::init(gfx::ShaderLibrary& shaders) {
     glGenBuffers(1, &fireVbo_);
     glGenBuffers(1, &smokeVbo_);
     glGenBuffers(1, &glowVbo_);
+    glGenBuffers(1, &haloVbo_);
     glGenTextures(1, &dummyDepth_);
     glBindTexture(GL_TEXTURE_2D, dummyDepth_);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -73,6 +75,7 @@ void ParticleRenderer::prepare(const RenderContext& ctx, const fx::LodManager& l
     fire_.clear();
     smoke_.clear();
     farGlow_.clear();
+    halo_.clear();
 
     ctx.particles.forEach([&](const fx::Particle& p) {
         if (p.type == fx::ParticleType::Fire) {
@@ -105,24 +108,35 @@ void ParticleRenderer::prepare(const RenderContext& ctx, const fx::LodManager& l
               [](const Instance& a, const Instance& b) { return a.misc.z > b.misc.z; });
     for (Instance& s : smoke_) s.misc.z = 2.0f; // max diameter (m) a distant smoke sprite may grow to under the min-pixel rule
 
-    // Far-tier glow billboards at the candle height inside each far-weighted lantern.
+    // Far-tier glow billboards at the candle height inside each far-weighted lantern, and a halo
+    // around the flame of each lantern that still has particle fire (the rest of its weight).
     const Params::Lod& lodP = ctx.params.lod;
+    const Params::Fire& fireP = ctx.params.fire;
     for (size_t i = 0; i < lanterns.size(); ++i) {
-        const float farW = lod.farWeight(static_cast<int>(i));
-        if (farW <= 1e-4f) continue;
         const sim::Lantern& l = lanterns[i];
         if (l.fade <= 0.0f) continue;
-        const glm::vec3 world =
-            glm::vec3(lanternModels_[i] * glm::vec4(0.0f, shape::kCandleHeight, 0.0f, 1.0f));
-        const float diameter = lodP.farGlowSize * l.size;
-        const float glow = lanternGlow(l, ctx.params.lanternLook) * farW * l.fade;
-        farGlow_.push_back(
-            {glm::vec4(world, diameter), glm::vec4(0.15f, glow, diameter * 2.0f, kModeGlow)});
+        const float farW = lod.farWeight(static_cast<int>(i));
+        const float glow = lanternGlow(l, ctx.params.lanternLook) * l.fade;
+        if (farW > 1e-4f) {
+            const glm::vec3 world =
+                glm::vec3(lanternModels_[i] * glm::vec4(0.0f, shape::kCandleHeight, 0.0f, 1.0f));
+            const float diameter = lodP.farGlowSize * l.size;
+            farGlow_.push_back(
+                {glm::vec4(world, diameter), glm::vec4(0.15f, glow * farW, diameter * 2.0f, kModeGlow)});
+        }
+        const float fireW = 1.0f - farW;
+        if (fireP.enabled && fireW > 1e-4f && fireP.haloSize > 0.0f) {
+            const glm::vec3 world = glm::vec3(lanternModels_[i] *
+                                              glm::vec4(0.0f, shape::kCandleHeight + fireP.haloLift, 0.0f, 1.0f));
+            const float diameter = fireP.haloSize * l.size;
+            halo_.push_back({glm::vec4(world, diameter), glm::vec4(0.15f, glow * fireW, diameter, kModeGlow)});
+        }
     }
 
     upload(fireVbo_, fire_);
     upload(smokeVbo_, smoke_);
     upload(glowVbo_, farGlow_);
+    upload(haloVbo_, halo_);
     prepareMs_ = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
 }
 
@@ -183,8 +197,11 @@ int ParticleRenderer::drawInstances(const RenderContext& ctx, GLuint sceneDepth,
 
 int ParticleRenderer::drawFire(const RenderContext& ctx, GLuint sceneDepth) {
     const Params::Fire& f = ctx.params.fire;
+    const glm::vec3& halo = ctx.params.lod.farGlowColor;
     return drawInstances(ctx, sceneDepth, fireVbo_, fire_, true, f.stretch, f.softDistance, f.minPixels,
-                         f.intensity, f.color0, f.color1, f.color2, f.color3, f.stop1, f.stop2);
+                         f.intensity, f.color0, f.color1, f.color2, f.color3, f.stop1, f.stop2) +
+           drawInstances(ctx, sceneDepth, haloVbo_, halo_, true, 1.0f, f.softDistance, f.minPixels, f.haloIntensity,
+                         halo, halo, halo, halo, 0.3f, 0.65f);
 }
 
 int ParticleRenderer::drawFarGlow(const RenderContext& ctx, GLuint sceneDepth, float softDistance) {

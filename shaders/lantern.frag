@@ -8,6 +8,8 @@
 
 in vec3 vWorldPos;
 flat in vec3 vOwnLight;
+flat in vec3 vFlame;
+flat in float vSize;
 in vec3 vNormal;
 in vec3 vLocalPos;
 in vec3 vLocalNormal;
@@ -29,6 +31,7 @@ uniform float uPaperAlpha;
 uniform float uPaperAlphaNearFlame; // thinner paper near the wick so the flame shows through
 uniform float uFlameWindow;         // lantern sizes: radius of the near-flame paper window
 uniform float uFlameSpotBoost;      // extra emissive at the wick (local glow spot)
+uniform float uFlameBloom;          // near paper: glow where the view ray passes the flame
 uniform float uPaperAlbedo;
 uniform float uFibre;
 uniform float uTextChance;
@@ -70,8 +73,8 @@ void main() {
     vec3 n = normalize(vNormal);
     vec3 light = hemisphereAmbient(n, uGroundColor) * uAmbient + sunDiffuse(n) * uSunDiffuse +
                  lanternLightsDiffuse(vWorldPos, n, vOwnLight) * uLightsOnLanterns;
-    vec3 candle = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) *
-                  candleFalloff(vLocalPos, uCandleHeight, uGlowRadius);
+    float heat = candleFalloff(vLocalPos, uCandleHeight, uGlowRadius);
+    vec3 candle = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * heat;
 
     vec3 color;
     float alpha;
@@ -98,8 +101,20 @@ void main() {
         float waxSilhouette = waxU * waxV;
         vec3 emissive = candle * fibre * mix(1.0, INK_TRANSMISSION, ink) * (inner ? PAPER_INNER_BOOST : 1.0) *
                         (1.0 + uFlameSpotBoost * spot) * mix(1.0, 0.05, waxSilhouette) *
-                        mix(vec3(1.0), PAPER_FOLD_TINT * PAPER_FOLD_TRANSMISSION, fold);
+                        mix(vec3(1.0), PAPER_FOLD_TINT * PAPER_FOLD_TRANSMISSION, fold) *
+                        mix(PAPER_COOL_TRANSMISSION, PAPER_HOT_TRANSMISSION,
+                            smoothstep(PAPER_HEAT_START, PAPER_HEAT_END, heat));
         vec3 diffuse = vTintGlow.rgb * uPaperAlbedo * mix(1.0, INK_ALBEDO, ink) * light;
+        if (!inner) {
+            // The flame behind a near wall lights the paper around where it appears: light scattered
+            // through the fibres, brightest where the view ray passes closest to the flame.
+            vec3 toFrag = normalize(vWorldPos - uCameraPos);
+            vec3 toFlame = vFlame - uCameraPos;
+            float miss = length(toFlame - toFrag * dot(toFlame, toFrag)) / vSize;
+            emissive += vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * uFlameBloom * PAPER_HOT_TRANSMISSION *
+                        flameBloom(miss);
+        }
+        if (inner) emissive += vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * INTERIOR_FILL * fibre;
         color = diffuse + emissive;
         float paperA = mix(uPaperAlpha, uPaperAlphaNearFlame, max(nearFlame, waxSilhouette));
         paperA = mix(paperA, PAPER_FOLD_ALPHA, fold);
@@ -134,6 +149,8 @@ void main() {
         vec3 bounce = vec3(0.0);
         if (material == LANTERN_MAT_FLOAT) {
             bounce = paperGlow * WOOD_PAPER_BOUNCE * woodTopness(normalize(vLocalNormal).y);
+        } else if (material == LANTERN_MAT_FRAME || material == LANTERN_MAT_CANDLE) {
+            bounce = paperGlow * INTERIOR_FILL;
         } else if (material == LANTERN_MAT_CORD || material == LANTERN_MAT_BLOSSOM || material == LANTERN_MAT_LEAF) {
             // Wrapped: the side facing the paper sees it fully, the far side not at all.
             vec2 toBody = -normalize(vLocalPos.xz);
