@@ -273,13 +273,13 @@ struct Params {
         int capacity = 20000;    // shared particle pool size (fire + smoke; changing it clears the pool)
         float flameSize = 1.0f;  // scales emitter speeds, forces, and sprite sizes together
         float spawnRate = 70.0f; // particles/s per near-tier lantern at flicker 1
-        float lifeMin = 0.40f;   // s
-        float lifeMax = 0.70f;
+        float lifeMin = 0.32f;   // s
+        float lifeMax = 0.55f;
         float upSpeedMin = 0.32f; // initial rise speed
         float upSpeedMax = 0.55f;
         float sideSpeed = 0.045f; // random initial sideways speed (max)
         float wickRadius = 0.016f; // particles start within this radius of the wick
-        float buoyancy = 2.4f;     // upward acceleration (along world up, so the flame stays upright)
+        float buoyancy = 1.4f;     // upward acceleration (along world up, so the flame stays upright)
         float turbulence = 1.2f;   // sideways curl-noise acceleration (rms), grows toward the tip
         float turbulenceFrequency = 7.0f; // noise cells per lantern size
         float turbulenceSpeed = 4.0f;     // how fast the noise rises through the flame (cells/s)
