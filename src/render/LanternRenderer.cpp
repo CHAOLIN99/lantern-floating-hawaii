@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 
 namespace render {
 
@@ -27,6 +28,8 @@ constexpr float kMatCandle = 3.0f;
 constexpr float kMatCord = 4.0f;
 constexpr float kMatBlossom = 5.0f;
 constexpr float kMatLeaf = 6.0f;
+
+constexpr float kTwoPi = 6.28318530718f;
 
 // Flower clusters heaped on the board against the paper at the two +z corners (either side of the
 // cord's knot): small pale blossoms over a bed of dark leaves. Lantern sizes.
@@ -47,7 +50,6 @@ constexpr int kCordTailSteps = 7;       // rings along each hanging end
 constexpr float kKnotRingRadius = 1.7f; // knot wraps, in cord radii
 constexpr float kKnotTubeRadius = 0.9f;
 constexpr int kKnotRingSteps = 8;
-constexpr float kTwoPi = 6.28318530718f;
 constexpr int kBoardCornerSteps = 6; // segments per rounded board corner (plan)
 constexpr int kBoardEdgeSteps = 4;   // segments across the rounded top edge
 
@@ -64,7 +66,7 @@ struct Vertex {
     glm::vec3 pos;
     glm::vec3 normal;
     glm::vec2 uv;
-    glm::vec2 part; // x: material id, y: paper panel index
+    glm::vec2 part; // x: material id, y: paper panel index, or a flower piece's random value
 };
 
 struct MeshData {
@@ -163,6 +165,22 @@ void orderedBox(MeshData& m, glm::vec3 a, glm::vec3 b, float material) {
     m.box(glm::min(a, b), glm::max(a, b), material);
 }
 
+// Square of the given half-width in the y = 0 plane with corners rounded to `radius`, as
+// (point, outward normal) pairs, counter-clockwise from above, `steps` segments per corner.
+std::vector<std::pair<glm::vec3, glm::vec3>> roundedSquare(float halfWidth, float radius, int steps) {
+    std::vector<std::pair<glm::vec3, glm::vec3>> outline;
+    const glm::vec2 corners[4] = {{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
+    for (int c = 0; c < 4; ++c) {
+        const glm::vec2 center = corners[c] * (halfWidth - radius);
+        for (int s = 0; s <= steps; ++s) {
+            const float a = 0.25f * kTwoPi * (static_cast<float>(c) + static_cast<float>(s) / steps);
+            const glm::vec3 n(std::cos(a), 0.0f, std::sin(a));
+            outline.emplace_back(glm::vec3(center.x, 0.0f, center.y) + radius * n, n);
+        }
+    }
+    return outline;
+}
+
 // The float: a board of the given half-width and height with corners rounded in plan and a rounded
 // top edge, so it catches a soft highlight along its rim. The bottom (under water) is flat and square-edged.
 void addBoard(MeshData& m, float halfWidth, float height) {
@@ -171,17 +189,7 @@ void addBoard(MeshData& m, float halfWidth, float height) {
     const glm::vec2 part(kMatFloat, 0.0f);
     const glm::vec3 Y(0.0f, 1.0f, 0.0f);
 
-    // Outline in plan: (position, outward normal), counter-clockwise from above.
-    std::vector<std::pair<glm::vec3, glm::vec3>> outline;
-    const glm::vec2 corners[4] = {{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
-    for (int c = 0; c < 4; ++c) {
-        const glm::vec2 center = corners[c] * (halfWidth - rv);
-        for (int s = 0; s <= kBoardCornerSteps; ++s) {
-            const float a = 0.25f * kTwoPi * (static_cast<float>(c) + static_cast<float>(s) / kBoardCornerSteps);
-            const glm::vec3 n(std::cos(a), 0.0f, std::sin(a));
-            outline.emplace_back(glm::vec3(center.x, 0.0f, center.y) + rv * n, n);
-        }
-    }
+    const auto outline = roundedSquare(halfWidth, rv, kBoardCornerSteps);
     const auto count = static_cast<uint32_t>(outline.size());
 
     // Side and rounded edge: one column per outline point, rows from the bottom up over the edge.
@@ -219,7 +227,7 @@ void addBoard(MeshData& m, float halfWidth, float height) {
 }
 
 // Two mounds of flowers on the board, centered on the paper's +z corners and kept outside the paper
-// and inside the board. Leaves lie low and flat; blossoms sit near the mound's surface.
+// and inside the board. Tilted leaves fill the mound; blossoms sit near its surface.
 void addFlowers(MeshData& m, float bodyHalf, float boardHalf, float floatTop) {
     uint32_t counter = kFlowerSalt;
     auto rnd = [&counter]() { return sim::hash01(counter++); };
@@ -263,16 +271,8 @@ void addCord(MeshData& m, float halfWidth, float floatTop) {
     const float r = shape::kCordRadius;
     const float y = floatTop + shape::kCordHeight;
     const float h = halfWidth + r; // cord axis, touching the paper
-    const float rc = 2.0f * r;     // corner rounding
-    const glm::vec2 corners[4] = {{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
     std::vector<glm::vec3> loop;
-    for (int c = 0; c < 4; ++c) {
-        const glm::vec2 center = corners[c] * (h - rc);
-        for (int s = 0; s <= kCordCornerSteps; ++s) {
-            const float a = 0.25f * kTwoPi * (static_cast<float>(c) + static_cast<float>(s) / kCordCornerSteps);
-            loop.emplace_back(center.x + rc * std::cos(a), y, center.y + rc * std::sin(a));
-        }
-    }
+    for (const auto& [p, n] : roundedSquare(h, 2.0f * r, kCordCornerSteps)) loop.push_back(p + glm::vec3(0.0f, y, 0.0f));
     m.tube(loop, true, r, kMatCord);
 
     // Knot: two wraps around the cord, side by side.
@@ -285,7 +285,7 @@ void addCord(MeshData& m, float halfWidth, float floatTop) {
         m.tube(wrap, true, kKnotTubeRadius * r, kMatCord);
     }
 
-    // Loose ends: drop from the knot and settle on the board, spreading apart and toward the viewer side.
+    // Loose ends: drop from the knot and settle on the board, spreading apart and outward along +z.
     const float yRest = floatTop + r;
     for (int sx = -1; sx <= 1; sx += 2) {
         std::vector<glm::vec3> tail;
@@ -502,7 +502,7 @@ int LanternRenderer::drawPaper(const RenderContext& ctx, PaperSide side) {
 void LanternRenderer::addCollisionCircles(const RenderContext& ctx, DebugLines& lines) const {
     const std::vector<sim::Lantern>& lanterns = ctx.lanterns.lanterns();
     const float radiusScale = ctx.params.lanternPhysics.collisionRadius;
-    constexpr float kStep = 6.28318530718f / kCircleSegments;
+    constexpr float kStep = kTwoPi / kCircleSegments;
     for (size_t i = 0; i < lanterns.size(); ++i) {
         const sim::Lantern& l = lanterns[i];
         const glm::vec3 color = ctx.lanterns.overlapping(i) ? kCircleOverlapColor : kCircleColor;
