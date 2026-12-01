@@ -101,6 +101,11 @@ vec2 woodGrainCoord(vec3 p, float seed) {
     return vec2(p.x, p.z + 0.5 * p.y) * WOOD_GRAIN_FREQ + seed * PAPER_FIBRE_SEED_OFFSET;
 }
 
+// 1 on the board's top, 0 on its sides and bottom, blending over the rounded edge (normal y).
+float woodTopness(float normalY) {
+    return smoothstep(0.3, 0.9, normalY);
+}
+
 // Ordered 4x4 dither threshold in (0, 1), for fading opaque geometry in and out.
 float bayer4x4(vec2 fragCoord) {
     const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,

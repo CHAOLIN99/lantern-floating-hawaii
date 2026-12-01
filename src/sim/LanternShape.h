@@ -7,6 +7,8 @@ namespace sim::lantern_shape {
 
 constexpr float kFloatWidth = 1.3f;
 constexpr float kFloatHeight = 0.06f;
+constexpr float kFloatCornerRadius = 0.04f; // board corners, rounded in plan
+constexpr float kFloatEdgeRadius = 0.018f;  // rounded top edge of the board (the bottom stays square)
 constexpr float kBodyWidth = 1.0f;
 constexpr float kBodyHeight = 1.15f;
 constexpr float kBeamWidth = 0.03f;

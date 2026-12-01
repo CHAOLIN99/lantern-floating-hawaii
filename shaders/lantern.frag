@@ -111,10 +111,10 @@ void main() {
             vec2 warp = vec2(0.0, WOOD_WARP * valueNoise2(vLocalPos.xz * WOOD_WARP_FREQ + seed));
             float grain = fbm2(grainUV + warp, max(grainWidth.x, grainWidth.y));
             albedo *= 1.0 + uWoodGrain * (2.0 * grain - 1.0);
-            bool top = vLocalNormal.y > 0.5;
-            albedo *= top ? 1.0 : WOOD_SIDE_SHADE;
+            float top = woodTopness(normalize(vLocalNormal).y); // blends across the rounded edge
+            albedo *= mix(WOOD_SIDE_SHADE, 1.0, top);
             float wet = 1.0 - smoothstep(uWaterline - WOOD_WET_BAND, uWaterline + WOOD_WET_BAND, vLocalPos.y);
-            albedo *= mix(1.0, uWetDarkening, top ? 0.0 : wet);
+            albedo *= mix(1.0, uWetDarkening, wet * (1.0 - top));
         }
         vec3 toCandle = normalize(vec3(0.0, uCandleHeight, 0.0) - vLocalPos);
         float candleCos = max(dot(normalize(vLocalNormal), toCandle), 0.0);
@@ -125,8 +125,8 @@ void main() {
         float outside = max(max(abs(vLocalPos.x), abs(vLocalPos.z)) - 0.5 * LANTERN_BODY_WIDTH, 0.0);
         vec3 paperGlow = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * exp(-outside / WOOD_PAPER_BOUNCE_DIST);
         vec3 bounce = vec3(0.0);
-        if (material == LANTERN_MAT_FLOAT && vLocalNormal.y > 0.5) {
-            bounce = paperGlow * WOOD_PAPER_BOUNCE;
+        if (material == LANTERN_MAT_FLOAT) {
+            bounce = paperGlow * WOOD_PAPER_BOUNCE * woodTopness(normalize(vLocalNormal).y);
         } else if (material == LANTERN_MAT_CORD) {
             // Wrapped: the side facing the paper sees it fully, the far side not at all.
             vec2 toBody = -normalize(vLocalPos.xz);

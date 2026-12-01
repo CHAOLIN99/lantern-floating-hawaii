@@ -33,6 +33,8 @@ constexpr float kKnotRingRadius = 1.7f; // knot wraps, in cord radii
 constexpr float kKnotTubeRadius = 0.9f;
 constexpr int kKnotRingSteps = 8;
 constexpr float kTwoPi = 6.28318530718f;
+constexpr int kBoardCornerSteps = 6; // segments per rounded board corner (plan)
+constexpr int kBoardEdgeSteps = 4;   // segments across the rounded top edge
 
 constexpr uint32_t kTintSalt = 0x68e31da4u;
 constexpr uint32_t kGlowSalt = 0xb5297a4du;
@@ -99,6 +101,16 @@ struct MeshData {
         }
     }
 
+    // Triangle wound counter-clockwise as seen from the side `facing` points to.
+    void tri(uint32_t a, uint32_t b, uint32_t c, glm::vec3 facing) {
+        const glm::vec3 n = glm::cross(verts[b].pos - verts[a].pos, verts[c].pos - verts[a].pos);
+        if (glm::dot(n, facing) >= 0.0f) {
+            idx.insert(idx.end(), {a, b, c});
+        } else {
+            idx.insert(idx.end(), {a, c, b});
+        }
+    }
+
     void box(glm::vec3 mn, glm::vec3 mx, float material) {
         const glm::vec3 c = 0.5f * (mn + mx);
         const glm::vec3 h = 0.5f * (mx - mn);
@@ -116,6 +128,61 @@ struct MeshData {
 // Box spanning a and b on each axis in either order.
 void orderedBox(MeshData& m, glm::vec3 a, glm::vec3 b, float material) {
     m.box(glm::min(a, b), glm::max(a, b), material);
+}
+
+// The float: a board of the given half-width and height with corners rounded in plan and a rounded
+// top edge, so it catches a soft highlight along its rim. The bottom (under water) is flat and square-edged.
+void addBoard(MeshData& m, float halfWidth, float height) {
+    const float rv = shape::kFloatCornerRadius;
+    const float rb = shape::kFloatEdgeRadius;
+    const glm::vec2 part(kMatFloat, 0.0f);
+    const glm::vec3 Y(0.0f, 1.0f, 0.0f);
+
+    // Outline in plan: (position, outward normal), counter-clockwise from above.
+    std::vector<std::pair<glm::vec3, glm::vec3>> outline;
+    const glm::vec2 corners[4] = {{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
+    for (int c = 0; c < 4; ++c) {
+        const glm::vec2 center = corners[c] * (halfWidth - rv);
+        for (int s = 0; s <= kBoardCornerSteps; ++s) {
+            const float a = 0.25f * kTwoPi * (static_cast<float>(c) + static_cast<float>(s) / kBoardCornerSteps);
+            const glm::vec3 n(std::cos(a), 0.0f, std::sin(a));
+            outline.emplace_back(glm::vec3(center.x, 0.0f, center.y) + rv * n, n);
+        }
+    }
+    const auto count = static_cast<uint32_t>(outline.size());
+
+    // Side and rounded edge: one column per outline point, rows from the bottom up over the edge.
+    const uint32_t rows = kBoardEdgeSteps + 2; // bottom, start of the edge, edge steps
+    const auto sideBase = static_cast<uint32_t>(m.verts.size());
+    for (const auto& [o, n] : outline) {
+        m.verts.push_back({o, n, glm::vec2(0.0f), part});
+        for (int j = 0; j <= kBoardEdgeSteps; ++j) {
+            const float t = 0.25f * kTwoPi * static_cast<float>(j) / kBoardEdgeSteps;
+            const glm::vec3 p = o - n * (rb * (1.0f - std::cos(t))) + Y * (height - rb + rb * std::sin(t));
+            m.verts.push_back({p, n * std::cos(t) + Y * std::sin(t), glm::vec2(0.0f), part});
+        }
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t i1 = (i + 1) % count;
+        for (uint32_t j = 0; j + 1 < rows; ++j) {
+            const uint32_t a = sideBase + i * rows + j;
+            const uint32_t b = sideBase + i1 * rows + j;
+            const glm::vec3 facing = m.verts[a].normal + m.verts[b + 1].normal;
+            m.tri(a, b, b + 1, facing);
+            m.tri(a, b + 1, a + 1, facing);
+        }
+    }
+
+    // Flat top inside the rounded edge, and the bottom: fans around their centers.
+    for (const bool top : {true, false}) {
+        const glm::vec3 n = top ? Y : -Y;
+        const auto base = static_cast<uint32_t>(m.verts.size());
+        m.verts.push_back({top ? Y * height : glm::vec3(0.0f), n, glm::vec2(0.0f), part});
+        for (const auto& [o, outward] : outline) {
+            m.verts.push_back({top ? o - outward * rb + Y * height : o, n, glm::vec2(0.0f), part});
+        }
+        for (uint32_t i = 0; i < count; ++i) m.tri(base, base + 1 + i, base + 1 + (i + 1) % count, n);
+    }
 }
 
 // Twine tied around the bottom of the paper: a loop hugging the panels with rounded corners, a knot
@@ -200,7 +267,7 @@ void LanternRenderer::buildMeshes() {
     const float y1 = fh + shape::kBodyHeight;
 
     MeshData solid;
-    solid.box(glm::vec3(-fw, 0.0f, -fw), glm::vec3(fw, fh, fw), kMatFloat);
+    addBoard(solid, fw, fh);
     for (int sx = -1; sx <= 1; sx += 2) {
         for (int sz = -1; sz <= 1; sz += 2) { // corner posts
             const glm::vec3 outer(sx * fo, y0, sz * fo);
