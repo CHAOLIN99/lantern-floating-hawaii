@@ -392,7 +392,6 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Flame bloom", &l.flameBloom, 0.0f, 3.0f);
     ImGui::SliderFloat("Paper albedo", &l.paperAlbedo, 0.0f, 1.0f);
     ImGui::SliderFloat("Fibre", &l.fibre, 0.0f, 1.0f);
-    ImGui::SliderFloat("Text chance", &l.textChance, 0.0f, 1.0f);
     ImGui::SeparatorText("Wood and light");
     hdrColor("Float color", l.floatColor);
     ImGui::SliderFloat("Wood grain", &l.woodGrain, 0.0f, 1.0f);
@@ -773,10 +772,16 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     auto tabFlags = [demoFocus](int focusId) {
         return demoFocus != 0 && demoFocus == focusId ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
     };
-    // A section whose header "Reset" restores Params defaults for that struct.
+    // A section whose header "Reset" restores Params defaults for that struct. Its widgets get their
+    // own ID scope, so two sections in one tab can both have, say, an "Enabled" checkbox; with one
+    // shared ID, ImGui would drive both from a click on either.
     auto resettable = [demoFocus](const char* label, bool defaultOpen, int focusId, auto& value, auto&& body) {
         bool reset = false;
-        if (section(label, defaultOpen, focusId, demoFocus, &reset)) body();
+        if (section(label, defaultOpen, focusId, demoFocus, &reset)) {
+            ImGui::PushID(label);
+            body();
+            ImGui::PopID();
+        }
         if (reset) value = std::decay_t<decltype(value)>{};
     };
     // Tab bodies scroll in a child window; labels get a fixed column so long names are not cut off.

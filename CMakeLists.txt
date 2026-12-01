@@ -58,6 +58,8 @@ add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
 target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC glfw)
+# Item hooks for --ui-test (src/ui/UiTest.cpp); inert until the test turns them on.
+target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_TEST_ENGINE)
 
 add_library(stb INTERFACE)
 target_include_directories(stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
@@ -101,10 +103,12 @@ add_executable(lanterns
     src/sim/RippleSim.cpp
     src/sim/SpatialHash.cpp
     src/sim/WaveModel.cpp
-    src/ui/DebugUI.cpp)
+    src/ui/DebugUI.cpp
+    src/ui/UiTest.cpp)
 
 target_include_directories(lanterns PRIVATE src)
-target_link_libraries(lanterns PRIVATE glad glm::glm imgui stb) # imgui brings glfw
+find_package(Threads REQUIRED)
+target_link_libraries(lanterns PRIVATE glad glm::glm imgui stb Threads::Threads) # imgui brings glfw
 target_compile_definitions(lanterns PRIVATE
     GLFW_INCLUDE_NONE
     SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
@@ -134,7 +138,9 @@ add_test(NAME ripple_check
     COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_ripple.png ${LANTERNS_TEST_ARGS}
             --frames 300 --camera reference --splat --ripple-check)
 # Invalid command lines must be rejected with a message instead of being clamped or ignored.
-foreach(bad "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
+# Clicks, drags and types into every panel control and fails if one changes nothing.
+add_test(NAME ui_controls COMMAND lanterns --ui-test --window 960x600 --camera lantern)
+foreach(bad "--ui-test;--no-ui" "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
     string(REPLACE ";" "_" name "${bad}")
     add_test(NAME cli_rejects${name} COMMAND lanterns ${bad})
     set_tests_properties(cli_rejects${name} PROPERTIES PASS_REGULAR_EXPRESSION "Invalid argument|Unknown camera")

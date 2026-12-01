@@ -34,7 +34,6 @@ uniform float uFlameSpotBoost;      // extra emissive at the wick (local glow sp
 uniform float uFlameBloom;          // near paper: glow where the view ray passes the flame
 uniform float uPaperAlbedo;
 uniform float uFibre;
-uniform float uTextChance;
 uniform vec3 uFloatColor;
 uniform vec3 uFrameColor;
 uniform vec3 uCordColor;
@@ -59,8 +58,7 @@ void main() {
     vec2 fibreUV = vUV * PAPER_FIBRE_FREQ + seed * LANTERN_SEED_OFFSET;
     vec2 fibreWidth = fwidth(fibreUV);
     float fibreNoise = fbm2(fibreUV, max(fibreWidth.x, fibreWidth.y));
-    vec2 uvWidth = fwidth(vUV);
-    float inkResolved = 1.0 - smoothstep(INK_AA_START, INK_AA_END, max(uvWidth.x, uvWidth.y));
+    vec2 uvWidth = fwidth(vUV); // the cord's ply pattern fades out with it
     vec2 cloudUV = vUV * PAPER_CLOUD_FREQ + seed * LANTERN_SEED_OFFSET;
     vec2 cloudWidth = fwidth(cloudUV);
     vec2 grainUV = woodGrainCoord(vLocalPos, seed);
@@ -84,7 +82,6 @@ void main() {
         float cloud = fbm2(cloudUV, max(cloudWidth.x, cloudWidth.y));
         float fibre = (1.0 + uFibre * (2.0 * fibreNoise - 1.0)) * (1.0 + PAPER_CLOUD * (2.0 * cloud - 1.0));
         float fold = paperFold(vUV);
-        float ink = paperInk(vUV, seed, vPart.y, uTextChance) * inkResolved;
         bool inner = dot(vLocalNormal.xz, vLocalPos.xz) < 0.0; // faces the candle
         // Local window around the wick: thinner paper + brighter glow spot (not a full-panel wash).
         vec3 toWick = vLocalPos - vec3(0.0, uCandleHeight, 0.0);
@@ -100,12 +97,12 @@ void main() {
         float waxU = 1.0 - smoothstep(uCandleRadius * 1.1, uCandleRadius * 3.0, abs(vUV.x - 0.5));
         float waxV = smoothstep(-0.02, 0.0, vUV.y) * (1.0 - smoothstep(waxV1 * 0.7, waxV1 + 0.08, vUV.y));
         float waxSilhouette = waxU * waxV;
-        vec3 emissive = candle * fibre * mix(1.0, INK_TRANSMISSION, ink) * (inner ? PAPER_INNER_BOOST : 1.0) *
+        vec3 emissive = candle * fibre * (inner ? PAPER_INNER_BOOST : 1.0) *
                         (1.0 + uFlameSpotBoost * spot) * mix(1.0, 0.05, waxSilhouette) *
                         mix(vec3(1.0), PAPER_FOLD_TINT * PAPER_FOLD_TRANSMISSION, fold) *
                         mix(PAPER_COOL_TRANSMISSION, PAPER_HOT_TRANSMISSION,
                             smoothstep(PAPER_HEAT_START, PAPER_HEAT_END, heat));
-        vec3 diffuse = vTintGlow.rgb * uPaperAlbedo * mix(1.0, INK_ALBEDO, ink) * light;
+        vec3 diffuse = vTintGlow.rgb * uPaperAlbedo * light;
         if (inner) {
             emissive += candleLight * INTERIOR_FILL * fibre;
         } else {

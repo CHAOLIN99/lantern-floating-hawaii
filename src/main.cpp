@@ -25,6 +25,8 @@ void printUsage(const char* exe) {
                 "  --lanterns <N>           lantern count, 1..2000 (default 200)\n"
                 "  --seed <N>               lantern seed (default 1)\n"
                 "  --no-ui                  start with the ImGui panel hidden (F1 toggles it)\n"
+                "  --ui-test                click, drag and type into every panel control in a hidden\n"
+                "                           window, report what each one changed, and exit (1 on failure)\n"
                 "  --wave-check             screenshot mode: run the CPU-vs-GPU wave check on the last\n"
                 "                           frame, print it, and exit with code 3 if it fails\n"
                 "  --flow-check             screenshot mode: run the CPU-vs-GPU flow check on the last\n"
@@ -134,6 +136,8 @@ int main(int argc, char** argv) {
             ++i;
         } else if (arg == "--no-ui") {
             opts.hideUi = true;
+        } else if (arg == "--ui-test") {
+            opts.uiTest = true;
         } else if (arg == "--wave-check") {
             opts.waveCheck = true;
         } else if (arg == "--flow-check") {
@@ -181,6 +185,12 @@ int main(int argc, char** argv) {
     }
     if (!opts.demoPath.empty() && timedCapture) {
         std::fprintf(stderr, "Invalid argument '--demo': cannot be combined with --screenshot or --series\n");
+        return 2;
+    }
+
+    if (opts.uiTest && (timedCapture || !opts.demoPath.empty() || opts.hideUi)) {
+        std::fprintf(stderr, "Invalid argument '--ui-test': cannot be combined with --screenshot, --series, --demo "
+                             "or --no-ui\n");
         return 2;
     }
 

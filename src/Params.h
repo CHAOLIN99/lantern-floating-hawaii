@@ -225,7 +225,6 @@ struct Params {
         float flameBloom = 0.5f;      // near paper glow where the view ray passes the flame (x candle light)
         float paperAlbedo = 0.6f;
         float fibre = 0.25f;        // strength of the paper fibre pattern
-        float textChance = 0.35f;   // chance that a panel carries a column of dark glyphs
         glm::vec3 floatColor{0.42f, 0.36f, 0.29f}; // pale weathered board
         glm::vec3 frameColor{0.035f, 0.022f, 0.015f};
         glm::vec3 cordColor{0.62f, 0.56f, 0.45f}; // pale twine around the bottom of the paper

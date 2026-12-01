@@ -1,6 +1,7 @@
 #include "App.h"
 
 #include "gfx/Screenshot.h"
+#include "ui/UiTest.h"
 #include "gfx/Shader.h"
 #include "render/LanternRenderer.h"
 #include "sim/LanternShape.h"
@@ -62,7 +63,7 @@ bool App::init() {
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
     glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_TRUE);
-    glfwWindowHint(GLFW_VISIBLE, capture ? GLFW_FALSE : GLFW_TRUE);
+    glfwWindowHint(GLFW_VISIBLE, capture || options_.uiTest ? GLFW_FALSE : GLFW_TRUE);
 
     window_ = glfwCreateWindow(options_.windowWidth, options_.windowHeight, "Lanterns", nullptr, nullptr);
     if (!window_) {
@@ -122,6 +123,12 @@ bool App::init() {
     }
 
     showUi_ = !options_.hideUi;
+    if (options_.uiTest) {
+        // A still scene, so a control's effect on the picture can be told from motion.
+        params_.scene.paused = true;
+        params_.rendering.vsync = false;
+        uiTest_ = std::make_unique<UiTest>(params_);
+    }
     if (!options_.demoPath.empty()) {
         // The demo script owns the camera from the first frame.
         applyReferenceCamera();
@@ -142,6 +149,7 @@ bool App::init() {
 }
 
 void App::shutdown() {
+    uiTest_.reset(); // stops its worker before the ImGui context goes
     renderer_.reset();
     ripples_.reset();
     shaders_.reset();
@@ -222,6 +230,7 @@ void App::updateFollowCamera() {
 
 int App::run() {
     if (!init()) return 1;
+    if (uiTest_) uiTest_->start();
 
     const bool demo = !options_.demoPath.empty();
     const bool screenshot = !options_.screenshotPath.empty();
@@ -265,7 +274,7 @@ int App::run() {
         if (capture && frame == kPerfWarmupFrames) perfStart = now;
 
         glfwPollEvents();
-        if (!demo) processInput(static_cast<float>(realDt));
+        if (!demo && !uiTest_) processInput(static_cast<float>(realDt));
 
         if (demo) {
             // Script camera / params / splats before the sim and ripple step so this frame sees them.
@@ -311,6 +320,10 @@ int App::run() {
 
         render();
         drawUi();
+        if (uiTest_ && uiTest_->finished()) {
+            exitCode = uiTest_->exitCode();
+            break;
+        }
         if (timedCapture && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
             const sim::LanternStats& ls = lanterns_.stats();
             particleRun_.add(particles_.alive(), stats_.fireMs, stats_.smokeMs, stats_.particlePrepareMs,
@@ -686,6 +699,7 @@ void App::render() {
 void App::drawUi() {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
+    if (uiTest_) uiTest_->beginFrame();
     ImGui::NewFrame();
 
     UiActions actions;
@@ -709,6 +723,7 @@ void App::drawUi() {
                           shaderStatus_};
         ui_.draw(params_, in, actions);
     }
+    if (uiTest_) uiTest_->endFrame(actions);
 
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
