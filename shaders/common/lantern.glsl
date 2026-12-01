@@ -6,12 +6,34 @@
 #define LANTERN_MAT_FRAME 1
 #define LANTERN_MAT_PAPER 2
 #define LANTERN_MAT_CANDLE 3
+#define LANTERN_MAT_CORD 4
 #define LANTERN_BODY_HEIGHT 1.15 // matches sim::lantern_shape::kBodyHeight
+#define LANTERN_BODY_WIDTH 1.0   // matches sim::lantern_shape::kBodyWidth
 
 #define PAPER_GLOW_VERTICAL_SCALE 0.8 // squashes the candle falloff vertically (bright lower halves)
 #define PAPER_INNER_BOOST 1.3         // inner paper faces see the candle directly
 #define PAPER_FIBRE_FREQ vec2(9.0, 30.0) // fibre noise cells across / up a panel (long vertical fibres)
 #define PAPER_FIBRE_SEED_OFFSET 37.0
+#define PAPER_CLOUD_FREQ vec2(2.5, 3.0) // low-frequency thickness variation (uneven pulp)
+#define PAPER_CLOUD 0.18                // +- transmission from that variation
+
+// Paper folded over the frame: a double layer along each panel's edges hides the beams behind it.
+#define PAPER_FOLD_U 0.05      // fold width across a panel (uv; covers kFrameInset + kBeamWidth)
+#define PAPER_FOLD_V 0.035     // fold height at the top and bottom edges (uv)
+#define PAPER_FOLD_ALPHA 0.96
+#define PAPER_FOLD_TRANSMISSION 0.5
+#define PAPER_FOLD_TINT vec3(1.0, 0.8, 0.6) // two layers filter the light deeper orange
+
+// Wood grain on the float: long streaks along x, gently warped, in lantern-local units.
+#define WOOD_GRAIN_FREQ vec2(1.5, 26.0)
+#define WOOD_WARP_FREQ vec2(0.8, 3.0)
+#define WOOD_WARP 0.6
+#define WOOD_SIDE_SHADE 0.8   // end grain and weathered edges read darker than the top
+#define WOOD_WET_BAND 0.006   // lantern sizes: soft edge of the wet line
+// Glow the lit paper walls throw onto the board around them (fraction of the candle light, and the
+// distance from the walls over which it falls to 1/e, in lantern sizes).
+#define WOOD_PAPER_BOUNCE 0.12
+#define WOOD_PAPER_BOUNCE_DIST 0.12
 
 // A column of glyphs on some panels: TEXT_GLYPHS glyphs inside the uv box, each a 3x3 grid of
 // random blocks, separated by TEXT_GAP (fraction of a glyph's height).
@@ -49,6 +71,34 @@ float paperInk(vec2 uv, float seed, float panel, float chance) {
     vec2 cell = floor(vec2(q.x, local) * TEXT_GRID);
     vec2 h = vec2(seed * TEXT_HASH_SALT.y + glyph * TEXT_HASH_SALT.z + cell.x, panel * TEXT_HASH_SALT.w + cell.y);
     return step(hash12(h), TEXT_FILL);
+}
+
+// Twine: three plies twisted along the cord (uv.x is the distance along it, uv.y the angle around it).
+#define CORD_TWIST_PITCH 0.02   // lantern sizes along the cord per full turn of a ply
+#define CORD_PLIES 3.0
+#define CORD_GROOVE 0.55        // albedo in the grooves between plies
+#define CORD_PAPER_BOUNCE 0.25  // fraction of the candle light the glowing paper throws on the cord
+
+// Ply pattern in [CORD_GROOVE, 1]; fades to its mean once a turn of a ply is under ~2 pixels.
+// `alongWidth` is fwidth(uv.x).
+float cordPlies(vec2 uv, float alongWidth) {
+    float ridge = 0.5 + 0.5 * cos(6.28318530718 * (uv.x / CORD_TWIST_PITCH + CORD_PLIES * uv.y));
+    float shade = mix(CORD_GROOVE, 1.0, sqrt(ridge));
+    float resolved = 1.0 - smoothstep(0.25 * CORD_TWIST_PITCH, 0.5 * CORD_TWIST_PITCH, alongWidth);
+    return mix(mix(CORD_GROOVE, 1.0, 0.66), shade, resolved);
+}
+
+// 1 inside the folded double layer along a panel's edges.
+float paperFold(vec2 uv) {
+    vec2 e = min(uv, 1.0 - uv);
+    float side = 1.0 - smoothstep(PAPER_FOLD_U * 0.85, PAPER_FOLD_U, e.x);
+    float cap = 1.0 - smoothstep(PAPER_FOLD_V * 0.85, PAPER_FOLD_V, e.y);
+    return max(side, cap);
+}
+
+// Coordinates of the float's grain at lantern-local position p; streaks run along x on every face.
+vec2 woodGrainCoord(vec3 p, float seed) {
+    return vec2(p.x, p.z + 0.5 * p.y) * WOOD_GRAIN_FREQ + seed * PAPER_FIBRE_SEED_OFFSET;
 }
 
 // Ordered 4x4 dither threshold in (0, 1), for fading opaque geometry in and out.

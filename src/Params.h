@@ -216,21 +216,24 @@ struct Params {
         float glow = 5.5f;          // HDR candle light transmitted through the paper, at flicker 1
         float glowRadius = 0.38f;   // falloff distance from the candle, in lantern sizes
         float glowVariation = 0.15f; // +- per-lantern glow
-        float paperAlpha = 0.70f;   // base opacity of the outward paper panels
+        float paperAlpha = 0.86f;   // base opacity of the outward paper panels
         // Near the wick the paper thins and gets a brighter local emissive spot so the flame reads
         // through without washing the whole panel white.
-        float paperAlphaNearFlame = 0.18f;
+        float paperAlphaNearFlame = 0.42f;
         float flameWindow = 0.36f;    // lantern sizes: radius of the thinner / brighter patch
         float flameSpotBoost = 1.2f;  // extra emissive multiply at the wick (falls off with flameWindow)
         float paperAlbedo = 0.6f;
         float fibre = 0.25f;        // strength of the paper fibre pattern
         float textChance = 0.35f;   // chance that a panel carries a column of dark glyphs
-        glm::vec3 floatColor{0.09f, 0.055f, 0.03f};
+        glm::vec3 floatColor{0.42f, 0.36f, 0.29f}; // pale weathered board
         glm::vec3 frameColor{0.035f, 0.022f, 0.015f};
+        glm::vec3 cordColor{0.62f, 0.56f, 0.45f}; // pale twine around the bottom of the paper
         glm::vec3 candleWaxColor{0.14f, 0.09f, 0.05f}; // dark wax body under the flame (readable through paper)
         float ambient = 1.0f;       // hemisphere sky/water light
         float sunDiffuse = 1.0f;
         float candleOnWood = 1.0f;  // candle light on the float and the frame's inner faces
+        float woodGrain = 0.35f;    // +- albedo variation along the float's grain
+        float wetDarkening = 0.55f; // albedo multiplier of the float's sides below the waterline
     } lanternLook;
 
     // Per-lantern candle flicker: f = base + amplitude (0.12 fbm(t 3.1 speed) + 0.06 fbm(t 11.7 speed))

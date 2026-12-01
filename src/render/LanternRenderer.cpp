@@ -24,6 +24,15 @@ constexpr float kMatFloat = 0.0f;
 constexpr float kMatFrame = 1.0f;
 constexpr float kMatPaper = 2.0f;
 constexpr float kMatCandle = 3.0f;
+constexpr float kMatCord = 4.0f;
+
+constexpr int kCordSides = 6;           // tube cross-section
+constexpr int kCordCornerSteps = 4;     // segments per rounded corner of the loop
+constexpr int kCordTailSteps = 7;       // rings along each hanging end
+constexpr float kKnotRingRadius = 1.7f; // knot wraps, in cord radii
+constexpr float kKnotTubeRadius = 0.9f;
+constexpr int kKnotRingSteps = 8;
+constexpr float kTwoPi = 6.28318530718f;
 
 constexpr uint32_t kTintSalt = 0x68e31da4u;
 constexpr uint32_t kGlowSalt = 0xb5297a4du;
@@ -58,6 +67,38 @@ struct MeshData {
         idx.insert(idx.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
     }
 
+    // Tube of the given radius along a path (closed: the last point joins the first). uv.x is the
+    // distance along the path, uv.y runs 0..1 around the tube. Open ends are left uncapped.
+    void tube(const std::vector<glm::vec3>& path, bool closed, float radius, float material) {
+        const size_t n = path.size();
+        const size_t rings = closed ? n + 1 : n;
+        const auto base = static_cast<uint32_t>(verts.size());
+        float along = 0.0f;
+        for (size_t i = 0; i < rings; ++i) {
+            const glm::vec3 p = path[i % n];
+            const glm::vec3 prev = closed ? path[(i + n - 1) % n] : path[i == 0 ? 0 : i - 1];
+            const glm::vec3 next = closed ? path[(i + 1) % n] : path[i + 1 < n ? i + 1 : n - 1];
+            if (i > 0) along += glm::length(p - path[(i - 1) % n]);
+            const glm::vec3 t = glm::normalize(next - prev);
+            const glm::vec3 up = std::abs(t.y) > 0.9f ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+            const glm::vec3 side = glm::normalize(glm::cross(t, up));
+            const glm::vec3 up2 = glm::cross(side, t);
+            for (int s = 0; s <= kCordSides; ++s) { // the seam column is duplicated for uv.y = 1
+                const float k = static_cast<float>(s) / kCordSides;
+                const glm::vec3 nrm = std::cos(kTwoPi * k) * side + std::sin(kTwoPi * k) * up2;
+                verts.push_back({p + radius * nrm, nrm, glm::vec2(along, k), glm::vec2(material, 0.0f)});
+            }
+        }
+        const uint32_t cols = kCordSides + 1;
+        for (uint32_t i = 0; i + 1 < rings; ++i) {
+            for (uint32_t s = 0; s < kCordSides; ++s) {
+                const uint32_t a = base + i * cols + s;
+                const uint32_t b = a + cols;
+                idx.insert(idx.end(), {a, b, b + 1, a, b + 1, a + 1});
+            }
+        }
+    }
+
     void box(glm::vec3 mn, glm::vec3 mx, float material) {
         const glm::vec3 c = 0.5f * (mn + mx);
         const glm::vec3 h = 0.5f * (mx - mn);
@@ -75,6 +116,48 @@ struct MeshData {
 // Box spanning a and b on each axis in either order.
 void orderedBox(MeshData& m, glm::vec3 a, glm::vec3 b, float material) {
     m.box(glm::min(a, b), glm::max(a, b), material);
+}
+
+// Twine tied around the bottom of the paper: a loop hugging the panels with rounded corners, a knot
+// on the +z face, and two loose ends that fall onto the board.
+void addCord(MeshData& m, float halfWidth, float floatTop) {
+    const float r = shape::kCordRadius;
+    const float y = floatTop + shape::kCordHeight;
+    const float h = halfWidth + r; // cord axis, touching the paper
+    const float rc = 2.0f * r;     // corner rounding
+    const glm::vec2 corners[4] = {{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
+    std::vector<glm::vec3> loop;
+    for (int c = 0; c < 4; ++c) {
+        const glm::vec2 center = corners[c] * (h - rc);
+        for (int s = 0; s <= kCordCornerSteps; ++s) {
+            const float a = 0.25f * kTwoPi * (static_cast<float>(c) + static_cast<float>(s) / kCordCornerSteps);
+            loop.emplace_back(center.x + rc * std::cos(a), y, center.y + rc * std::sin(a));
+        }
+    }
+    m.tube(loop, true, r, kMatCord);
+
+    // Knot: two wraps around the cord, side by side.
+    for (int sx = -1; sx <= 1; sx += 2) {
+        std::vector<glm::vec3> wrap;
+        for (int s = 0; s < kKnotRingSteps; ++s) {
+            const float a = kTwoPi * static_cast<float>(s) / kKnotRingSteps;
+            wrap.emplace_back(sx * 1.1f * r, y + kKnotRingRadius * r * std::sin(a), h + kKnotRingRadius * r * std::cos(a));
+        }
+        m.tube(wrap, true, kKnotTubeRadius * r, kMatCord);
+    }
+
+    // Loose ends: drop from the knot and settle on the board, spreading apart and toward the viewer side.
+    const float yRest = floatTop + r;
+    for (int sx = -1; sx <= 1; sx += 2) {
+        std::vector<glm::vec3> tail;
+        for (int s = 0; s < kCordTailSteps; ++s) {
+            const float t = static_cast<float>(s) / (kCordTailSteps - 1);
+            const float drop = (1.0f - t) * (1.0f - t);
+            tail.emplace_back(sx * (1.5f * r + 0.11f * t), yRest + (y - 2.0f * r - yRest) * drop,
+                              h + 2.0f * r + 0.07f * t);
+        }
+        m.tube(tail, false, r, kMatCord);
+    }
 }
 
 void createMesh(gfx::Mesh& mesh, const MeshData& m) {
@@ -111,6 +194,7 @@ void LanternRenderer::buildMeshes() {
     const float fh = shape::kFloatHeight;
     const float fw = 0.5f * shape::kFloatWidth;
     const float bw = 0.5f * shape::kBodyWidth;
+    const float fo = bw - shape::kFrameInset; // frame's outer faces, just inside the paper
     const float beam = shape::kBeamWidth;
     const float y0 = fh;
     const float y1 = fh + shape::kBodyHeight;
@@ -119,14 +203,14 @@ void LanternRenderer::buildMeshes() {
     solid.box(glm::vec3(-fw, 0.0f, -fw), glm::vec3(fw, fh, fw), kMatFloat);
     for (int sx = -1; sx <= 1; sx += 2) {
         for (int sz = -1; sz <= 1; sz += 2) { // corner posts
-            const glm::vec3 outer(sx * bw, y0, sz * bw);
-            orderedBox(solid, outer, glm::vec3(sx * (bw - beam), y1, sz * (bw - beam)), kMatFrame);
+            const glm::vec3 outer(sx * fo, y0, sz * fo);
+            orderedBox(solid, outer, glm::vec3(sx * (fo - beam), y1, sz * (fo - beam)), kMatFrame);
         }
     }
     for (int s = -1; s <= 1; s += 2) {
         for (const float y : {y0, y1 - beam}) { // bottom and top rails
-            orderedBox(solid, glm::vec3(-bw, y, s * bw), glm::vec3(bw, y + beam, s * (bw - beam)), kMatFrame);
-            orderedBox(solid, glm::vec3(s * bw, y, -(bw - beam)), glm::vec3(s * (bw - beam), y + beam, bw - beam),
+            orderedBox(solid, glm::vec3(-fo, y, s * fo), glm::vec3(fo, y + beam, s * (fo - beam)), kMatFrame);
+            orderedBox(solid, glm::vec3(s * fo, y, -(fo - beam)), glm::vec3(s * (fo - beam), y + beam, fo - beam),
                        kMatFrame);
         }
     }
@@ -136,11 +220,12 @@ void LanternRenderer::buildMeshes() {
         const float cTop = shape::kCandleHeight - shape::kCandleTopGap;
         solid.box(glm::vec3(-cr, fh, -cr), glm::vec3(cr, std::max(cTop, fh + 0.01f), cr), kMatCandle);
     }
+    addCord(solid, bw, fh);
     createMesh(solid_, solid);
 
     // Paper: the 4 inward-facing quads first, then the 4 outward-facing ones (see the class comment).
     MeshData paper;
-    const float pw = bw - shape::kPaperInset;
+    const float pw = bw; // the paper wraps the outside of the frame
     const glm::vec3 Y(0.0f, 1.0f, 0.0f);
     const glm::vec3 halfV = Y * (0.5f * (y1 - y0));
     const glm::vec3 sides[4] = {{1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {-1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, -1.0f}};
@@ -225,10 +310,14 @@ void LanternRenderer::setUniforms(const RenderContext& ctx, bool ditherFade) {
     shader_->set("uTextChance", look.textChance);
     shader_->set("uFloatColor", look.floatColor);
     shader_->set("uFrameColor", look.frameColor);
+    shader_->set("uCordColor", look.cordColor);
     shader_->set("uCandleWaxColor", look.candleWaxColor);
     shader_->set("uAmbient", look.ambient);
     shader_->set("uSunDiffuse", look.sunDiffuse);
     shader_->set("uCandleOnWood", look.candleOnWood);
+    shader_->set("uWoodGrain", look.woodGrain);
+    shader_->set("uWetDarkening", look.wetDarkening);
+    shader_->set("uWaterline", ctx.params.lanternPhysics.draft * shape::kFloatHeight);
 }
 
 int LanternRenderer::drawSolid(const RenderContext& ctx) {
