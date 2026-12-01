@@ -394,7 +394,10 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Text chance", &l.textChance, 0.0f, 1.0f);
     ImGui::SeparatorText("Wood and light");
     hdrColor("Float color", l.floatColor);
+    ImGui::SliderFloat("Wood grain", &l.woodGrain, 0.0f, 1.0f);
+    ImGui::SliderFloat("Wet darkening", &l.wetDarkening, 0.0f, 1.0f);
     hdrColor("Frame color", l.frameColor);
+    hdrColor("Cord color", l.cordColor);
     hdrColor("Candle wax", l.candleWaxColor);
     ImGui::SliderFloat("Ambient", &l.ambient, 0.0f, 3.0f);
     ImGui::SliderFloat("Sun diffuse", &l.sunDiffuse, 0.0f, 3.0f);

@@ -27,7 +27,7 @@ using Clock = std::chrono::steady_clock;
 
 } // namespace
 
-float FireEmitter::innerHalfWidth() { return 0.5f * shape::kBodyWidth - shape::kBeamWidth; }
+float FireEmitter::innerHalfWidth() { return 0.5f * shape::kBodyWidth - shape::kFrameInset - shape::kBeamWidth; }
 float FireEmitter::innerBottom() { return shape::kFloatHeight; }
 float FireEmitter::innerTop() { return shape::kFloatHeight + shape::kBodyHeight; }
 
