@@ -21,6 +21,38 @@ flicker, curl-noise flow, floating lanterns, Gerstner ocean, sunset sky, HDR blo
 Earlier: [M8](docs/screenshots/m8.png), [M7 ripples](docs/screenshots/m7.png),
 [M6 streaks](docs/screenshots/m6.png), [M5 fire](docs/screenshots/m5.png).
 
+## The story behind the scene
+
+The scene is modeled on **Shinnyo Lantern Floating Hawaiʻi**, held each Memorial Day at Ala Moana
+Beach in Honolulu. Its Hawaiian name is *Ka Lei Moana*, and its theme is "Many Rivers, One Ocean."
+The summary below is paraphrased from the organizers' page,
+[The Ceremony](https://lanternfloatinghawaii.com/the-ceremony/).
+
+- **Origins.** In 1970 the founder of Shinnyo-en, a Japanese Buddhist order, visited Hawaiʻi. After
+  seeing the National Memorial Cemetery of the Pacific at Punchbowl and the USS Arizona Memorial, he
+  wished for a lantern floating where people could share their hopes for peace. His successor, Her
+  Holiness Shinso Ito, held the first ceremony on Memorial Day 1999. She was moved by the early
+  Memorial Day story of Southern women who decorated the graves of soldiers from both sides of the
+  Civil War. The first three ceremonies were at Keʻehi Lagoon. In 2002 it moved to Ala Moana Beach.
+  From 2020 to 2022 it was broadcast instead of held on the beach. It returned in 2023 and marked its
+  25th year in 2024.
+- **Meaning.** Each candle-lit lantern carries remembrance, love and gratitude. People float them
+  for loved ones who have died, hoping for their peace and happiness, and for courage and hope for
+  the living. Six large Guiding Lanterns carry prayers on behalf of everyone. These are for all
+  spirits, including victims of war, water accidents, disasters, famine and disease. The gratitude
+  extends to all life, including endangered and extinct plants and animals. The ceremony is open to
+  people of every faith and background. Its hope is that each person's quiet moment of reflection
+  grows into shared harmony and aloha.
+- **The ceremony.** It opens with the pū (conch shell). Taiko drumming, Hawaiian oli (chant) and
+  hula follow, then the Guiding Lanterns are presented and adorned with lei. After a blessing come
+  offerings of food and water, shōmyō (Buddhist chant), and the strewing of flowers. A bell then
+  signals the floating of the lanterns, and the evening closes with "Hawaiʻi Aloha."
+
+The lanterns in this project follow the ones floated there. Each is a paper box glowing from a
+candle inside, wrapped around a hidden frame and tied at the base with twine. It sits on a wooden
+board heaped with flowers. Every detail is built in code from geometry and shader noise, with no
+image textures. Unlike the real lanterns, ours carry no handwritten messages.
+
 ## Requirements
 
 - macOS on Apple Silicon (OpenGL 4.1 core), Apple clang, CMake ≥ 3.20 (tested with 4.2), Ninja.
