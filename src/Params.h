@@ -222,6 +222,7 @@ struct Params {
         float paperAlphaNearFlame = 0.42f;
         float flameWindow = 0.36f;    // lantern sizes: radius of the thinner / brighter patch
         float flameSpotBoost = 1.2f;  // extra emissive multiply at the wick (falls off with flameWindow)
+        float flameBloom = 0.5f;      // near paper glow where the view ray passes the flame (x candle light)
         float paperAlbedo = 0.6f;
         float fibre = 0.25f;        // strength of the paper fibre pattern
         float textChance = 0.35f;   // chance that a panel carries a column of dark glyphs
@@ -294,16 +295,22 @@ struct Params {
         // Containment uses this fraction of the sprite diameter as a core radius (not the full
         // stretched bound), so large soft sprites are not culled the moment they are born.
         float containmentCore = 0.15f;
+        // Halo: one soft additive glow around each flame (near and mid tiers), scaled by the flicker,
+        // standing in for the light the flame scatters into the air and paper around it.
+        float haloSize = 0.55f;      // diameter, lantern sizes
+        float haloLift = 0.07f;      // center above the wick, lantern sizes
+        float haloIntensity = 0.45f; // HDR, times the far-glow color
 
-        // Look. Keep the core warm-yellow (not HDR-white) so additive overlap still leaves an
-        // orange/red tip after ACES; intensity is high enough to punch through the paper window.
-        glm::vec3 color0{3.6f, 2.8f, 1.0f};  // life 0: warm white-yellow core
-        glm::vec3 color1{3.2f, 1.3f, 0.22f}; // stop1: yellow-orange
-        glm::vec3 color2{2.4f, 0.4f, 0.05f}; // stop2: orange-red tip (boosted so it survives paper+ACES)
-        glm::vec3 color3{0.7f, 0.08f, 0.01f}; // life 1: dark red (alpha 0)
-        float stop1 = 0.16f;
-        float stop2 = 0.42f;      // alpha fades out from here to the end of life
-        float intensity = 2.6f;  // per-sprite brightness (sprites add up; must punch through paper)
+        // Look, following a real candle flame from the wick up: a dim blue base, the bright yellow
+        // luminous body, then an orange tip. Keep the body warm-yellow (not HDR-white) so additive
+        // overlap still leaves an orange tip after ACES; intensity punches through the paper window.
+        glm::vec3 color0{0.35f, 0.55f, 1.6f}; // life 0: dim blue base at the wick
+        glm::vec3 color1{3.8f, 2.9f, 1.1f};   // stop1: bright warm yellow-white body
+        glm::vec3 color2{3.0f, 1.1f, 0.18f};  // stop2: yellow-orange
+        glm::vec3 color3{1.2f, 0.2f, 0.02f};  // life 1: orange-red tip (alpha 0)
+        float stop1 = 0.14f;
+        float stop2 = 0.45f;      // alpha fades out from here to the end of life
+        float intensity = 0.7f;  // per-sprite brightness (sprites add up; low enough not to clip to white)
         float stretch = 1.75f;    // sprites are this much taller than wide (teardrop)
         float softDistance = 0.0f; // soft fade off for fire: float/candle depth would eat the base
         float minPixels = 1.5f;   // smaller sprites are enlarged to this diameter with their energy conserved

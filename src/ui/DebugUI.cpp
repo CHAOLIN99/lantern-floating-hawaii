@@ -389,6 +389,7 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Paper alpha near flame", &l.paperAlphaNearFlame, 0.0f, 1.0f);
     ImGui::SliderFloat("Flame window", &l.flameWindow, 0.05f, 1.0f, "%.2f x size");
     ImGui::SliderFloat("Flame spot boost", &l.flameSpotBoost, 0.0f, 6.0f);
+    ImGui::SliderFloat("Flame bloom", &l.flameBloom, 0.0f, 3.0f);
     ImGui::SliderFloat("Paper albedo", &l.paperAlbedo, 0.0f, 1.0f);
     ImGui::SliderFloat("Fibre", &l.fibre, 0.0f, 1.0f);
     ImGui::SliderFloat("Text chance", &l.textChance, 0.0f, 1.0f);
@@ -431,6 +432,8 @@ void drawFire(Params::Fire& f, const FrameStats& stats, const fx::FireStats& fir
     ImGui::SliderFloat("Life max", &f.lifeMax, 0.05f, 2.0f, "%.2f s");
     ImGui::SliderFloat("Turbulence", &f.turbulence, 0.0f, 5.0f, "%.2f sizes/s^2");
     ImGui::SliderFloat("Buoyancy", &f.buoyancy, 0.0f, 6.0f, "%.2f sizes/s^2");
+    ImGui::SliderFloat("Halo size", &f.haloSize, 0.0f, 1.5f, "%.2f x size");
+    ImGui::SliderFloat("Halo intensity", &f.haloIntensity, 0.0f, 3.0f);
     ImGui::SliderInt("Particle cap", &f.capacity, 1000, 100000);
     if (ImGui::TreeNode("Motion")) {
         ImGui::SliderFloat("Rise speed min", &f.upSpeedMin, 0.0f, 2.0f, "%.2f sizes/s");

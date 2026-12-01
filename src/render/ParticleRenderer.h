@@ -32,7 +32,7 @@ public:
     bool init(gfx::ShaderLibrary& shaders);
     // Builds and streams this frame's instance data (fire, smoke, far glow). Once per frame.
     void prepare(const RenderContext& ctx, const fx::LodManager& lod);
-    // Fire sprites, additive. Returns the draw-call count.
+    // Fire sprites, then one glow halo per flame, additive. Returns the draw-call count.
     int drawFire(const RenderContext& ctx, GLuint sceneDepth);
     // Far-tier glow billboards inside the paper, additive. Pass softDistance < 0 to use the fire
     // soft-particle distance; 0 disables the soft fade (used in the reflection pass).
@@ -61,10 +61,12 @@ private:
     GLuint fireVbo_ = 0;
     GLuint smokeVbo_ = 0;
     GLuint glowVbo_ = 0;
+    GLuint haloVbo_ = 0;
     GLuint dummyDepth_ = 0; // 1x1 depth when soft fade is off (keeps the sampler valid on Metal)
     std::vector<Instance> fire_;
     std::vector<Instance> smoke_;
     std::vector<Instance> farGlow_;
+    std::vector<Instance> halo_;
     std::vector<glm::mat4> lanternModels_;
     gfx::Shader* shader_ = nullptr;
     float prepareMs_ = 0.0f;
