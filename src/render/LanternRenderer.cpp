@@ -359,6 +359,8 @@ void LanternRenderer::buildMeshes() {
         const float cTop = shape::kCandleHeight - shape::kCandleTopGap;
         solid.box(glm::vec3(-cr, fh, -cr), glm::vec3(cr, std::max(cTop, fh + 0.01f), cr), kMatCandle);
     }
+    // Small details last: the reflection pass draws only the indices before them (see drawSolid).
+    solidCoreCount_ = static_cast<GLsizei>(solid.idx.size());
     addCord(solid, bw, fh);
     addFlowers(solid, bw, fw, fh);
     createMesh(solid_, solid);
@@ -470,7 +472,9 @@ int LanternRenderer::drawSolid(const RenderContext& ctx) {
     glDepthMask(GL_TRUE);
     glEnable(GL_CULL_FACE);
     setUniforms(ctx, true);
-    solid_.drawInstanced(static_cast<GLsizei>(instances_.size()));
+    // The blurred, half-resolution reflection can't resolve the cord and flowers; leave them out there.
+    const GLsizei count = ctx.mirrored ? solidCoreCount_ : solid_.count();
+    solid_.drawInstancedRange(0, count, static_cast<GLsizei>(instances_.size()));
     glDisable(GL_CULL_FACE);
     return 1;
 }
