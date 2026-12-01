@@ -398,6 +398,8 @@ void drawLanternLook(Params::LanternLook& l) {
     ImGui::SliderFloat("Wet darkening", &l.wetDarkening, 0.0f, 1.0f);
     hdrColor("Frame color", l.frameColor);
     hdrColor("Cord color", l.cordColor);
+    hdrColor("Blossom color", l.blossomColor);
+    hdrColor("Leaf color", l.leafColor);
     hdrColor("Candle wax", l.candleWaxColor);
     ImGui::SliderFloat("Ambient", &l.ambient, 0.0f, 3.0f);
     ImGui::SliderFloat("Sun diffuse", &l.sunDiffuse, 0.0f, 3.0f);

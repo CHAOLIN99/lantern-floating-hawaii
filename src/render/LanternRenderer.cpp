@@ -25,6 +25,21 @@ constexpr float kMatFrame = 1.0f;
 constexpr float kMatPaper = 2.0f;
 constexpr float kMatCandle = 3.0f;
 constexpr float kMatCord = 4.0f;
+constexpr float kMatBlossom = 5.0f;
+constexpr float kMatLeaf = 6.0f;
+
+// Flower clusters heaped on the board against the paper at the two +z corners (either side of the
+// cord's knot): small pale blossoms over a bed of dark leaves. Lantern sizes.
+constexpr uint32_t kFlowerSalt = 0x3c6ef372u;
+constexpr float kClusterRadius = 0.17f;  // mound radius in plan, around the paper corner
+constexpr float kClusterHeight = 0.13f;  // mound height at its center
+constexpr int kBlossomsPerCluster = 150;
+constexpr int kLeavesPerCluster = 110;
+constexpr float kBlossomRadiusMin = 0.005f;
+constexpr float kBlossomRadiusMax = 0.010f;
+constexpr glm::vec3 kLeafRadii{0.028f, 0.006f, 0.012f}; // length, thickness, width
+constexpr float kLeafPitch = 1.6f;      // leaves tilt up or down by up to half this slope
+constexpr float kBoardMargin = 0.02f;   // keep flowers this far inside the board's edge
 
 constexpr int kCordSides = 6;           // tube cross-section
 constexpr int kCordCornerSteps = 4;     // segments per rounded corner of the loop
@@ -111,6 +126,24 @@ struct MeshData {
         }
     }
 
+    // Octahedron around c with half-axes a, b, d (smooth normals, so small ones read as round buds).
+    // `variation` goes to part.y for per-piece color variation.
+    void octahedron(glm::vec3 c, glm::vec3 a, glm::vec3 b, glm::vec3 d, float material, float variation) {
+        const auto base = static_cast<uint32_t>(verts.size());
+        const glm::vec2 part(material, variation);
+        for (const glm::vec3& axis : {a, -a, b, -b, d, -d}) {
+            verts.push_back({c + axis, glm::normalize(axis), glm::vec2(0.0f), part});
+        }
+        for (uint32_t i : {0u, 1u}) {
+            for (uint32_t j : {2u, 3u}) {
+                for (uint32_t k : {4u, 5u}) {
+                    const glm::vec3 facing = verts[base + i].pos + verts[base + j].pos + verts[base + k].pos - 3.0f * c;
+                    tri(base + i, base + j, base + k, facing);
+                }
+            }
+        }
+    }
+
     void box(glm::vec3 mn, glm::vec3 mx, float material) {
         const glm::vec3 c = 0.5f * (mn + mx);
         const glm::vec3 h = 0.5f * (mx - mn);
@@ -182,6 +215,45 @@ void addBoard(MeshData& m, float halfWidth, float height) {
             m.verts.push_back({top ? o - outward * rb + Y * height : o, n, glm::vec2(0.0f), part});
         }
         for (uint32_t i = 0; i < count; ++i) m.tri(base, base + 1 + i, base + 1 + (i + 1) % count, n);
+    }
+}
+
+// Two mounds of flowers on the board, centered on the paper's +z corners and kept outside the paper
+// and inside the board. Leaves lie low and flat; blossoms sit near the mound's surface.
+void addFlowers(MeshData& m, float bodyHalf, float boardHalf, float floatTop) {
+    uint32_t counter = kFlowerSalt;
+    auto rnd = [&counter]() { return sim::hash01(counter++); };
+    for (int sx = -1; sx <= 1; sx += 2) {
+        const glm::vec2 corner(sx * bodyHalf, bodyHalf);
+        for (const bool blossom : {false, true}) {
+            const int want = blossom ? kBlossomsPerCluster : kLeavesPerCluster;
+            const float pad = blossom ? kBlossomRadiusMax : kLeafRadii.z;
+            int placed = 0;
+            for (int attempt = 0; attempt < 8 * want && placed < want; ++attempt) {
+                const glm::vec2 q = corner + kClusterRadius * sim::diskPoint(rnd(), rnd());
+                const float u = rnd(), v = rnd(), w = rnd(); // drawn every attempt to keep the sequence fixed
+                const bool outsidePaper = std::abs(q.x) > bodyHalf + pad || q.y > bodyHalf + pad;
+                const bool onBoard = std::max(std::abs(q.x), std::abs(q.y)) < boardHalf - kBoardMargin - pad;
+                if (!outsidePaper || !onBoard) continue;
+                const float d = glm::length(q - corner) / kClusterRadius;
+                const float mound = kClusterHeight * (1.0f - d * d);
+                if (blossom) {
+                    const float r = kBlossomRadiusMin + (kBlossomRadiusMax - kBlossomRadiusMin) * u;
+                    const glm::vec3 c(q.x, floatTop + r + mound * (0.8f + 0.2f * v), q.y);
+                    m.octahedron(c, glm::vec3(r, 0.0f, 0.0f), glm::vec3(0.0f, r, 0.0f), glm::vec3(0.0f, 0.0f, r),
+                                 kMatBlossom, w);
+                } else {
+                    const float yaw = kTwoPi * u;
+                    const glm::vec3 along(std::cos(yaw), kLeafPitch * (w - 0.5f), std::sin(yaw));
+                    const glm::vec3 len = glm::normalize(along) * kLeafRadii.x;
+                    const glm::vec3 wide = glm::normalize(glm::cross(len, glm::vec3(0.0f, 1.0f, 0.0f))) * kLeafRadii.z;
+                    const glm::vec3 thick = glm::normalize(glm::cross(wide, len)) * kLeafRadii.y;
+                    const glm::vec3 c(q.x, floatTop + kLeafRadii.y + 0.9f * mound * v, q.y);
+                    m.octahedron(c, len, thick, wide, kMatLeaf, w);
+                }
+                ++placed;
+            }
+        }
     }
 }
 
@@ -288,6 +360,7 @@ void LanternRenderer::buildMeshes() {
         solid.box(glm::vec3(-cr, fh, -cr), glm::vec3(cr, std::max(cTop, fh + 0.01f), cr), kMatCandle);
     }
     addCord(solid, bw, fh);
+    addFlowers(solid, bw, fw, fh);
     createMesh(solid_, solid);
 
     // Paper: the 4 inward-facing quads first, then the 4 outward-facing ones (see the class comment).
@@ -378,6 +451,8 @@ void LanternRenderer::setUniforms(const RenderContext& ctx, bool ditherFade) {
     shader_->set("uFloatColor", look.floatColor);
     shader_->set("uFrameColor", look.frameColor);
     shader_->set("uCordColor", look.cordColor);
+    shader_->set("uBlossomColor", look.blossomColor);
+    shader_->set("uLeafColor", look.leafColor);
     shader_->set("uCandleWaxColor", look.candleWaxColor);
     shader_->set("uAmbient", look.ambient);
     shader_->set("uSunDiffuse", look.sunDiffuse);
