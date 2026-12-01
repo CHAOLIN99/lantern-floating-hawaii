@@ -46,7 +46,8 @@ public:
     bool init(gfx::ShaderLibrary& shaders);
     // Sorts the visible lanterns back to front and streams their instance data. Once per frame.
     void prepare(const RenderContext& ctx);
-    // Floats and frames, opaque. Returns the draw-call count.
+    // Floats and frames, opaque (without the cord and flowers in the reflection pass). Returns the
+    // draw-call count.
     int drawSolid(const RenderContext& ctx);
     // Paper panels on one side, alpha-blended, after the opaque scene. Returns the draw-call count.
     int drawPaper(const RenderContext& ctx, PaperSide side);
@@ -66,6 +67,7 @@ private:
     void setUniforms(const RenderContext& ctx, bool ditherFade);
 
     gfx::Mesh solid_;
+    GLsizei solidCoreCount_ = 0; // indices of the float, frame and candle (before the cord and flowers)
     gfx::Mesh paper_;
     GLuint instanceVbo_ = 0;
     std::vector<Instance> instances_;
