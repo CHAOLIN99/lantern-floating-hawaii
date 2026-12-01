@@ -87,6 +87,13 @@ The tests run the app's own checks (they need a GPU and a window session): the w
 compare the GPU result with the independent CPU model, the ripple check re-centers the field and
 looks for seams, and the `cli_rejects_*` tests confirm invalid command lines are rejected.
 
+The `ui_controls` test (`--ui-test`, a few minutes) drives the panel like a user. It opens every tab,
+section and tree node, then clicks, drags or types into each control through ImGui's input queue. It
+reports whether each control changed a setting (or raised a panel action) and whether the paused
+picture changed. `PASS*` marks a setting that changed but left this view the same: physics, spawning
+and flow settings only show once time runs. A control that does nothing, or two controls that share
+an ImGui ID, fail the test. It drives ImGui directly, so it doesn't cover the OS mouse reaching GLFW.
+
 Shaders are loaded at runtime from `shaders/` (absolute path baked in by CMake), so the binary can be
 started from any directory and shaders can be edited live (press F5).
 
@@ -102,6 +109,7 @@ started from any directory and shaders can be edited live (press F5).
 | `--camera reference\|orbit\|high\|lantern` | Start camera (default `orbit`; `high` looks down on the water ahead; `lantern` follows a nearby lantern from 1.4 m) |
 | `--window <W>x<H>` | Window size in screen points (default `1280x720`; the framebuffer is 2× on Retina) |
 | `--no-ui` | Start with the ImGui panel hidden (F1 toggles it) |
+| `--ui-test` | Hidden window: click, drag and type into every panel control, print what each one changed, exit with code 1 if one does nothing |
 | `--lanterns <N>` | Number of lanterns, 1–2000 (default 200) |
 | `--seed <N>` | Lantern seed (placement, sizes, lifespans) |
 | `--flow-arrows` | Start with the flow-arrow debug view on |

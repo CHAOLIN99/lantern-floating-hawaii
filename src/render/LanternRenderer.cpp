@@ -451,7 +451,6 @@ void LanternRenderer::setUniforms(const RenderContext& ctx, bool ditherFade) {
     shader_->set("uFlameHeight", shape::kCandleHeight + ctx.params.fire.haloLift);
     shader_->set("uPaperAlbedo", look.paperAlbedo);
     shader_->set("uFibre", look.fibre);
-    shader_->set("uTextChance", look.textChance);
     shader_->set("uFloatColor", look.floatColor);
     shader_->set("uFrameColor", look.frameColor);
     shader_->set("uCordColor", look.cordColor);

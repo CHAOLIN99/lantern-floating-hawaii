@@ -19,6 +19,7 @@
 #include <vector>
 
 struct GLFWwindow;
+class UiTest;
 
 namespace gfx {
 class ShaderLibrary;
@@ -51,6 +52,7 @@ struct AppOptions {
     bool rippleCheck = false;  // screenshot mode: force a field re-center and check for seams
     bool autoSplat = false;    // screenshot mode: drop a mouse-sized splat ahead of the camera once
     int lightCount = -1;       // >= 0 overrides Params::Lights::count
+    bool uiTest = false;       // click through every panel control in a hidden window, then exit
 };
 
 // Particle-count statistics over the timed frames of a --screenshot run.
@@ -134,6 +136,7 @@ private:
     std::unique_ptr<gfx::ShaderLibrary> shaders_;
     std::unique_ptr<render::Renderer> renderer_;
     std::string shaderStatus_;
+    std::unique_ptr<UiTest> uiTest_; // --ui-test only
 
     double accumulator_ = 0.0;
     bool showUi_ = true;

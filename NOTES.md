@@ -438,8 +438,8 @@ Wave check results (`--wave-check`, 13 runs across the reference and orbit views
   outward-facing panels in the index buffer, with back-face culling. Primitives rasterize in order, so a
   lantern's far panels (seen from inside) blend before its near panels in a single draw call. Sorting the
   instances back to front orders the lanterns themselves.
-- Material constants that aren't parameters (glow vertical squash, inner-face boost, fibre frequency, glyph
-  layout and ink transmission, hash salts) are `#define`s in `common/lantern.glsl`. The candle height comes
+- Material constants that aren't parameters (glow vertical squash, inner-face boost, fibre frequency, hash
+  salts) are `#define`s in `common/lantern.glsl`. The candle height comes
   from `LanternShape.h` as a uniform.
 
 ### Deviations / known limits
