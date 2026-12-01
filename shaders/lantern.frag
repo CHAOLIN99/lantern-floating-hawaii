@@ -56,12 +56,12 @@ void main() {
     float seed = vFadeSeed.y;
 
     // Derivatives first, in uniform control flow.
-    vec2 fibreUV = vUV * PAPER_FIBRE_FREQ + seed * PAPER_FIBRE_SEED_OFFSET;
+    vec2 fibreUV = vUV * PAPER_FIBRE_FREQ + seed * LANTERN_SEED_OFFSET;
     vec2 fibreWidth = fwidth(fibreUV);
     float fibreNoise = fbm2(fibreUV, max(fibreWidth.x, fibreWidth.y));
     vec2 uvWidth = fwidth(vUV);
     float inkResolved = 1.0 - smoothstep(INK_AA_START, INK_AA_END, max(uvWidth.x, uvWidth.y));
-    vec2 cloudUV = vUV * PAPER_CLOUD_FREQ + seed * PAPER_FIBRE_SEED_OFFSET;
+    vec2 cloudUV = vUV * PAPER_CLOUD_FREQ + seed * LANTERN_SEED_OFFSET;
     vec2 cloudWidth = fwidth(cloudUV);
     vec2 grainUV = woodGrainCoord(vLocalPos, seed);
     vec2 grainWidth = fwidth(grainUV);
@@ -73,8 +73,9 @@ void main() {
     vec3 n = normalize(vNormal);
     vec3 light = hemisphereAmbient(n, uGroundColor) * uAmbient + sunDiffuse(n) * uSunDiffuse +
                  lanternLightsDiffuse(vWorldPos, n, vOwnLight) * uLightsOnLanterns;
+    vec3 candleLight = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade); // this lantern's tinted glow
     float heat = candleFalloff(vLocalPos, uCandleHeight, uGlowRadius);
-    vec3 candle = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * heat;
+    vec3 candle = candleLight * heat;
 
     vec3 color;
     float alpha;
@@ -105,16 +106,16 @@ void main() {
                         mix(PAPER_COOL_TRANSMISSION, PAPER_HOT_TRANSMISSION,
                             smoothstep(PAPER_HEAT_START, PAPER_HEAT_END, heat));
         vec3 diffuse = vTintGlow.rgb * uPaperAlbedo * mix(1.0, INK_ALBEDO, ink) * light;
-        if (!inner) {
+        if (inner) {
+            emissive += candleLight * INTERIOR_FILL * fibre;
+        } else {
             // The flame behind a near wall lights the paper around where it appears: light scattered
             // through the fibres, brightest where the view ray passes closest to the flame.
             vec3 toFrag = normalize(vWorldPos - uCameraPos);
             vec3 toFlame = vFlame - uCameraPos;
             float miss = length(toFlame - toFrag * dot(toFlame, toFrag)) / vSize;
-            emissive += vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * uFlameBloom * PAPER_HOT_TRANSMISSION *
-                        flameBloom(miss);
+            emissive += candleLight * uFlameBloom * PAPER_HOT_TRANSMISSION * flameBloom(miss);
         }
-        if (inner) emissive += vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * INTERIOR_FILL * fibre;
         color = diffuse + emissive;
         float paperA = mix(uPaperAlpha, uPaperAlphaNearFlame, max(nearFlame, waxSilhouette));
         paperA = mix(paperA, PAPER_FOLD_ALPHA, fold);
@@ -126,32 +127,33 @@ void main() {
                       : material == LANTERN_MAT_BLOSSOM ? uBlossomColor
                       : material == LANTERN_MAT_LEAF    ? uLeafColor
                                                         : uFrameColor;
-        if (material == LANTERN_MAT_BLOSSOM || material == LANTERN_MAT_LEAF) {
-            albedo *= 1.0 + FLOWER_VARIATION * (2.0 * vPart.y - 1.0);
-        }
+        bool flower = material == LANTERN_MAT_BLOSSOM || material == LANTERN_MAT_LEAF;
+        if (flower) albedo *= 1.0 + FLOWER_VARIATION * (2.0 * vPart.y - 1.0);
+        vec3 ln = normalize(vLocalNormal);
+        float top = woodTopness(ln.y); // board: 1 on the top, blending across the rounded edge
         if (material == LANTERN_MAT_FLOAT) {
             vec2 warp = vec2(0.0, WOOD_WARP * valueNoise2(vLocalPos.xz * WOOD_WARP_FREQ + seed));
             float grain = fbm2(grainUV + warp, max(grainWidth.x, grainWidth.y));
             albedo *= 1.0 + uWoodGrain * (2.0 * grain - 1.0);
-            float top = woodTopness(normalize(vLocalNormal).y); // blends across the rounded edge
             albedo *= mix(WOOD_SIDE_SHADE, 1.0, top);
             float wet = 1.0 - smoothstep(uWaterline - WOOD_WET_BAND, uWaterline + WOOD_WET_BAND, vLocalPos.y);
             albedo *= mix(1.0, uWetDarkening, wet * (1.0 - top));
         }
         vec3 toCandle = normalize(vec3(0.0, uCandleHeight, 0.0) - vLocalPos);
-        float candleCos = max(dot(normalize(vLocalNormal), toCandle), 0.0);
+        float candleCos = max(dot(ln, toCandle), 0.0);
         // The wax body stays mostly dark so it reads as a candle under the flame; a little top light
         // keeps it from disappearing into the float.
         float waxLit = material == LANTERN_MAT_CANDLE ? 0.35 : 1.0;
-        // Light the glowing paper walls throw on the board and the cord outside them.
+        // Light from the glowing paper walls, fading with distance outside them: on the board's top,
+        // the cord and flowers, and (as bounced fill) the frame and wax inside.
         float outside = max(max(abs(vLocalPos.x), abs(vLocalPos.z)) - 0.5 * LANTERN_BODY_WIDTH, 0.0);
-        vec3 paperGlow = vTintGlow.rgb * uCandleColor * (vTintGlow.w * fade) * exp(-outside / WOOD_PAPER_BOUNCE_DIST);
+        vec3 paperGlow = candleLight * exp(-outside / PAPER_BOUNCE_DIST);
         vec3 bounce = vec3(0.0);
         if (material == LANTERN_MAT_FLOAT) {
-            bounce = paperGlow * WOOD_PAPER_BOUNCE * woodTopness(normalize(vLocalNormal).y);
+            bounce = paperGlow * WOOD_PAPER_BOUNCE * top;
         } else if (material == LANTERN_MAT_FRAME || material == LANTERN_MAT_CANDLE) {
             bounce = paperGlow * INTERIOR_FILL;
-        } else if (material == LANTERN_MAT_CORD || material == LANTERN_MAT_BLOSSOM || material == LANTERN_MAT_LEAF) {
+        } else if (material == LANTERN_MAT_CORD || flower) {
             // Wrapped: the side facing the paper sees it fully, the far side not at all.
             vec2 toBody = -normalize(vLocalPos.xz);
             bounce = paperGlow * CORD_PAPER_BOUNCE * (0.5 + 0.5 * dot(normalize(vLocalNormal.xz + 1e-5), toBody));

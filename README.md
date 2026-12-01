@@ -157,7 +157,7 @@ be switched in the panel's **Camera** section.
 |---|---|
 | Performance | FPS, frame-time graph, GPU time (reflection / scene / post / ripples), draw calls, LOD counts, particles (fire / smoke / glow), sim steps |
 | LOD | near/mid counts, blend time, mid spawn rate / sprite scale, far glow size/intensity/color |
-| Fire | on/off, spawn rate (near), life, turbulence, buoyancy, colors; readout (alive, culled, timings) |
+| Fire | on/off, spawn rate (near), life, turbulence, buoyancy, halo size / intensity, colors; readout (alive, culled, timings) |
 | Smoke | on/off, spawn rate, life, rise, wind, size, max alpha, color |
 | Flicker | amplitude, speed, gusts; nearest-lantern plot |
 | Ripples | on/off, feed lanterns, wave speed c, damping, splats, CFL readout, re-center check |
@@ -166,7 +166,7 @@ be switched in the panel's **Camera** section.
 | Scene | time scale, pause, sun, lantern count / seed, Respawn all |
 | Flow | drift, swirl, Stokes, arrows, trails, spacing readout, CPU vs GPU check |
 | Lantern physics | buoyancy, tilt, drag, collisions, spawning / recycling |
-| Lantern look | paper, candle, wood |
+| Lantern look | paper, flame window / bloom, candle, wood grain / wetness, cord, flower colors |
 | Camera | reference / orbit / high / follow lantern, orbit vs fly, FOV |
 | Waves | spectrum, wind, CPU vs GPU check |
 | Sky / Shoreline | colors and layout |

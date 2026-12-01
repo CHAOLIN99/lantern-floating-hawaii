@@ -9,9 +9,9 @@
 #define LANTERN_MAT_CORD 4
 #define LANTERN_MAT_BLOSSOM 5
 #define LANTERN_MAT_LEAF 6
-#define FLOWER_VARIATION 0.35 // +- albedo per blossom / leaf (from its random value)
 #define LANTERN_BODY_HEIGHT 1.15 // matches sim::lantern_shape::kBodyHeight
 #define LANTERN_BODY_WIDTH 1.0   // matches sim::lantern_shape::kBodyWidth
+#define LANTERN_TWO_PI 6.28318530718
 
 #define PAPER_GLOW_VERTICAL_SCALE 0.8 // squashes the candle falloff vertically (bright lower halves)
 #define PAPER_INNER_BOOST 1.3         // inner paper faces see the candle directly
@@ -24,7 +24,7 @@
 #define PAPER_HEAT_START 0.15
 #define PAPER_HEAT_END 0.8
 #define PAPER_FIBRE_FREQ vec2(9.0, 30.0) // fibre noise cells across / up a panel (long vertical fibres)
-#define PAPER_FIBRE_SEED_OFFSET 37.0
+#define LANTERN_SEED_OFFSET 37.0 // scales the lantern's random value to decorrelate its noise
 #define PAPER_CLOUD_FREQ vec2(2.5, 3.0) // low-frequency thickness variation (uneven pulp)
 #define PAPER_CLOUD 0.18                // +- transmission from that variation
 
@@ -41,10 +41,8 @@
 #define WOOD_WARP 0.6
 #define WOOD_SIDE_SHADE 0.8   // end grain and weathered edges read darker than the top
 #define WOOD_WET_BAND 0.006   // lantern sizes: soft edge of the wet line
-// Glow the lit paper walls throw onto the board around them (fraction of the candle light, and the
-// distance from the walls over which it falls to 1/e, in lantern sizes).
-#define WOOD_PAPER_BOUNCE 0.12
-#define WOOD_PAPER_BOUNCE_DIST 0.12
+#define WOOD_PAPER_BOUNCE 0.12 // fraction of the candle light the glowing paper throws on the board
+#define PAPER_BOUNCE_DIST 0.12 // lantern sizes outside the paper over which that light falls to 1/e
 
 // A column of glyphs on some panels: TEXT_GLYPHS glyphs inside the uv box, each a 3x3 grid of
 // random blocks, separated by TEXT_GAP (fraction of a glyph's height).
@@ -89,11 +87,13 @@ float paperInk(vec2 uv, float seed, float panel, float chance) {
 #define CORD_PLIES 3.0
 #define CORD_GROOVE 0.55        // albedo in the grooves between plies
 #define CORD_PAPER_BOUNCE 0.25  // fraction of the candle light the glowing paper throws on the cord
+                                // and flowers
+#define FLOWER_VARIATION 0.35   // +- albedo per blossom / leaf (from its random value)
 
 // Ply pattern in [CORD_GROOVE, 1]; fades to its mean once a turn of a ply is under ~2 pixels.
 // `alongWidth` is fwidth(uv.x).
 float cordPlies(vec2 uv, float alongWidth) {
-    float ridge = 0.5 + 0.5 * cos(6.28318530718 * (uv.x / CORD_TWIST_PITCH + CORD_PLIES * uv.y));
+    float ridge = 0.5 + 0.5 * cos(LANTERN_TWO_PI * (uv.x / CORD_TWIST_PITCH + CORD_PLIES * uv.y));
     float shade = mix(CORD_GROOVE, 1.0, sqrt(ridge));
     float resolved = 1.0 - smoothstep(0.25 * CORD_TWIST_PITCH, 0.5 * CORD_TWIST_PITCH, alongWidth);
     return mix(mix(CORD_GROOVE, 1.0, 0.66), shade, resolved);
@@ -120,7 +120,7 @@ float paperFold(vec2 uv) {
 
 // Coordinates of the float's grain at lantern-local position p; streaks run along x on every face.
 vec2 woodGrainCoord(vec3 p, float seed) {
-    return vec2(p.x, p.z + 0.5 * p.y) * WOOD_GRAIN_FREQ + seed * PAPER_FIBRE_SEED_OFFSET;
+    return vec2(p.x, p.z + 0.5 * p.y) * WOOD_GRAIN_FREQ + seed * LANTERN_SEED_OFFSET;
 }
 
 // 1 on the board's top, 0 on its sides and bottom, blending over the rounded edge (normal y).
