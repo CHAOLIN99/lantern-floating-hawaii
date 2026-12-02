@@ -1,8 +1,8 @@
 #version 410 core
 
-// Fullscreen far-water pass: fills pixels whose view ray hits y = 0 beyond (or through the
-// faded edge of) the finite Gerstner mesh, so the ocean reaches the geometric horizon.
-// Vertex stage: sky.vert (NDC + far-plane position; we overwrite depth per pixel).
+// Far-water pass: shades the y = 0 plane beyond (or through the faded edge of) the finite
+// Gerstner mesh, so the ocean reaches the geometric horizon. Vertex stage: far_water.vert, a ring
+// from just inside the mesh edge to the horizon, so only those pixels run this shader.
 
 #include "common/noise.glsl"
 #include "common/sky.glsl"
@@ -10,23 +10,15 @@
 #include "common/waves.glsl"
 #include "common/water_shade.glsl"
 
-in vec2 vNdc;
-
 uniform mat4 uInvProj;
 uniform mat4 uInvView;
-uniform mat4 uViewProj;
-uniform vec2 uCenter;        // world XZ of the Gerstner grid center
-uniform float uWaterHalfSize; // half-size (m) of the square Gerstner grid
-
-// Depth just in front of the cleared 1.0: fails against any mesh fragment, passes on uncovered pixels.
-const float kBehindMesh = 0.9999998;
-// Inside the grid by more than this (m), the displaced mesh is known to cover the pixel.
-const float kMeshEdgeMargin = 50.0;
+uniform vec2 uInvViewport; // 1 / viewport size in pixels
 
 out vec4 fragColor;
 
 void main() {
-    vec4 viewRay = uInvProj * vec4(vNdc, 1.0, 1.0);
+    vec2 ndc = gl_FragCoord.xy * uInvViewport * 2.0 - 1.0;
+    vec4 viewRay = uInvProj * vec4(ndc, 1.0, 1.0);
     vec3 dir = normalize(mat3(uInvView) * (viewRay.xyz / viewRay.w));
 
     // Derivatives before discard: neighbors straddling the horizon would otherwise break fwidth /
@@ -38,22 +30,15 @@ void main() {
     vec4 nvDeriv = gerstnerNormalVariance(derivPos.xz, max(footprint, 0.0), 0.0);
     float aaExtra = specularAaExtra(nvDeriv.xyz);
 
-    // Rays that miss the plane are shaded anyway and discarded at the end, so every derivative
-    // below (sky lookups inside shadeOceanSurface) runs in uniform control flow.
+    // The ring ends on the horizon, but a ray that grazes it can still miss the plane: such rays
+    // are shaded anyway and discarded at the end, so every derivative below (sky lookups inside
+    // shadeOceanSurface) runs in uniform control flow. The rasterized ring depth is the plane's.
     bool hits = dir.y < -1e-5;
     float t = -uCameraPos.y / min(dir.y, -1e-5);
     hits = hits && t > 0.0;
 
     vec3 worldPos = uCameraPos + dir * abs(t);
     worldPos.y = 0.0;
-
-    // Inside the grid the mesh is already drawn; the y = 0 plane is in front of its wave troughs,
-    // so the plane depth would paint flat far shading over them. There, only fill uncovered
-    // pixels. Beyond the grid, write the plane depth so later geometry depth-tests against it.
-    vec2 fromCenter = abs(worldPos.xz - uCenter);
-    bool underMesh = max(fromCenter.x, fromCenter.y) < uWaterHalfSize - kMeshEdgeMargin;
-    vec4 clip = uViewProj * vec4(worldPos, 1.0);
-    gl_FragDepth = underMesh ? kBehindMesh : clip.z / clip.w * 0.5 + 0.5;
 
     vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0), 0.0);
     float dist = length(uCameraPos - worldPos);
