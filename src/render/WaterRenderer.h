@@ -8,7 +8,6 @@
 #include <glad/gl.h>
 
 namespace gfx {
-class FullscreenTriangle;
 class Shader;
 class ShaderLibrary;
 } // namespace gfx
@@ -37,9 +36,9 @@ public:
     // Rebuilds the grid first if its layout parameters changed. `reflection` is the planar reflection
     // texture (0: sky reflection only). Returns the draw-call count.
     int draw(const RenderContext& ctx, GLuint reflection);
-    // Fullscreen far-water fill for rays that hit y = 0 beyond the mesh.
+    // Far-water fill: the y = 0 plane from just inside the mesh edge out to the horizon.
     // Depth-tested so mesh-covered pixels stay; call immediately after draw().
-    int drawFar(const RenderContext& ctx, gfx::FullscreenTriangle& fullscreen);
+    int drawFar(const RenderContext& ctx);
     // Draws the same grid (same center and vertex shader input) with another program that uses
     // water.vert; the caller has bound `shader` and set its uViewProj.
     void drawSurface(gfx::Shader& shader, const RenderContext& ctx) const;
@@ -54,6 +53,7 @@ public:
 
 private:
     void buildGrid(const Params::Rendering& r);
+    void buildFarRing();
     void bakeDetailNormals();
     static glm::vec2 gridCenter(const RenderContext& ctx);
 
@@ -61,6 +61,7 @@ private:
     GLuint noReflection_ = 0; // 1x1 transparent texture
     GLuint detailNormal_ = 0; // 128² × layers RG16F looping slope field (TEXTURE_2D_ARRAY)
     gfx::Mesh grid_;
+    gfx::Mesh farRing_;
     gfx::Shader* shader_ = nullptr;
     gfx::Shader* farShader_ = nullptr;
     float builtCell_ = 0.0f;

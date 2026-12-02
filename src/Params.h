@@ -448,7 +448,7 @@ struct Params {
         float reflectionMipScale = 6.0f;        // planar textureLod across-streak; along uses denser mip
         float reflectionAniso = 4.0f;           // scales capped vertical streak length (~2 lantern heights)
 
-        // Ocean to the horizon: fullscreen far-water fill + mesh edge fade
+        // Ocean to the horizon: far-water ring out to the horizon + mesh edge fade
         // + aerial fog that melts the sea into the sky's horizon color.
         bool farWater = true;
         float meshEdgeFadeStart = 0.38f;     // early blend hides nested-ring horizontal bands from high view

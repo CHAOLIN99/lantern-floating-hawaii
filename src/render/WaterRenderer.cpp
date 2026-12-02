@@ -54,10 +54,28 @@ bool WaterRenderer::init(gfx::ShaderLibrary& shaders, const Params::Rendering& r
     SkyRenderer::attach(*shader_);
     LightManager::attach(*shader_);
     attach(*shader_);
-    farShader_ = &shaders.create("sky.vert", "far_water.frag");
+    buildFarRing();
+    farShader_ = &shaders.create("far_water.vert", "far_water.frag");
     SkyRenderer::attach(*farShader_);
     attach(*farShader_);
     return shader_->valid() && farShader_->valid();
+}
+
+// Four trapezoids from a square just inside the grid edge (w = 1, scaled in far_water.vert) to
+// the points at infinity in the same directions (w = 0), which project onto the horizon.
+void WaterRenderer::buildFarRing() {
+    const float c[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}};
+    std::vector<float> v;
+    for (int w = 1; w >= 0; --w) {
+        for (const auto& p : c) v.insert(v.end(), {p[0], p[1], static_cast<float>(w)});
+    }
+    std::vector<uint32_t> idx;
+    for (uint32_t i = 0; i < 4; ++i) {
+        const uint32_t j = (i + 1) % 4;
+        idx.insert(idx.end(), {i, j, j + 4, i, j + 4, i + 4}); // inner i, inner j, outer j, outer i
+    }
+    farRing_.create(GL_TRIANGLES, v.data(), v.size() * sizeof(float), 3 * sizeof(float),
+                    {{0, 3, GL_FLOAT, GL_FALSE, 0}}, idx.data(), idx.size());
 }
 
 void WaterRenderer::bakeDetailNormals() {
@@ -369,21 +387,27 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     return 1;
 }
 
-int WaterRenderer::drawFar(const RenderContext& ctx, gfx::FullscreenTriangle& fullscreen) {
+int WaterRenderer::drawFar(const RenderContext& ctx) {
     const Params::Rendering& r = ctx.params.rendering;
     if (!r.farWater || !farShader_ || !farShader_->valid()) return 0;
 
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
+    glEnable(GL_DEPTH_CLAMP); // the ring's outer vertices lie at infinity, past the far plane
+    GLint viewport[4] = {};
+    glGetIntegerv(GL_VIEWPORT, viewport);
     farShader_->use();
     farShader_->set("uInvProj", glm::inverse(ctx.proj));
     farShader_->set("uInvView", glm::inverse(ctx.view));
+    farShader_->set("uInvViewport", glm::vec2(1.0f / static_cast<float>(viewport[2]),
+                                              1.0f / static_cast<float>(viewport[3])));
     farShader_->set("uViewProj", ctx.viewProj);
     farShader_->set("uCenter", gridCenter(ctx));
     farShader_->set("uWaterHalfSize", r.waterHalfSize);
     setShadeUniforms(*farShader_, ctx);
-    fullscreen.draw();
+    farRing_.draw();
+    glDisable(GL_DEPTH_CLAMP);
     return 1;
 }
 
