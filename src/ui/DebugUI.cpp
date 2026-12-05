@@ -97,18 +97,23 @@ bool section(const char* label, bool defaultOpen, int focusId, int demoFocus, bo
     return open;
 }
 
-// Buttons sharing one row at equal width.
-bool rowButton(const char* label, int index, int count) {
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    if (index == 0) ImGui::BeginGroup();
-    if (index > 0) ImGui::SameLine();
-    const float w = (ImGui::GetContentRegionAvail().x - spacing * static_cast<float>(count - 1 - index)) /
-                    static_cast<float>(count - index);
-    const bool pressed = ImGui::Button(label, ImVec2(w, 0.0f));
-    if (index == count - 1) ImGui::EndGroup();
+// A button that shows an on/off state: filled with the accent color while on.
+bool toggleButton(const char* label, bool on) {
+    if (on) {
+        ImGui::PushStyleColor(ImGuiCol_Button, withAlpha(kAccent, 0.55f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, withAlpha(kAccent, 0.70f));
+    }
+    const bool pressed = ImGui::Button(label);
+    if (on) ImGui::PopStyleColor(2);
     return pressed;
 }
 
+// A toolbar toggle bound to one Params switch.
+void viewToggle(const char* label, bool& value, const char* help) {
+    ImGui::SameLine();
+    if (toggleButton(label, value)) value = !value;
+    tooltip(help);
+}
 void drawSky(Params::Sky& s) {
     ImGui::SeparatorText("Gradient");
     hdrColor("Horizon", s.horizonColor);
@@ -722,45 +727,88 @@ void DebugUI::setupStyle(float framebufferScale) {
     c[ImGuiCol_NavCursor] = kAccent;
 }
 
+void DebugUI::drawToolbar(Params& params, const FrameStats& stats, const std::string& shaderStatus, bool panelOpen,
+                          UiActions& actions) {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float margin = 12.0f;
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin), ImGuiCond_Always);
+    ImGui::Begin("##toolbar", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing);
+    const float gap = ImGui::GetStyle().ItemSpacing.x * 3.0f; // between button groups
+
+    if (toggleButton("Settings", panelOpen)) actions.togglePanel = true;
+    tooltip("Show or hide the full settings panel (F1)");
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("Reference")) actions.referenceCamera = true;
+    tooltip("Reference photo framing (1)");
+    ImGui::SameLine();
+    if (ImGui::Button("Orbit")) actions.resetOrbitCamera = true;
+    tooltip("Reset the orbit view");
+    ImGui::SameLine();
+    if (ImGui::Button("High")) actions.highCamera = true;
+    tooltip("High overview of the lantern field");
+    ImGui::SameLine();
+    if (ImGui::Button("Follow")) actions.followLantern = true;
+    tooltip("Follow one lantern up close");
+    ImGui::SameLine(0.0f, gap);
+    // Fixed width, so the row does not shift when the label changes.
+    if (ImGui::Button(params.scene.paused ? "Resume" : "Pause", ImVec2(ImGui::GetFontSize() * 4.5f, 0.0f))) {
+        params.scene.paused = !params.scene.paused;
+    }
+    tooltip("Pause or resume the simulation (Space)");
+    ImGui::SameLine();
+    if (ImGui::Button("Capture")) actions.saveScreenshot = true;
+    tooltip("Save a screenshot to docs/screenshots/, toolbar and panel included (F12)");
+    ImGui::SameLine();
+    if (ImGui::Button("Reload")) actions.reloadShaders = true;
+    if (shaderStatus.empty()) {
+        tooltip("Reload shaders from disk (F5)");
+    } else {
+        ImGui::SetItemTooltip("Reload shaders from disk (F5)\nLast reload: %s", shaderStatus.c_str());
+    }
+    ImGui::SameLine(0.0f, gap);
+    const ImVec4 fpsColor = stats.fps >= 55.0f ? kGood : (stats.fps >= 30.0f ? kWarn : kBad);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(fpsColor, "%.0f fps", stats.fps);
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("Show");
+    viewToggle("Flow arrows", params.flow.showArrows, "Arrows of the surface current");
+    viewToggle("Trails", params.flow.showTrails, "Recent paths of the lanterns");
+    viewToggle("Collisions", params.lanternPhysics.showCollisionCircles, "Lantern collision circles");
+    viewToggle("Wireframe", params.rendering.wireframeWater, "Water mesh as wireframe");
+    viewToggle("Grid", params.rendering.showGrid, "Debug grid on the water plane");
+    viewToggle("Reflection", params.reflection.enabled, "Planar reflection of the lanterns");
+    viewToggle("Fire", params.fire.enabled, "Flame particles");
+    viewToggle("Smoke", params.smoke.enabled, "Smoke particles");
+
+    // From the last row, not the window size: an auto-resizing window has no size on its first frame.
+    toolbarBottom_ = ImGui::GetItemRectMax().y + ImGui::GetStyle().WindowPadding.y;
+    ImGui::End();
+}
+
 void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     const FrameStats& stats = in.stats;
     const gfx::Camera& camera = in.camera;
     const sim::LanternStats& lanterns = in.lanterns;
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const float margin = 12.0f;
-    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin), ImGuiCond_FirstUseEver);
+    const float top = std::max(viewport->WorkPos.y, toolbarBottom_) + margin;
+    toolbarBottom_ = 0.0f;
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, top), ImGuiCond_FirstUseEver);
     const float width = std::min(400.0f, viewport->WorkSize.x * 0.6f); // leave the scene visible on small windows
-    ImGui::SetNextWindowSize(ImVec2(width, viewport->WorkSize.y - 2.0f * margin), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(width, viewport->WorkPos.y + viewport->WorkSize.y - margin - top),
+                             ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f, 200.0f), ImVec2(FLT_MAX, FLT_MAX));
     ImGui::Begin("Lanterns", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
 
-    // Header: title, FPS, and the controls used most often. It stays put while the tab body scrolls.
+    // Header: title and simulation speed. Pause, capture and reload are on the toolbar.
     ImGui::TextColored(kAccent, "Floating Lanterns");
-    {
-        char fps[48];
-        std::snprintf(fps, sizeof(fps), "%.0f fps  %.1f ms", stats.fps, stats.frameMs);
-        const ImVec4 fpsColor = stats.fps >= 55.0f ? kGood : (stats.fps >= 30.0f ? kWarn : kBad);
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(fps).x);
-        ImGui::TextColored(fpsColor, "%s", fps);
-    }
-    ImGui::TextDisabled("F1 hide  ·  Space pause  ·  1 reference view");
-
-    const float buttonW = ImGui::GetFontSize() * 5.0f;
-    if (ImGui::Button(params.scene.paused ? "Resume" : "Pause", ImVec2(buttonW, 0.0f))) {
-        params.scene.paused = !params.scene.paused;
-    }
-    tooltip("Pause or resume the simulation (Space)");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 2.0f * (buttonW + ImGui::GetStyle().ItemSpacing.x));
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::SliderFloat("##timescale", &params.scene.timeScale, 0.0f, 3.0f, "speed %.2fx");
     tooltip("Simulation time scale");
-    ImGui::SameLine();
-    if (ImGui::Button("Capture", ImVec2(buttonW, 0.0f))) actions.saveScreenshot = true;
-    tooltip("Save a screenshot (F12)");
-    ImGui::SameLine();
-    if (ImGui::Button("Reload", ImVec2(buttonW, 0.0f))) actions.reloadShaders = true;
-    tooltip("Reload shaders from disk (F5)");
     if (!in.shaderStatus.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
         ImGui::TextWrapped("%s", in.shaderStatus.c_str());
@@ -851,14 +899,6 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
         }
 
         resettable("Camera", true, -1, params.camera, [&] {
-            if (rowButton("Reference", 0, 4)) actions.referenceCamera = true;
-            tooltip("Reference photo framing (1)");
-            if (rowButton("Orbit", 1, 4)) actions.resetOrbitCamera = true;
-            tooltip("Reset the orbit view");
-            if (rowButton("High", 2, 4)) actions.highCamera = true;
-            tooltip("High overview of the lantern field");
-            if (rowButton("Follow", 3, 4)) actions.followLantern = true;
-            tooltip("Follow one lantern up close");
             int mode = camera.mode() == gfx::CameraMode::Orbit ? 0 : 1;
             int newMode = mode;
             ImGui::RadioButton("Orbit mode", &newMode, 0);

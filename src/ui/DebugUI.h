@@ -67,6 +67,7 @@ struct FrameStats {
 
 // Requests from the UI that the App carries out after drawing.
 struct UiActions {
+    bool togglePanel = false;
     bool reloadShaders = false;
     bool referenceCamera = false;
     bool resetOrbitCamera = false;
@@ -106,5 +107,13 @@ public:
     // Installs the panel font and theme; call once after ImGui::CreateContext().
     // framebufferScale is framebuffer pixels per window point (2 on Retina).
     static void setupStyle(float framebufferScale);
+    // Thin bar along the top of the window: opens the panel, switches the camera, pauses, captures,
+    // and turns the debug views on and off in one click. Shown while the panel is closed.
+    void drawToolbar(Params& params, const FrameStats& stats, const std::string& shaderStatus, bool panelOpen,
+                     UiActions& actions);
+    // The full settings panel, placed below the toolbar when drawToolbar ran this frame.
     void draw(Params& params, const UiInputs& in, UiActions& actions);
+
+private:
+    float toolbarBottom_ = 0.0f; // screen y of the toolbar's lower edge; 0 while it is not drawn
 };

@@ -87,7 +87,7 @@ The tests run the app's own checks (they need a GPU and a window session): the w
 compare the GPU result with the independent CPU model, the ripple check re-centers the field and
 looks for seams, and the `cli_rejects_*` tests confirm invalid command lines are rejected.
 
-The `ui_controls` test (`--ui-test`, a few minutes) drives the panel like a user. It opens every tab,
+The `ui_controls` test (`--ui-test`, a few minutes) drives the toolbar and panel like a user. It opens every tab,
 section and tree node, then clicks, drags or types into each control through ImGui's input queue. It
 reports whether each control changed a setting (or raised a panel action) and whether the paused
 picture changed. `PASS*` marks a setting that changed but left this view the same: physics, spawning
@@ -108,7 +108,7 @@ started from any directory and shaders can be edited live (press F5).
 | `--frames <N>` | Frames to render with `--screenshot` / `--series` (default 60) |
 | `--camera reference\|orbit\|high\|lantern` | Start camera (default `orbit`; `high` looks down on the water ahead; `lantern` follows a nearby lantern from 1.4 m) |
 | `--window <W>x<H>` | Window size in screen points (default `1280x720`; the framebuffer is 2× on Retina) |
-| `--no-ui` | Start with the ImGui panel hidden (F1 toggles it) |
+| `--no-ui` | Start with the toolbar and panel hidden (F1 brings them back) |
 | `--ui-test` | Hidden window: click, drag and type into every panel control, print what each one changed, exit with code 1 if one does nothing |
 | `--lanterns <N>` | Number of lanterns, 1–2000 (default 200) |
 | `--seed <N>` | Lantern seed (placement, sizes, lifespans) |
@@ -151,13 +151,24 @@ Examples:
 | Left click on water | Drop a ripple splat |
 | Space | Pause / resume simulation |
 | 1 | Jump to the "Reference shot" camera |
-| F1 | Show / hide the ImGui panel |
+| F1 | Open / close the settings panel (same as the toolbar's **Settings** button) |
 | F5 | Reload all shaders (a failing shader keeps its previous version; errors go to the terminal and panel) |
 | F12 | Save a screenshot to `docs/screenshots/` |
 | Esc | Quit |
 
-Mouse and keyboard input over the ImGui panel does not move the camera or drop ripples. Orbit/fly can
-be switched in the panel's **Camera** section.
+Mouse and keyboard input over the toolbar or panel does not move the camera or drop ripples. Orbit/fly
+can be switched in the panel's **Camera** section.
+
+### Toolbar
+
+A thin bar along the top of the window holds what is used most, one click each:
+
+- **Settings** opens or closes the full panel below it (closed at startup).
+- **Reference / Orbit / High / Follow** switch the camera.
+- **Pause / Capture / Reload** pause the simulation, save a screenshot (toolbar and panel included), and
+  reload the shaders (the button's tooltip shows the last reload's result); then the frame rate.
+- **Show** toggles debug views and effects on and off: flow arrows, trails, collision circles, wireframe
+  water, grid, reflection, fire and smoke. A lit button is on.
 
 ### Panel sections
 
@@ -171,14 +182,14 @@ be switched in the panel's **Camera** section.
 | Ripples | on/off, feed lanterns, wave speed c, damping, splats, CFL readout, re-center check |
 | Reflection | on/off, resolution, clip, distortion, blur, strength, min Fresnel |
 | Lantern lights | active count 0–16, radius, selection band, intensity, color, height, water specular |
-| Scene | time scale, pause, sun, lantern count / seed, Respawn all |
+| Scene | sun, lantern count / seed, Respawn all (time scale is in the panel's header) |
 | Flow | drift, swirl, Stokes, arrows, trails, spacing readout, CPU vs GPU check |
 | Lantern physics | buoyancy, tilt, drag, collisions, spawning / recycling |
 | Lantern look | paper, flame window / bloom, candle, wood grain / wetness, cord, flower colors |
-| Camera | reference / orbit / high / follow lantern, orbit vs fly, FOV |
+| Camera | orbit vs fly, FOV, fly speed, look sensitivity, position readout |
 | Waves | spectrum, wind, CPU vs GPU check |
 | Sky / Shoreline | colors and layout |
-| Rendering | exposure, bloom, fog, water grid, wireframe, vsync, reload, screenshot |
+| Rendering | exposure, bloom, fog, water shading, water grid, wireframe, grid, vsync |
 
 Performance, LOD, Fire, and Smoke start open; the other sections start collapsed.
 
