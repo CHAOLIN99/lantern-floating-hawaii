@@ -1,4 +1,4 @@
-# Real-Time Floating Lantern Simulation
+# Lantern Floating Hawaiʻi
 
 **CS 655 final project report** · C++17 / OpenGL 4.1 core · Apple Silicon
 
