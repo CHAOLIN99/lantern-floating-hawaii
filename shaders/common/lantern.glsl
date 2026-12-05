@@ -64,7 +64,9 @@ float candleFalloff(vec3 p, float candleHeight, float radius) {
 // `alongWidth` is fwidth(uv.x).
 float cordPlies(vec2 uv, float alongWidth) {
     float ridge = 0.5 + 0.5 * cos(LANTERN_TWO_PI * (uv.x / CORD_TWIST_PITCH + CORD_PLIES * uv.y));
-    float shade = mix(CORD_GROOVE, 1.0, sqrt(ridge));
+    // Fast-math cos of the large argument can dip below -1, and sqrt of the negative ridge is NaN:
+    // a black pixel that bloom turns into a one-frame spark.
+    float shade = mix(CORD_GROOVE, 1.0, sqrt(max(ridge, 0.0)));
     float resolved = 1.0 - smoothstep(0.25 * CORD_TWIST_PITCH, 0.5 * CORD_TWIST_PITCH, alongWidth);
     return mix(mix(CORD_GROOVE, 1.0, 0.66), shade, resolved);
 }
