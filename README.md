@@ -1,4 +1,4 @@
-# Real-Time Floating Lantern Simulation
+# Lantern Floating Hawaiʻi
 
 CS 655 final project: a sunset ocean with floating paper lanterns, built in C++17 / OpenGL 4.1 core
 (particle fire and smoke, Gerstner waves, flow field, ripples). The full spec is in
