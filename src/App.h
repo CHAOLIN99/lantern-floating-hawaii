@@ -139,7 +139,8 @@ private:
     std::unique_ptr<UiTest> uiTest_; // --ui-test only
 
     double accumulator_ = 0.0;
-    bool showUi_ = true;
+    bool showUi_ = true;     // toolbar and panel; --no-ui hides both, the demo script drives it
+    bool panelOpen_ = false; // full settings panel (toolbar Settings button, F1)
     bool vsyncApplied_ = true;
     bool screenshotRequested_ = false;
     bool autoSplatDone_ = false;

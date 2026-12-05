@@ -124,6 +124,7 @@ bool App::init() {
 
     showUi_ = !options_.hideUi;
     if (options_.uiTest) {
+        panelOpen_ = true; // the test walks every tab of the panel
         // A still scene, so a control's effect on the picture can be told from motion.
         params_.scene.paused = true;
         params_.rendering.vsync = false;
@@ -703,7 +704,10 @@ void App::drawUi() {
     ImGui::NewFrame();
 
     UiActions actions;
-    if (showUi_) {
+    // The scripted demo shows the panel alone whenever it shows the UI.
+    const bool demo = !options_.demoPath.empty();
+    if (showUi_ && !demo) ui_.drawToolbar(params_, stats_, shaderStatus_, panelOpen_, actions);
+    if (showUi_ && (panelOpen_ || demo)) {
         const GLuint preview = params_.ripples.showTexture ? ripples_->renderPreview(params_.ripples) : 0;
         const UiInputs in{stats_,
                           camera_,
@@ -731,6 +735,7 @@ void App::drawUi() {
 }
 
 void App::handleUiActions(const UiActions& a) {
+    if (a.togglePanel) panelOpen_ = !panelOpen_;
     if (a.reloadShaders) {
         shaders_->reloadAll();
         shaderStatus_ = shaders_->lastReport();
@@ -759,7 +764,10 @@ void App::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, int /
     UiActions a;
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
-    case GLFW_KEY_F1: app->showUi_ = !app->showUi_; break;
+    case GLFW_KEY_F1: // also brings the toolbar back after --no-ui
+        app->showUi_ = true;
+        a.togglePanel = true;
+        break;
     case GLFW_KEY_F5: a.reloadShaders = true; break;
     case GLFW_KEY_F12: a.saveScreenshot = true; break;
     case GLFW_KEY_SPACE:
