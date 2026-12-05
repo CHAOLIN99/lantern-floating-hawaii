@@ -46,13 +46,13 @@ vec3 gerstnerDisplace(vec2 x0) {
     return p;
 }
 
-// WaveModel::normal plus Bruneton filtered-slope variance. `distanceFade` = 1 matches the rendered
-// geometry (CPU); 0 keeps distant waves in the shading. `footprint` (world size of a pixel, 0 = off)
-// removes waves too short to resolve; their slope variance (~½(k A)² each) is returned in .w so the
-// fragment shader can turn lost detail into BRDF roughness instead of a perfect mirror.
-vec4 gerstnerNormalVariance(vec2 x0, float footprint, float distanceFade) {
+// WaveModel::normal without its distance fade (the shading keeps distant waves; only the CPU and
+// the displaced geometry fade them), plus Bruneton filtered-slope variance. `footprint` (world size
+// of a pixel, 0 = off) removes waves too short to resolve; their slope variance (~½(k A)² each) is
+// returned in .w so the fragment shader can turn lost detail into BRDF roughness instead of a
+// perfect mirror.
+vec4 gerstnerNormalVariance(vec2 x0, float footprint) {
     vec2 rel = x0 - uWaveOrigin.xy;
-    float dist = length(rel);
     vec3 tx = vec3(1.0, 0.0, 0.0);
     vec3 tz = vec3(0.0, 0.0, 1.0);
     float sigma2 = 0.0;
@@ -64,8 +64,7 @@ vec4 gerstnerNormalVariance(vec2 x0, float footprint, float distanceFade) {
         float kaFull = dk.z * dk.w;
         // Energy of waves the footprint filter removes becomes roughness (not discarded).
         sigma2 += 0.5 * kaFull * kaFull * (1.0 - keep);
-        float f = mix(1.0, waveDistanceFade(s.z, dist), distanceFade) * keep;
-        float ka = kaFull * f;
+        float ka = kaFull * keep;
         float theta = dk.z * dot(dk.xy, rel) + s.y;
         float c = cos(theta);
         float qs = s.x * ka * sin(theta);

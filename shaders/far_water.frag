@@ -27,7 +27,7 @@ void main() {
     vec3 derivPos = uCameraPos + dir * tDeriv;
     derivPos.y = 0.0;
     float footprint = max(length(dFdx(derivPos.xz)), length(dFdy(derivPos.xz)));
-    vec4 nvDeriv = gerstnerNormalVariance(derivPos.xz, max(footprint, 0.0), 0.0);
+    vec4 nvDeriv = gerstnerNormalVariance(derivPos.xz, max(footprint, 0.0));
     float aaExtra = specularAaExtra(nvDeriv.xyz);
 
     // The ring ends on the horizon, but a ray that grazes it can still miss the plane: such rays
@@ -40,7 +40,7 @@ void main() {
     vec3 worldPos = uCameraPos + dir * abs(t);
     worldPos.y = 0.0;
 
-    vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0), 0.0);
+    vec4 nv = gerstnerNormalVariance(worldPos.xz, max(footprint, 0.0));
     float dist = length(uCameraPos - worldPos);
     // Smooth far roughness ramp — avoid a step that reads as horizontal bands near the horizon.
     float detailSigma2 = min(1.2 * smoothstep(100.0, 320.0, dist), 0.06);
