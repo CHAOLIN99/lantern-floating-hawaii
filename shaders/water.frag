@@ -67,7 +67,7 @@ void main() {
 
     vec2 fw = fwidth(vRest);
     float footprint = max(fw.x, fw.y);
-    vec4 nv = gerstnerNormalVariance(vRest, footprint, 0.0);
+    vec4 nv = gerstnerNormalVariance(vRest, footprint);
     vec3 n = nv.xyz;
     float rippleSigma2 = 0.0;
     {
@@ -224,9 +224,10 @@ void main() {
     // edgeFade == 0, where the blend weight is ~0 (measured: <= 1/255 on 93 pixels).
     if (edgeFade > 0.0) {
         vec3 farPos = vec3(vRest.x, 0.0, vRest.y);
-        vec4 farNv = gerstnerNormalVariance(vRest, footprint, 0.0);
+        // The flat far shade uses the same filtered wave normal as above (nv, before the ripple,
+        // micro and detail layers).
         float farDetail = min(1.5 * smoothstep(80.0, 220.0, length(uCameraPos - farPos)), 0.08);
-        vec3 farColor = shadeOceanSurface(farPos, farNv.xyz, farNv.w, farDetail, specularAaExtra(farNv.xyz),
+        vec3 farColor = shadeOceanSurface(farPos, nv.xyz, nv.w, farDetail, specularAaExtra(nv.xyz),
                                           uReflectionSunScale);
         color = mix(color, farColor, edgeFade);
     }

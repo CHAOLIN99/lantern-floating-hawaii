@@ -174,8 +174,8 @@ glm::vec3 WaveModel::displace(glm::vec2 x0, const Phases& ph) const {
     return p;
 }
 
-// GLSL: gerstnerNormalVariance (distance fade on, no footprint fade). Cross product of the exact tangents
-// dP/dx0.z x dP/dx0.x of the displacement above.
+// GLSL: gerstnerNormalVariance, which drops the distance fade and adds a footprint fade. Cross
+// product of the exact tangents dP/dx0.z x dP/dx0.x of the displacement above.
 glm::vec3 WaveModel::normal(glm::vec2 x0, const Phases& ph) const {
     const glm::vec2 rel = x0 - origin_;
     const float dist = glm::length(rel);
