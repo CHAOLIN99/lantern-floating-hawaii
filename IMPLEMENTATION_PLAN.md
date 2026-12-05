@@ -1,4 +1,4 @@
-# Implementation Plan: Real-Time Floating Lantern Simulation
+# Implementation Plan: Lantern Floating Hawaiʻi
 
 > **For the Cursor agent:** this is the working spec for the project. Build it **milestone by milestone**, in order. Do not start a milestone until the one before it meets its acceptance criteria. When a decision isn't covered here, pick the simplest option that fits the constraints in §3 and write it down in `NOTES.md`.
 
