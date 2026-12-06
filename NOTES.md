@@ -1760,3 +1760,56 @@ images look the same. In the browser, `--ripple-check`, `--wave-check` and `--fl
 - Other browsers, a real phone or touch input, a screen reader, and the deployed site.
 - The color fields were checked through the red component only (the bridge call is the same for all
   three).
+
+## Web port — Step 5: the references page (2026-12-06)
+
+### What changed
+- `web/src/pages/References.tsx` replaces the placeholder. It reads
+  `web/src/content/references.json`, checks the shape at runtime, and shows an error on the page if
+  that check fails.
+- The page has two parts. Research is the six works in `docs/research/ocean_realism.md` §4, each
+  with what the note took from it and with the URLs from that list. Techniques are cards grouped
+  into water, lanterns, fire and smoke, and light and image. Each card names the repo files and,
+  where the notes connect them, the research entries. Every entry shows the doc section its text
+  came from.
+- `web/src/pages/references.css` styles that page with the existing palette variables.
+  `web/tsconfig.json` sets `resolveJsonModule` so the JSON import type-checks. `README.md` says
+  what the page holds and where its text lives.
+
+### Decisions
+- Wording is paraphrased from `docs/research/ocean_realism.md`, `NOTES.md`, and `docs/report.md`.
+  No citation was added beyond the six lines in the research note's sources. Schlick and the ACES
+  fit stay as the project notes name them (M1, ocean-realism Step 1); they are not extra papers.
+  The Fresnel card cites the report's rendering section, which describes the current shading and
+  does not use the name Schlick.
+- Darles is listed because §4 lists the survey. The note never names a technique taken from it, and
+  the card says that. Gamper is linked from the JONSWAP card because the same source line tags the
+  thesis with the JONSWAP spectrum. The note does not say the amplitudes were copied from the thesis.
+- iWave stays unlinked. The ripple notes attribute it to Tessendorf's "Interactive Water Surfaces",
+  and §4's Tessendorf line is "Simulating Ocean Water", a different title.
+- None of the techniques the step asked for were dropped: the docs describe each of them. No card
+  for the optional FFT ocean (NOTES: Step 5 not started) or for Johanson's projected grid. The
+  horizon card is the far-water ring the renderer draws; the Johanson entry says the plan kept that
+  pass instead of the grid.
+- Related-research links go to `?research=` on the references route. A `#id` link would replace the
+  hash that `HashRouter` uses as the path. Paper and file links open in a new tab with
+  `rel="noreferrer"`. File and research lists are labelled on the `<ul>`, not given their own
+  headings, so the outline stays the paper and technique names.
+- Text is blue on cream, or cream on the blue section headings. Mist is only a border.
+
+### Verified
+- `npx tsc -b --noEmit` in `web/`: exit 0, no diagnostics. It wrote `web/tsconfig.tsbuildinfo`;
+  that file was deleted. `npm run build` in `web/`: exit 0 (`tsc --noEmit -p .`, then Vite 8.4.1,
+  31 modules, built in 196 ms). This worktree had no `web/node_modules`. Nothing was installed or
+  upgraded: the commands used a copy-on-write clone of an existing `node_modules` for the same
+  `package-lock.json`, and that clone was removed afterwards.
+- Source check (python3): PASS. All six titles and every URL appear verbatim in
+  `docs/research/ocean_realism.md`. Every `files` path exists. Every number in each `usedFor` and
+  `summary` (and in technique names) appears in that entry's source file. Each recorded heading
+  also occurs in its source file.
+- `git diff --stat master -- src shaders CMakeLists.txt` is empty.
+
+### Not checked
+- Layout in a browser, horizontal overflow at 375 px, console errors, and that the links open the
+  right GitHub and paper URLs. This session had no browser tool, and nothing was installed to add
+  one. The renderer was not run; this step does not change it.

@@ -1,0 +1,338 @@
+{
+  "research": [
+    {
+      "id": "bruneton",
+      "authors": "E. Bruneton, F. Neyret, N. Holzschuch",
+      "title": "Real-time Realistic Ocean Lighting using Seamless Transitions from Geometry to BRDF",
+      "venue": "Computer Graphics Forum 29(2)",
+      "year": 2010,
+      "urls": [
+        "https://evasion.inrialpes.fr/Publications/2010/BNH10",
+        "https://hal.archives-ouvertes.fr/inria-00443630v3"
+      ],
+      "usedFor": "The note calls this the key paper for both reported problems. Each pixel keeps an average height, an average normal, and a slope-variance roughness, so wave detail that is filtered out becomes roughness instead of vanishing. That roughness blurs the sky reflection and widens the sun highlight, and the far sea blends into the horizon.",
+      "source": {
+        "file": "docs/research/ocean_realism.md",
+        "heading": "2.1 Geometry → normals → BRDF (Bruneton, Neyret & Holzschuch 2010)"
+      }
+    },
+    {
+      "id": "tessendorf",
+      "authors": "J. Tessendorf",
+      "title": "Simulating Ocean Water",
+      "venue": "SIGGRAPH course notes",
+      "year": null,
+      "urls": [
+        "https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf"
+      ],
+      "usedFor": "The note uses this course for a statistical spectrum (Phillips, Pierson–Moskowitz, or JONSWAP) and for summing many waves with an inverse FFT on a tile. The plan takes Gerstner amplitudes from a JONSWAP spectrum in that discussion. A full FFT ocean is an optional upgrade, not one of the required fixes.",
+      "source": {
+        "file": "docs/research/ocean_realism.md",
+        "heading": "2.2 Wave spectrum / FFT ocean (Tessendorf 2001/2004)"
+      }
+    },
+    {
+      "id": "johanson",
+      "authors": "C. Johanson",
+      "title": "Real-time water rendering – introducing the projected grid concept",
+      "venue": "MSc thesis, Lund University",
+      "year": 2004,
+      "urls": [
+        "https://fileadmin.cs.lth.se/graphics/theses/projects/projgrid/"
+      ],
+      "usedFor": "The note describes a projected grid that places mesh vertices evenly in screen space and projects them onto the water plane, so the water reaches the horizon. It also describes a simpler far-water pass that intersects the water plane for each pixel. The plan recommends that pass and keeps the existing mesh.",
+      "source": {
+        "file": "docs/research/ocean_realism.md",
+        "heading": "2.4 Infinite water to the horizon (Johanson 2004, projected grid)"
+      }
+    },
+    {
+      "id": "finch",
+      "authors": "M. Finch",
+      "title": "Effective Water Simulation from Physical Models",
+      "venue": "GPU Gems, chapter 1",
+      "year": null,
+      "urls": [
+        "https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models"
+      ],
+      "usedFor": "The note points to this chapter when the sea stays on Gerstner waves: more waves, a wide spread of directions, amplitudes from a spectrum instead of a straight line, modest steepness, and detail normal layers for the small scales. The plan's step for a more random sea follows that list.",
+      "source": {
+        "file": "docs/research/ocean_realism.md",
+        "heading": "2.3 Gerstner waves done better"
+      }
+    },
+    {
+      "id": "darles",
+      "authors": "E. Darles et al.",
+      "title": "A Survey of Ocean Simulation and Rendering Techniques in Computer Graphics",
+      "venue": null,
+      "year": 2011,
+      "urls": [
+        "https://arxiv.org/pdf/1109.6494"
+      ],
+      "usedFor": "The note lists this survey with its other sources. It does not name a technique in the plan that comes from this paper.",
+      "source": {
+        "file": "docs/research/ocean_realism.md",
+        "heading": "4. Sources"
+      }
+    },
+    {
+      "id": "gamper",
+      "authors": "T. Gamper",
+      "title": "Ocean Surface Generation and Rendering",
+      "venue": "MSc thesis, TU Wien",
+      "year": 2018,
+      "urls": [
+        "https://www.cg.tuwien.ac.at/research/publications/2018/GAMPER-2018-OSG/GAMPER-2018-OSG-thesis.pdf"
+      ],
+      "usedFor": "The note lists this thesis for the JONSWAP spectrum and real-time FFT. The plan takes wave amplitudes from a JONSWAP spectrum and leaves a full real-time FFT ocean as an optional upgrade.",
+      "source": {
+        "file": "docs/research/ocean_realism.md",
+        "heading": "4. Sources"
+      }
+    }
+  ],
+  "techniques": [
+    {
+      "id": "gerstner",
+      "group": "Water",
+      "name": "Gerstner waves shared by the CPU and GPU",
+      "summary": "The CPU wave model and the water shader share one Gerstner sum, sent to the GPU as one parameter block (a UBO) of up to 32 waves. The CPU searches for the rest position over three iterations, so buoyancy samples the same surface the mesh draws. A debug check over 100 points reports CPU and GPU agreement on the order of 1e-6 m, and mesh error under 1 cm.",
+      "files": [
+        "src/sim/WaveModel.h",
+        "src/sim/WaveModel.cpp",
+        "shaders/common/waves.glsl",
+        "shaders/water.vert",
+        "src/render/WaterRenderer.cpp"
+      ],
+      "relatedResearch": ["finch"],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "4. Ocean and flow simulation"
+      }
+    },
+    {
+      "id": "jonswap",
+      "group": "Water",
+      "name": "JONSWAP-shaped wave set",
+      "summary": "The default set has 28 waves. Wavelengths run from 0.6 m to 14 m, spaced log-uniformly, and the amplitudes come from a JONSWAP spectrum. Directions stay within 85 degrees of the wind, weighted by a squared-cosine lobe, and steepness is clamped so the sum of Q k A stays at or below 0.6 (the default value of that sum measures about 0.18).",
+      "files": [
+        "src/sim/WaveModel.cpp",
+        "src/Params.h"
+      ],
+      "relatedResearch": ["tessendorf", "gamper"],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "4. Ocean and flow simulation"
+      }
+    },
+    {
+      "id": "detail-roughness",
+      "group": "Water",
+      "name": "Detail normals and slope-variance roughness",
+      "summary": "Per-pixel slope variance comes mostly from Gerstner, detail, micro, and ripple slopes the pixel cannot resolve, so near water stays crisp instead of turning into a sheen. That variance blurs the analytic sky reflection over a small rotated Vogel cone and drives a GGX glitter lobe for the sun. Small-scale detail is a looping Tessendorf slope array, 128 by 128, with 48 layers, sampled at two rotated non-integer scales so the pattern evolves instead of scrolling as a rigid sheet.",
+      "files": [
+        "src/render/WaterRenderer.cpp",
+        "shaders/water.frag",
+        "shaders/common/waves.glsl",
+        "shaders/common/water_shade.glsl",
+        "shaders/common/lighting.glsl"
+      ],
+      "relatedResearch": ["bruneton", "finch", "tessendorf"],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "5. Rendering"
+      }
+    },
+    {
+      "id": "fresnel",
+      "group": "Water",
+      "name": "Fresnel water shading",
+      "summary": "The water shader uses a Fresnel term with a strong flat-water bias, so swell faces do not cut dark and orange puddle cells. The same shading blends the geometric Fresnel toward the flat-water Fresnel, so those faces do not cut a hard seam where the sea meets the sky.",
+      "files": [
+        "shaders/common/lighting.glsl",
+        "shaders/common/water_shade.glsl",
+        "shaders/water.frag"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "5. Rendering"
+      }
+    },
+    {
+      "id": "far-water",
+      "group": "Water",
+      "name": "Far water ring to the horizon",
+      "summary": "A far-water pass intersects the view ray with the plane at height 0 past the end of the mesh. It is drawn as a ring from just inside the mesh edge out to the horizon, with the outer vertices at infinity and depth clamp on. The mesh fades into that shade across a wide outer band, and a narrow aerial fog melts the sea into the sky.",
+      "files": [
+        "src/render/WaterRenderer.cpp",
+        "shaders/far_water.vert",
+        "shaders/far_water.frag",
+        "shaders/common/water_shade.glsl"
+      ],
+      "relatedResearch": ["johanson"],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "5. Rendering"
+      }
+    },
+    {
+      "id": "simplex",
+      "group": "Water",
+      "name": "Simplex noise",
+      "summary": "The CPU and the shader implement the same 3D simplex noise, including the analytic gradient and the same 32-bit integer hash on the lattice, so both sides pick the same gradients. The flow field uses the horizontal curl of this noise for its swirl. The analytic Laplacian of the noise supplies the yaw vorticity.",
+      "files": [
+        "src/sim/Noise.h",
+        "src/sim/Noise.cpp",
+        "shaders/common/noise.glsl"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "NOTES.md",
+        "heading": "M4 — Flow field (2026-11-12)"
+      }
+    },
+    {
+      "id": "curl-stokes",
+      "group": "Water",
+      "name": "Curl-noise current with Stokes drift",
+      "summary": "The lantern current is a steady drift, plus Stokes drift summed from the wave set, plus the curl of 3D simplex noise, which keeps that swirl divergence-free. The same noise runs on the CPU for the lanterns and in the shader for the flow-arrow view. Yaw rate relaxes toward the local vorticity.",
+      "files": [
+        "src/sim/FlowField.h",
+        "src/sim/FlowField.cpp",
+        "shaders/common/flow.glsl",
+        "src/sim/LanternSim.cpp"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "4. Ocean and flow simulation"
+      }
+    },
+    {
+      "id": "iwave",
+      "group": "Water",
+      "name": "iWave click ripples",
+      "summary": "Click ripples are a Tessendorf iWave height field: a 512 by 512 ping-pong texture covering a 32 m square, with texels 6.25 cm across, stepped in a fragment shader because OpenGL 4.1 has no compute shaders. A 13 by 13 deep-water kernel, with an optional capillary term, turns a click into a train of thin concentric rings. Mouse clicks and lantern bob add narrow velocity impulses, not jumps in height.",
+      "files": [
+        "src/sim/RippleSim.h",
+        "src/sim/RippleSim.cpp",
+        "shaders/ripple_step.frag",
+        "shaders/common/ripple.glsl",
+        "shaders/water.vert"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "4. Ocean and flow simulation"
+      }
+    },
+    {
+      "id": "lantern-buoyancy",
+      "group": "Lanterns",
+      "name": "Lantern buoyancy, tilt, and soft collisions",
+      "summary": "Buoyancy samples the four corners of the float with the same wave height the water mesh uses, then a spring-damper holds the lantern on that surface. Tilt follows the least-squares plane through those corners, with its own spring-damper, and is limited so a large float tips less. Soft collisions hash the lanterns into 1 m cells and push overlapping pairs apart with low restitution.",
+      "files": [
+        "src/sim/LanternSim.h",
+        "src/sim/LanternSim.cpp",
+        "src/sim/SpatialHash.h",
+        "src/sim/SpatialHash.cpp"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "NOTES.md",
+        "heading": "M3 — Lanterns float, no fire yet (2026-11-12)"
+      }
+    },
+    {
+      "id": "particles",
+      "group": "Fire and smoke",
+      "name": "CPU particle pool with instanced sprites and soft particles",
+      "summary": "Fire and smoke are simulated on the CPU in one fixed pool, default capacity 20,000, using a free list so spawning and killing allocate nothing in a frame. They are drawn as instanced camera-facing quads, and the fragment shader builds a soft radial falloff with no sprite texture. A soft-particle fade samples a copy of the scene depth so the quads dissolve against paper and water instead of cutting a hard edge.",
+      "files": [
+        "src/fx/ParticleSystem.h",
+        "src/fx/ParticleSystem.cpp",
+        "src/render/ParticleRenderer.h",
+        "src/render/ParticleRenderer.cpp",
+        "shaders/particle.vert",
+        "shaders/particle.frag",
+        "shaders/common/particles.glsl"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "2. Particle system design"
+      }
+    },
+    {
+      "id": "lod",
+      "group": "Fire and smoke",
+      "name": "LOD tiers",
+      "summary": "Each frame the lanterns are sorted by distance from the camera into a near tier, a mid tier, and a far tier. The defaults are 40 near lanterns (fire at the full rate, with smoke), 80 mid lanterns (fire at 15/s with larger sprites, no smoke), and the rest as glow billboards. When a lantern changes tier, its weights blend over 0.5 s, so the counts can change in the UI without a pop.",
+      "files": [
+        "src/fx/LodManager.h",
+        "src/fx/LodManager.cpp"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "2. Particle system design"
+      }
+    },
+    {
+      "id": "planar-reflection",
+      "group": "Light and image",
+      "name": "Planar reflection with a clip plane",
+      "summary": "The planar reflection is drawn at half resolution with a clip plane, then a short separable blur and a mip chain. The water samples it with a small screen-space offset from the normal and a dense ladder of taps along the screen's vertical axis, jittered with interleaved gradient noise. The streak's half-length is hard-capped to roughly 1.5 to 3 lantern heights, so a streak stays under its lantern.",
+      "files": [
+        "src/render/PlanarReflection.h",
+        "src/render/PlanarReflection.cpp",
+        "shaders/lantern.vert",
+        "shaders/shoreline.vert",
+        "shaders/city_lights.vert"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "5. Rendering"
+      }
+    },
+    {
+      "id": "point-lights",
+      "group": "Light and image",
+      "name": "Nearest 16 point lights in a UBO",
+      "summary": "Each frame, the light manager takes the 16 nearest lit lanterns and writes them into a UBO. Intensity follows the smoothed flicker, and a distance band fades a light in or out when it enters or leaves that set. Those lights add roughness-aware Blinn-Phong specular on the water (the sun on the water is a GGX lobe), and wood and paper take Lambert from the neighbouring lanterns.",
+      "files": [
+        "src/render/LightManager.h",
+        "src/render/LightManager.cpp",
+        "shaders/common/lights.glsl"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "docs/report.md",
+        "heading": "5. Rendering"
+      }
+    },
+    {
+      "id": "bloom-aces",
+      "group": "Light and image",
+      "name": "HDR bloom and ACES tone mapping",
+      "summary": "The scene is drawn into an RGBA16F framebuffer, and bloom plus tone mapping run after it. Bloom is a chain of 5 levels: a bright pass and downsamples, then tent upsamples added back together. The composite applies ACES tone mapping, Hill's fit, and writes sRGB, with a little dither so smooth gradients do not band.",
+      "files": [
+        "src/render/PostProcess.h",
+        "src/render/PostProcess.cpp",
+        "shaders/common/bloom.glsl",
+        "shaders/common/tonemap.glsl",
+        "shaders/bright_pass.frag",
+        "shaders/blur.frag",
+        "shaders/composite.frag"
+      ],
+      "relatedResearch": [],
+      "source": {
+        "file": "NOTES.md",
+        "heading": "M1 — Sky, shoreline, flat water, HDR pipeline (2026-11-12)"
+      }
+    }
+  ]
+}

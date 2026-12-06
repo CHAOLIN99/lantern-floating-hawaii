@@ -1,0 +1,154 @@
+/* References page. Colors are the shared palette variables only. Text sits on cream (blue) or on
+   palette blue (cream). Mist is a border, never a text background. No animation. */
+
+.references {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2.5rem;
+  overflow-wrap: anywhere;
+}
+
+.references h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+.references h2 {
+  margin: 1.75rem 0 0.75rem;
+  padding: 0.35rem 0.7rem;
+  background: var(--palette-blue);
+  color: var(--palette-cream);
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.references h3,
+.references h4 {
+  margin: 0 0 0.35rem;
+  line-height: 1.35;
+}
+
+.references h3 {
+  font-size: 1.05rem;
+}
+
+.references h4 {
+  font-size: 1rem;
+}
+
+.references h3 cite {
+  font-style: italic;
+}
+
+.ref-intro,
+.ref-section-note {
+  margin: 0;
+}
+
+.research-list {
+  margin: 0.75rem 0 0;
+  padding-left: 1.4rem;
+}
+
+.research-list > li {
+  margin: 0 0 0.85rem;
+  padding: 0.15rem 0 0.15rem 0.15rem;
+}
+
+.ref-card {
+  margin: 0 0 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--palette-mist);
+  border-left: 4px solid var(--palette-blue);
+  background: var(--palette-cream);
+  color: var(--palette-blue);
+}
+
+.research-list > li.ref-card {
+  margin-bottom: 0.85rem;
+}
+
+.ref-card.is-current,
+.ref-card:focus {
+  border-color: var(--palette-blue);
+  outline: 3px solid var(--palette-blue);
+  outline-offset: 2px;
+}
+
+.ref-card p {
+  margin: 0.35rem 0 0;
+}
+
+.ref-card h3,
+.ref-card h4 {
+  margin-top: 0;
+}
+
+.ref-authors {
+  font-weight: 600;
+}
+
+.ref-card ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.ref-card li {
+  margin: 0.15rem 0;
+}
+
+.ref-card code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.ref-source {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* Extra words for screen readers. Hidden visually; the link text itself stays on the page. */
+.ref-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.technique-group {
+  margin-top: 1.1rem;
+}
+
+.technique-group h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.technique-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ref-error {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--palette-blue);
+  color: var(--palette-cream);
+}
+
+@media (max-width: 480px) {
+  .references {
+    padding: 1.15rem 0.75rem 2rem;
+  }
+
+  .references h1 {
+    font-size: 1.5rem;
+  }
+}
