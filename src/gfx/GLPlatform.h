@@ -1,0 +1,56 @@
+#pragma once
+
+// GL calls that differ between desktop OpenGL 4.1 core and the WebGL 2 build (Emscripten). The rest
+// of the renderer is the same code on both; the remaining platform branches are in App.cpp (main
+// loop, window hints, swap) and test `kWebGL` directly.
+
+#include <glad/gl.h>
+
+#include <string>
+
+namespace gfx {
+
+#ifdef __EMSCRIPTEN__
+inline constexpr bool kWebGL = true;
+#else
+inline constexpr bool kWebGL = false;
+#endif
+
+// GLSL version directive for Dear ImGui's OpenGL backend.
+const char* imguiGlslVersion();
+
+// WebGL 2: enables the extensions the renderer relies on (float render targets, float blending and
+// filtering, clip distances, depth clamp). Returns false and lists the missing ones in `missing`.
+// Desktop OpenGL 4.1 has all of them in core: always true.
+bool checkWebGlExtensions(std::string& missing);
+
+// GL_TIME_ELAPSED queries: core on desktop; EXT_disjoint_timer_query_webgl2 on the web, which some
+// browsers do not expose.
+bool gpuTimersAvailable();
+
+// True if the GPU reported a disjoint event (for example a clock change) since the last call, which
+// invalidates timer results still in flight. Never on desktop.
+bool gpuTimerDisjoint();
+
+// EXT_texture_filter_anisotropic (optional on both: without it the detail normals filter less sharply
+// at grazing angles).
+bool anisotropicFilteringAvailable();
+
+// glPolygonMode for the wireframe debug view: core on desktop; WEBGL_polygon_mode on the web.
+// Returns false (and changes nothing) when the browser lacks it.
+bool setPolygonMode(GLenum mode);
+
+// GL_PROGRAM_POINT_SIZE: state on desktop; WebGL 2 always takes the size from gl_PointSize.
+void setProgramPointSize(bool on);
+
+// Copies `bytes` from the bound GL_PIXEL_PACK_BUFFER into `dst` (the caller has waited on its fence).
+// Desktop maps the buffer; WebGL 2 cannot map for reading and uses getBufferSubData. Returns false
+// if the GL reported an error.
+bool readPackBuffer(GLsizeiptr bytes, void* dst);
+
+// Turns a preprocessed shader written for `#version 410 core` into the platform's dialect. Desktop:
+// unchanged. WebGL 2: GLSL ES 3.00 (see GLPlatform.cpp). Returns false with a message in `err` if
+// the source does not start with the expected version directive.
+bool adaptShaderSource(std::string& source, GLenum stage, std::string& err);
+
+} // namespace gfx

@@ -1,5 +1,7 @@
 #include "gfx/Shader.h"
 
+#include "gfx/GLPlatform.h"
+
 #include <glm/gtc/type_ptr.hpp>
 
 #include <cstdio>
@@ -83,6 +85,10 @@ std::string fileLegend(const Preprocessed& pp) {
 GLuint compileStage(GLenum stage, const std::string& relPath, std::string& err) {
     Preprocessed pp;
     if (!preprocess(relPath, pp, err)) return 0;
+    if (!adaptShaderSource(pp.source, stage, err)) {
+        err = relPath + ": " + err;
+        return 0;
+    }
 
     GLuint sh = glCreateShader(stage);
     const char* src = pp.source.c_str();

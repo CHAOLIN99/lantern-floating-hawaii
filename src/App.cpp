@@ -1,5 +1,6 @@
 #include "App.h"
 
+#include "gfx/GLPlatform.h"
 #include "gfx/Screenshot.h"
 #include "ui/UiTest.h"
 #include "gfx/Shader.h"
@@ -7,6 +8,9 @@
 #include "sim/LanternShape.h"
 
 #include <GLFW/glfw3.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#endif
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
@@ -58,16 +62,22 @@ bool App::init() {
     if (!glfwInit()) return false;
 
     const bool capture = isCaptureMode(options_);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-    glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_TRUE);
+    if constexpr (gfx::kWebGL) {
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API); // WebGL 2 = OpenGL ES 3.0
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+    } else {
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
+        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+        glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_TRUE);
+    }
     glfwWindowHint(GLFW_VISIBLE, capture || options_.uiTest ? GLFW_FALSE : GLFW_TRUE);
 
     window_ = glfwCreateWindow(options_.windowWidth, options_.windowHeight, "Lanterns", nullptr, nullptr);
     if (!window_) {
-        std::fprintf(stderr, "Failed to create an OpenGL 4.1 core window\n");
+        std::fprintf(stderr, "Failed to create an %s window\n", gfx::kWebGL ? "WebGL 2" : "OpenGL 4.1 core");
         return false;
     }
     glfwMakeContextCurrent(window_);
@@ -77,6 +87,10 @@ bool App::init() {
     }
     std::printf("[GL] %s | %s | GLSL %s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER),
                 glGetString(GL_SHADING_LANGUAGE_VERSION));
+    if (std::string missing; !gfx::checkWebGlExtensions(missing)) {
+        std::fprintf(stderr, "This browser's WebGL 2 lacks required extensions: %s\n", missing.c_str());
+        return false;
+    }
 
     if (capture) params_.rendering.vsync = false;
     if (options_.lanternCount > 0) params_.lanterns.count = options_.lanternCount;
@@ -89,13 +103,13 @@ bool App::init() {
     if (options_.noRipples) params_.ripples.enabled = false;
     if (options_.lightCount >= 0) params_.lights.count = options_.lightCount;
     vsyncApplied_ = params_.rendering.vsync;
-    glfwSwapInterval(vsyncApplied_ ? 1 : 0);
+    if constexpr (!gfx::kWebGL) glfwSwapInterval(vsyncApplied_ ? 1 : 0);
 
     // Our callbacks go in first; ImGui's backend chains to them.
     glfwSetWindowUserPointer(window_, this);
     glfwSetKeyCallback(window_, onKey);
     glfwSetScrollCallback(window_, onScroll);
-    glfwSetWindowRefreshCallback(window_, onWindowRefresh);
+    if constexpr (!gfx::kWebGL) glfwSetWindowRefreshCallback(window_, onWindowRefresh); // see onWindowRefresh
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -107,7 +121,7 @@ bool App::init() {
         DebugUI::setupStyle(winW > 0 ? static_cast<float>(fbW) / static_cast<float>(winW) : 1.0f);
     }
     ImGui_ImplGlfw_InitForOpenGL(window_, true);
-    ImGui_ImplOpenGL3_Init("#version 410 core");
+    ImGui_ImplOpenGL3_Init(gfx::imguiGlslVersion());
     imguiReady_ = true;
 
     shaders_ = std::make_unique<gfx::ShaderLibrary>();
@@ -233,168 +247,188 @@ int App::run() {
     if (!init()) return 1;
     if (uiTest_) uiTest_->start();
 
-    const bool demo = !options_.demoPath.empty();
-    const bool screenshot = !options_.screenshotPath.empty();
-    const bool series = !options_.seriesPrefix.empty();
-    const bool capture = isCaptureMode(options_);
-    int exitCode = 0;
-    double last = glfwGetTime();
-    double perfStart = 0.0;
-    int frame = 0;
-    bool demoStarted = false;
-    const double captureDt = demo ? (1.0 / DemoDirector::kFps) : kScreenshotFrameDt;
+    RunLoop& L = loop_;
+    L.demo = !options_.demoPath.empty();
+    L.screenshot = !options_.screenshotPath.empty();
+    L.series = !options_.seriesPrefix.empty();
+    L.capture = isCaptureMode(options_);
+    L.last = glfwGetTime();
+    L.captureDt = L.demo ? (1.0 / DemoDirector::kFps) : kScreenshotFrameDt;
 
-    std::vector<float> seriesTimes = options_.seriesTimes;
-    if (series && seriesTimes.empty()) seriesTimes = {0.0f, 0.1f, 0.2f, 0.5f};
-    std::sort(seriesTimes.begin(), seriesTimes.end());
-    size_t seriesNext = 0;
-    if (series) {
-        for (size_t i = 1; i < seriesTimes.size(); ++i) {
-            const std::string path = seriesFramePath(options_.seriesPrefix, seriesTimes[i]);
-            if (path == seriesFramePath(options_.seriesPrefix, seriesTimes[i - 1])) {
+    L.seriesTimes = options_.seriesTimes;
+    if (L.series && L.seriesTimes.empty()) L.seriesTimes = {0.0f, 0.1f, 0.2f, 0.5f};
+    std::sort(L.seriesTimes.begin(), L.seriesTimes.end());
+    if (L.series) {
+        for (size_t i = 1; i < L.seriesTimes.size(); ++i) {
+            const std::string path = seriesFramePath(options_.seriesPrefix, L.seriesTimes[i]);
+            if (path == seriesFramePath(options_.seriesPrefix, L.seriesTimes[i - 1])) {
                 std::fprintf(stderr, "[Series] times %.3f and %.3f both map to %s (names use 0.1 s steps)\n",
-                             seriesTimes[i - 1], seriesTimes[i], path.c_str());
+                             L.seriesTimes[i - 1], L.seriesTimes[i], path.c_str());
                 shutdown();
                 return 2;
             }
         }
         // Ensure the run lasts through the last series time (+ a few frames).
-        if (!seriesTimes.empty()) {
-            const int need =
-                static_cast<int>(std::ceil(static_cast<double>(seriesTimes.back()) / captureDt)) + kPerfWarmupFrames + 5;
+        if (!L.seriesTimes.empty()) {
+            const int need = static_cast<int>(std::ceil(static_cast<double>(L.seriesTimes.back()) / L.captureDt)) +
+                             kPerfWarmupFrames + 5;
             if (options_.frames < need) options_.frames = need;
         }
     }
     // Series-only capture still needs a frame budget to exit.
-    const bool timedCapture = screenshot || series;
+    L.timedCapture = L.screenshot || L.series;
 
-    while (!glfwWindowShouldClose(window_)) {
-        const double now = glfwGetTime();
-        const double realDt = now - last;
-        last = now;
-        if (capture && frame == kPerfWarmupFrames) perfStart = now;
-
-        glfwPollEvents();
-        if (!demo && !uiTest_) processInput(static_cast<float>(realDt));
-
-        if (demo) {
-            // Script camera / params / splats before the sim and ripple step so this frame sees them.
-            demoSplats_.clear();
-            demo_.tick(camera_, params_, showUi_, demoSplats_);
-            const Params::Ripples& rp = params_.ripples;
-            for (const glm::vec2& xz : demoSplats_)
-                ripples_->addSplat(xz, rp.mouseSplatRadius, -std::max(rp.mouseSplatDepth, 0.03f));
-            following_ = false;
-        }
-
-        updateWaves();
-        // Collect the previous frame's ripple readback (one frame late), then lanterns + LOD +
-        // fire/smoke, then step the ripple field with this frame's lantern velocities and mouse splats.
-        const bool waitReadback = capture;
-        ripples_->collectReadback(params_.ripples, waitReadback);
-        const glm::vec3 cam = camera_.position();
-        lanterns_.sync(params_, waves_, flow_, ripples_->heights(), static_cast<float>(stats_.simTime),
-                       glm::vec2(cam.x, cam.z));
-        lod_.sync(lanterns_, params_, cam);
-        fire_.sync(particles_, params_);
-        if (timedCapture && options_.waveCheck && frame == options_.frames - 1) renderer_->requestWaveCheck();
-        if (timedCapture && options_.flowCheck && frame == options_.frames - 1) renderer_->requestFlowCheck();
-        if (!demo && (options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ &&
-            frame >= kPerfWarmupFrames) {
-            queueAutoSplat();
-            autoSplatDone_ = true;
-        }
-        advanceSimulation(capture ? captureDt : std::min(realDt, kMaxFrameDt));
-        ripples_->update(params_.ripples, lanterns_, cam, camera_.forward(), stats_.substeps,
-                        static_cast<float>(kFixedDt));
-        if (timedCapture && options_.rippleCheck && frame == options_.frames - 1) {
-            // Force a whole-cell re-center through the same path a camera move uses.
-            rippleCheck_ = ripples_->checkShift(kRippleCheckShift);
-        }
-        if (!demo) updateFollowCamera();
-        updateFrameStats(realDt);
-
-        if (params_.rendering.vsync != vsyncApplied_) {
-            vsyncApplied_ = params_.rendering.vsync;
-            glfwSwapInterval(vsyncApplied_ ? 1 : 0);
-        }
-
-        render();
-        drawUi();
-        if (uiTest_ && uiTest_->finished()) {
-            exitCode = uiTest_->exitCode();
-            break;
-        }
-        if (timedCapture && frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
-            const sim::LanternStats& ls = lanterns_.stats();
-            particleRun_.add(particles_.alive(), stats_.fireMs, stats_.smokeMs, stats_.particlePrepareMs,
-                             fire_.stats(), smoke_.stats(), ls.flickerMin, ls.flickerMax);
-        }
-
-        ++frame;
-        int fbW = 0, fbH = 0;
-        glfwGetFramebufferSize(window_, &fbW, &fbH);
-        if (screenshotRequested_) {
-            screenshotRequested_ = false;
-            glReadBuffer(GL_BACK);
-            gfx::saveFramebufferPng(gfx::timestampedScreenshotPath(), fbW, fbH);
-        }
-
-        // Motion / series frames: save once each requested sim time is reached.
-        if (series && seriesNext < seriesTimes.size()) {
-            const float simT = static_cast<float>(stats_.simTime);
-            while (seriesNext < seriesTimes.size() && simT + 1e-4f >= seriesTimes[seriesNext]) {
-                const std::string path = seriesFramePath(options_.seriesPrefix, seriesTimes[seriesNext]);
-                glReadBuffer(GL_BACK);
-                if (!gfx::saveFramebufferPng(path, fbW, fbH)) {
-                    std::fprintf(stderr, "[Series] failed to save %s\n", path.c_str());
-                    exitCode = 1;
-                } else {
-                    std::printf("[Series] saved %s at sim t = %.3f s\n", path.c_str(), simT);
-                }
-                ++seriesNext;
+#ifdef __EMSCRIPTEN__
+    // The browser owns the loop: frame() runs once per requestAnimationFrame. This call does not
+    // return (the C++ stack, and this App, stay alive while the page runs).
+    emscripten_set_main_loop_arg(
+        [](void* self) {
+            App* app = static_cast<App*>(self);
+            if (!app->frame()) {
+                emscripten_cancel_main_loop();
+                app->demo_.end();
+                app->shutdown();
+                // A page has no process exit code; report it where tests can read it.
+                std::printf("[Exit] code %d\n", app->loop_.exitCode);
             }
-        }
-
-        if (demo) {
-            if (!demoStarted) {
-                std::filesystem::path out(options_.demoPath);
-                if (out.has_parent_path()) {
-                    std::error_code ec;
-                    std::filesystem::create_directories(out.parent_path(), ec);
-                }
-                if (!demo_.begin(options_.demoPath, fbW, fbH)) {
-                    exitCode = 1;
-                    break;
-                }
-                demoStarted = true;
-            }
-            glReadBuffer(GL_BACK);
-            if (!gfx::readFramebufferRgb(fbW, fbH, demoRgb_) ||
-                !demo_.writeFrame(demoRgb_.data(), fbW, fbH)) {
-                exitCode = 1;
-                break;
-            }
-            // Stop after the last encoded frame (tick returns false once frameIndex == totalFrames).
-            if (demo_.frameIndex() >= demo_.totalFrames()) {
-                if (!demo_.end()) exitCode = 1;
-                if (const int rc = printSummary(perfStart, frame, fbW, fbH); rc != 0) exitCode = rc;
-                break;
-            }
-        } else if (timedCapture && frame >= options_.frames) {
-            if (const int rc = printSummary(perfStart, frame, fbW, fbH); rc != 0) exitCode = rc;
-            glReadBuffer(GL_BACK);
-            if (screenshot) {
-                if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) exitCode = 1;
-            }
-            break;
-        }
-        glfwSwapBuffers(window_);
+        },
+        this, 0, true);
+#endif
+    while (!glfwWindowShouldClose(window_) && frame()) {
     }
 
     demo_.end();
     shutdown();
-    return exitCode;
+    return L.exitCode;
+}
+
+bool App::frame() {
+    RunLoop& L = loop_;
+    const bool demo = L.demo;
+    const bool capture = L.capture;
+    const bool timedCapture = L.timedCapture;
+
+    const double now = glfwGetTime();
+    const double realDt = now - L.last;
+    L.last = now;
+    if (capture && L.frame == kPerfWarmupFrames) L.perfStart = now;
+
+    glfwPollEvents();
+    if (!demo && !uiTest_) processInput(static_cast<float>(realDt));
+
+    if (demo) {
+        // Script camera / params / splats before the sim and ripple step so this frame sees them.
+        demoSplats_.clear();
+        demo_.tick(camera_, params_, showUi_, demoSplats_);
+        const Params::Ripples& rp = params_.ripples;
+        for (const glm::vec2& xz : demoSplats_)
+            ripples_->addSplat(xz, rp.mouseSplatRadius, -std::max(rp.mouseSplatDepth, 0.03f));
+        following_ = false;
+    }
+
+    updateWaves();
+    // Collect the previous frame's ripple readback (one frame late), then lanterns + LOD +
+    // fire/smoke, then step the ripple field with this frame's lantern velocities and mouse splats.
+    const bool waitReadback = capture;
+    ripples_->collectReadback(params_.ripples, waitReadback);
+    const glm::vec3 cam = camera_.position();
+    lanterns_.sync(params_, waves_, flow_, ripples_->heights(), static_cast<float>(stats_.simTime),
+                   glm::vec2(cam.x, cam.z));
+    lod_.sync(lanterns_, params_, cam);
+    fire_.sync(particles_, params_);
+    if (timedCapture && options_.waveCheck && L.frame == options_.frames - 1) renderer_->requestWaveCheck();
+    if (timedCapture && options_.flowCheck && L.frame == options_.frames - 1) renderer_->requestFlowCheck();
+    if (!demo && (options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ && L.frame >= kPerfWarmupFrames) {
+        queueAutoSplat();
+        autoSplatDone_ = true;
+    }
+    advanceSimulation(capture ? L.captureDt : std::min(realDt, kMaxFrameDt));
+    ripples_->update(params_.ripples, lanterns_, cam, camera_.forward(), stats_.substeps,
+                    static_cast<float>(kFixedDt));
+    if (timedCapture && options_.rippleCheck && L.frame == options_.frames - 1) {
+        // Force a whole-cell re-center through the same path a camera move uses.
+        rippleCheck_ = ripples_->checkShift(kRippleCheckShift);
+    }
+    if (!demo) updateFollowCamera();
+    updateFrameStats(realDt);
+
+    // In the browser, requestAnimationFrame paces the frames; there is no swap interval to set.
+    if (!gfx::kWebGL && params_.rendering.vsync != vsyncApplied_) {
+        vsyncApplied_ = params_.rendering.vsync;
+        glfwSwapInterval(vsyncApplied_ ? 1 : 0);
+    }
+
+    render();
+    drawUi();
+    if (uiTest_ && uiTest_->finished()) {
+        L.exitCode = uiTest_->exitCode();
+        return false;
+    }
+    if (timedCapture && L.frame >= std::max(kPerfWarmupFrames, kParticleRampFrames)) {
+        const sim::LanternStats& ls = lanterns_.stats();
+        particleRun_.add(particles_.alive(), stats_.fireMs, stats_.smokeMs, stats_.particlePrepareMs,
+                         fire_.stats(), smoke_.stats(), ls.flickerMin, ls.flickerMax);
+    }
+
+    ++L.frame;
+    int fbW = 0, fbH = 0;
+    glfwGetFramebufferSize(window_, &fbW, &fbH);
+    if (screenshotRequested_) {
+        screenshotRequested_ = false;
+        glReadBuffer(GL_BACK);
+        gfx::saveFramebufferPng(gfx::timestampedScreenshotPath(), fbW, fbH);
+    }
+
+    // Motion / series frames: save once each requested sim time is reached.
+    if (L.series && L.seriesNext < L.seriesTimes.size()) {
+        const float simT = static_cast<float>(stats_.simTime);
+        while (L.seriesNext < L.seriesTimes.size() && simT + 1e-4f >= L.seriesTimes[L.seriesNext]) {
+            const std::string path = seriesFramePath(options_.seriesPrefix, L.seriesTimes[L.seriesNext]);
+            glReadBuffer(GL_BACK);
+            if (!gfx::saveFramebufferPng(path, fbW, fbH)) {
+                std::fprintf(stderr, "[Series] failed to save %s\n", path.c_str());
+                L.exitCode = 1;
+            } else {
+                std::printf("[Series] saved %s at sim t = %.3f s\n", path.c_str(), simT);
+            }
+            ++L.seriesNext;
+        }
+    }
+
+    if (demo) {
+        if (!L.demoStarted) {
+            std::filesystem::path out(options_.demoPath);
+            if (out.has_parent_path()) {
+                std::error_code ec;
+                std::filesystem::create_directories(out.parent_path(), ec);
+            }
+            if (!demo_.begin(options_.demoPath, fbW, fbH)) {
+                L.exitCode = 1;
+                return false;
+            }
+            L.demoStarted = true;
+        }
+        glReadBuffer(GL_BACK);
+        if (!gfx::readFramebufferRgb(fbW, fbH, demoRgb_) || !demo_.writeFrame(demoRgb_.data(), fbW, fbH)) {
+            L.exitCode = 1;
+            return false;
+        }
+        // Stop after the last encoded frame (tick returns false once frameIndex == totalFrames).
+        if (demo_.frameIndex() >= demo_.totalFrames()) {
+            if (!demo_.end()) L.exitCode = 1;
+            if (const int rc = printSummary(L.perfStart, L.frame, fbW, fbH); rc != 0) L.exitCode = rc;
+            return false;
+        }
+    } else if (timedCapture && L.frame >= options_.frames) {
+        if (const int rc = printSummary(L.perfStart, L.frame, fbW, fbH); rc != 0) L.exitCode = rc;
+        glReadBuffer(GL_BACK);
+        if (L.screenshot) {
+            if (!gfx::saveFramebufferPng(options_.screenshotPath, fbW, fbH)) L.exitCode = 1;
+        }
+        return false;
+    }
+    if constexpr (!gfx::kWebGL) glfwSwapBuffers(window_); // the browser presents after each frame
+    return true;
 }
 
 int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
@@ -408,8 +442,12 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
                     1000.0 / ms, fbW, fbH);
     }
     const render::RenderStats& rs = renderer_->stats();
-    std::printf("[GPU] reflection %.3f ms, scene %.3f ms, post %.3f ms, ripples %.3f ms, %d draw calls\n",
-                rs.reflectionGpuMs, rs.sceneGpuMs, rs.postGpuMs, ripples_->stats().gpuMs, rs.drawCalls);
+    if (gfx::gpuTimersAvailable()) {
+        std::printf("[GPU] reflection %.3f ms, scene %.3f ms, post %.3f ms, ripples %.3f ms, %d draw calls\n",
+                    rs.reflectionGpuMs, rs.sceneGpuMs, rs.postGpuMs, ripples_->stats().gpuMs, rs.drawCalls);
+    } else {
+        std::printf("[GPU] timings n/a (no timer queries), %d draw calls\n", rs.drawCalls);
+    }
     const Params::Reflection& refl = params_.reflection;
     std::printf("[Reflection] %s; target %dx%d, clip at y = -%.2f m, distortion (%.3f, %.3f), blur (%.1f, %.1f) "
                 "texels, strength %.2f\n",
@@ -763,7 +801,9 @@ void App::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, int /
 
     UiActions a;
     switch (key) {
-    case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
+    case GLFW_KEY_ESCAPE: // a web page has nothing to quit to
+        if constexpr (!gfx::kWebGL) glfwSetWindowShouldClose(window, GLFW_TRUE);
+        break;
     case GLFW_KEY_F1: // also brings the toolbar back after --no-ui
         app->showUi_ = true;
         a.togglePanel = true;

@@ -50,7 +50,8 @@ bool Framebuffer::create(int width, int height, GLenum colorFormat, bool withDep
     if (color_) {
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color_, 0);
     } else {
-        glDrawBuffer(GL_NONE);
+        const GLenum none = GL_NONE; // glDrawBuffers: GL ES 3.0 / WebGL 2 have no glDrawBuffer
+        glDrawBuffers(1, &none);
         glReadBuffer(GL_NONE);
     }
     if (depth_) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth_, 0);

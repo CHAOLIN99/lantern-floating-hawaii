@@ -50,8 +50,8 @@ bool ParticleRenderer::init(gfx::ShaderLibrary& shaders) {
     glBindTexture(GL_TEXTURE_2D, dummyDepth_);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    const float farDepth = 1.0f;
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1, 1, 0, GL_DEPTH_COMPONENT, GL_FLOAT, &farDepth);
+    const GLuint farDepth = 0xFFFFFFFFu; // 1.0 (far); GL ES 3.0 takes DEPTH_COMPONENT24 only as UNSIGNED_INT
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1, 1, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, &farDepth);
     glBindTexture(GL_TEXTURE_2D, 0);
     // Instance attribs are rebound per draw onto the shared quad VAO.
     shader_ = &shaders.create("particle.vert", "particle.frag");

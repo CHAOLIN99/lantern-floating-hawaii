@@ -16,17 +16,23 @@ namespace gfx {
 bool readFramebufferRgb(int width, int height, std::vector<unsigned char>& out) {
     if (width <= 0 || height <= 0) return false;
 
-    const size_t rowBytes = static_cast<size_t>(width) * 3;
-    std::vector<unsigned char> pixels(rowBytes * static_cast<size_t>(height));
+    // RGBA is the one read format GL ES 3.0 / WebGL 2 guarantee for the window; alpha is dropped below.
+    const size_t w = static_cast<size_t>(width);
+    std::vector<unsigned char> pixels(w * 4 * static_cast<size_t>(height));
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
     if (!checkGLError("glReadPixels", __FILE__, __LINE__)) return false;
 
     // GL rows start at the bottom; top-left origin is what PNG and ffmpeg rawvideo expect.
-    out.resize(pixels.size());
+    out.resize(w * 3 * static_cast<size_t>(height));
     for (int y = 0; y < height; ++y) {
-        const unsigned char* src = pixels.data() + static_cast<size_t>(height - 1 - y) * rowBytes;
-        std::copy(src, src + rowBytes, out.data() + static_cast<size_t>(y) * rowBytes);
+        const unsigned char* src = pixels.data() + static_cast<size_t>(height - 1 - y) * w * 4;
+        unsigned char* dst = out.data() + static_cast<size_t>(y) * w * 3;
+        for (size_t x = 0; x < w; ++x) {
+            dst[x * 3 + 0] = src[x * 4 + 0];
+            dst[x * 3 + 1] = src[x * 4 + 1];
+            dst[x * 3 + 2] = src[x * 4 + 2];
+        }
     }
     return true;
 }

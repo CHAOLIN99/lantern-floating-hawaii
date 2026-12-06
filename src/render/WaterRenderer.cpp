@@ -1,6 +1,7 @@
 #include "render/WaterRenderer.h"
 
 #include "gfx/GLCheck.h"
+#include "gfx/GLPlatform.h"
 #include "gfx/Mesh.h"
 #include "gfx/Shader.h"
 #include "render/LightManager.h"
@@ -212,7 +213,7 @@ void WaterRenderer::bakeDetailNormals() {
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
     // Layer coordinate is discrete; clamp so blend stays within the array.
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-    if (GLAD_GL_EXT_texture_filter_anisotropic) {
+    if (gfx::anisotropicFilteringAvailable()) {
         GLfloat maxAniso = 1.0f;
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maxAniso);
         glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(maxAniso, 8.0f));
@@ -333,7 +334,7 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
 
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
-    if (r.wireframeWater) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    if (r.wireframeWater) gfx::setPolygonMode(GL_LINE);
     shader_->use();
     shader_->set("uViewProj", ctx.viewProj);
     const glm::vec2 center = gridCenter(ctx);
@@ -383,7 +384,7 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
-    if (r.wireframeWater) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    if (r.wireframeWater) gfx::setPolygonMode(GL_FILL);
     return 1;
 }
 

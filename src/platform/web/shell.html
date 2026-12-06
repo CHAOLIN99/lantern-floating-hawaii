@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lanterns (WebAssembly test page)</title>
+<style>
+  body { margin: 0; background: #000; color: #ddd; font: 14px system-ui, sans-serif; }
+  canvas { display: block; }
+  #status { padding: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!-- Development page for the WebAssembly renderer. Command-line options go in the URL, for example
+     lanterns.html?args=--camera%20reference%20--no-ui. Load errors and the app's stderr are shown
+     below the canvas instead of being hidden. -->
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="status" role="status">Loading…</div>
+<script>
+  const statusEl = document.getElementById('status');
+  const argText = new URLSearchParams(location.search).get('args') || '';
+  // The app's stdout and stderr, also kept here so tests can read them after the console fills up.
+  window.lanternsLog = [];
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    arguments: argText.split(/\s+/).filter(Boolean),
+    print: (text) => { lanternsLog.push(text); console.log(text); },
+    printErr: (text) => { lanternsLog.push(text); console.error(text); statusEl.textContent += '\n' + text; },
+    setStatus: (text) => { if (text) statusEl.textContent = text; },
+    onRuntimeInitialized: () => { statusEl.textContent = 'Running ' + (argText || '(no options)'); },
+    onAbort: (what) => { statusEl.textContent += '\nAborted: ' + what; },
+  };
+  document.getElementById('canvas').addEventListener('webglcontextlost', (e) => {
+    statusEl.textContent += '\nWebGL context lost; reload the page.';
+    e.preventDefault();
+  });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
