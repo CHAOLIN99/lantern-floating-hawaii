@@ -29,7 +29,12 @@ interface EmscriptenModule {
   _lanterns_pause?: () => void;
   _lanterns_resume?: () => void;
   _lanterns_set_ui_top_inset?: (points: number) => void;
+  // Standard Emscripten; exported for the settings calls (EXPORTED_RUNTIME_METHODS in CMakeLists.txt).
+  ccall?: (name: string, returnType: 'string' | 'number', argTypes: CallArgType[], args: CallArg[]) => unknown;
 }
+
+type CallArgType = 'string' | 'number';
+type CallArg = string | number;
 
 declare global {
   interface Window {
@@ -92,8 +97,10 @@ export function startRenderer(canvas: HTMLCanvasElement): void {
 
   // Keystrokes aimed at the rest of the site must not reach the renderer, which listens on the whole
   // document. This listener is added before the renderer's, so it runs first. (The GLFW port also
-  // listens for copy/cut/paste on the document; the site has no text fields yet, so those are not
-  // filtered.)
+  // listens for copy/cut/paste on the document. Its onPaste, in emscripten's cache at
+  // ports/contrib.glfw3/src/js/lib_emscripten_glfw3.js, only calls preventDefault when no other
+  // element has focus. It leaves them alone while another element, such as a settings field, has
+  // the focus, and only hands their text to its own clipboard.)
   document.addEventListener('keydown', (e) => {
     if (e.target !== canvas) e.stopImmediatePropagation();
   });
@@ -107,7 +114,8 @@ export function startRenderer(canvas: HTMLCanvasElement): void {
   const base = `${import.meta.env.BASE_URL}renderer/`;
   module = {
     canvas,
-    arguments: ['--canvas-container', `#${STAGE_ID}`],
+    // The page's own control panel replaces the ImGui one, which F1 still shows.
+    arguments: ['--canvas-container', `#${STAGE_ID}`, '--no-ui'],
     locateFile: (path) => base + path,
     print: (text) => remember(text),
     printErr: (text) => {
@@ -175,4 +183,25 @@ export function resumeRenderer(): void {
   if (state.kind !== 'paused' || !module?._lanterns_resume) return;
   module._lanterns_resume();
   setState({ kind: 'running' });
+}
+
+// Whether the settings calls can be made: the renderer has started its main loop and not stopped.
+export function rendererAcceptsCalls(): boolean {
+  return state.kind === 'running' || state.kind === 'paused';
+}
+
+// Calls an exported C function (src/platform/PageHooks.h) and checks the type of its answer.
+export function callRenderer(name: string, returnType: 'string', argTypes: CallArgType[], args: CallArg[]): string;
+export function callRenderer(name: string, returnType: 'number', argTypes: CallArgType[], args: CallArg[]): number;
+export function callRenderer(
+  name: string,
+  returnType: 'string' | 'number',
+  argTypes: CallArgType[],
+  args: CallArg[],
+): string | number {
+  if (!rendererAcceptsCalls() || !module?.ccall) throw new Error(`${name}: the renderer is not running`);
+  const result = module.ccall(name, returnType, argTypes, args);
+  if (typeof result === 'string' && returnType === 'string') return result;
+  if (typeof result === 'number' && returnType === 'number') return result;
+  throw new Error(`${name} returned ${typeof result}, not ${returnType}`);
 }

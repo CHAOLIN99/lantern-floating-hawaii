@@ -112,7 +112,7 @@ kbd {
   min-height: 0;
 }
 
-/* Live render: the canvas takes the space, the notes sit beside it (below it on narrow screens).
+/* Live render: the canvas takes the space, the settings sit beside it (below it on narrow screens).
    The header floats over the top of the scene and fades out, so the scene seems to continue under
    it; clicks and drags on its empty parts reach the scene. */
 .layout-live {
@@ -151,7 +151,7 @@ kbd {
 
 .layout-live .site-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 16rem;
+  grid-template-columns: minmax(0, 1fr) 22rem;
   background: var(--palette-blue-deep);
 }
 
@@ -211,17 +211,195 @@ kbd {
   cursor: pointer;
 }
 
-.live-notes {
+.live-panel {
   overflow: auto;
   margin-top: var(--header-height, 0px);
-  padding: 1rem;
+  padding: 0.75rem 1rem 1rem;
   background: var(--palette-cream);
   border-left: 4px solid var(--palette-mist);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+}
+
+.live-panel button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--palette-blue);
+  border-radius: 4px;
+  background: var(--palette-cream);
+  color: var(--palette-blue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.live-panel button:hover {
+  background: var(--palette-mist);
+}
+
+.live-panel button[aria-pressed='true'] {
+  background: var(--palette-blue);
+  color: var(--palette-cream);
+}
+
+.live-panel button.quiet {
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.live-panel input[type='number'] {
+  width: 100%;
+  min-width: 0;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--palette-sky);
+  border-radius: 3px;
+  background: var(--palette-cream);
+  color: var(--palette-blue);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-panel input[aria-invalid='true'] {
+  border: 2px solid var(--palette-blue);
+  border-style: dashed;
+}
+
+.live-panel input[type='range'],
+.live-panel input[type='checkbox'] {
+  accent-color: var(--palette-blue);
+}
+
+.panel-message,
+.panel-error {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--palette-blue);
+}
+
+.panel-message h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.row-label {
+  width: 3.5rem;
+  font-weight: 600;
+}
+
+.tab-row {
+  margin: 0.75rem 0 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--palette-mist);
+}
+
+.param-section {
+  border-bottom: 1px solid var(--palette-mist);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.live-panel .section-header h3 button {
+  padding: 0.4rem 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.section-body {
+  padding-bottom: 0.5rem;
+}
+
+.section-body h4 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Number row: label and reading on one line, slider and exact field below. */
+.param-number {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: 0 0.5rem;
+  align-items: center;
+  margin: 0.3rem 0;
+}
+
+.param-number output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.param-number input[type='range'] {
+  width: 100%;
+  margin: 0;
+}
+
+.param-number .exact:only-of-type {
+  grid-column: 2;
+}
+
+.field-problem {
+  grid-column: 1 / -1;
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+}
+
+.param-bool {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.3rem 0;
+}
+
+.param-color {
+  display: grid;
+  grid-template-columns: 1.5rem repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+  align-items: center;
+  margin: 0.3rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.param-color legend {
+  padding: 0;
+  margin-bottom: 0.15rem;
+}
+
+/* The swatch shows a scene color, not a site color. */
+.swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--palette-blue);
+  border-radius: 3px;
+}
+
+.live-notes {
+  margin-top: 1rem;
+}
+
+.live-notes summary {
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .live-notes p {
-  margin-top: 0;
+  margin: 0.5rem 0;
 }
 
 .live-notes dl {
@@ -249,8 +427,10 @@ kbd {
     grid-template-rows: 70dvh auto;
   }
 
-  .live-notes {
+  .live-panel {
     margin-top: 0;
+    border-left: 0;
+    border-top: 4px solid var(--palette-mist);
   }
 
   .page-hint {

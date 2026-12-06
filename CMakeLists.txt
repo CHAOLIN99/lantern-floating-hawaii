@@ -120,6 +120,7 @@ add_executable(lanterns
     src/sim/SpatialHash.cpp
     src/sim/WaveModel.cpp
     src/ui/DebugUI.cpp
+    src/ui/ParamSchema.cpp
     src/ui/UiTest.cpp)
 
 target_include_directories(lanterns PRIVATE src)
@@ -139,8 +140,9 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=1
         "--preload-file=${CMAKE_SOURCE_DIR}/shaders@/shaders"
         "--preload-file=${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf@/fonts/Roboto-Medium.ttf"
-        # FS lets a test page read files the app wrote (e.g. a --screenshot PNG) back out.
-        -sEXPORTED_RUNTIME_METHODS=FS
+        # FS lets a test page read files the app wrote (e.g. a --screenshot PNG) back out; ccall
+        # passes strings to and from the settings calls (src/platform/PageHooks.h).
+        -sEXPORTED_RUNTIME_METHODS=FS,ccall
         "--shell-file=${CMAKE_SOURCE_DIR}/src/platform/web/shell.html")
     set_target_properties(lanterns PROPERTIES SUFFIX ".html" LINK_DEPENDS "${CMAKE_SOURCE_DIR}/src/platform/web/shell.html")
 else()
@@ -178,6 +180,12 @@ add_test(NAME flow_check
 add_test(NAME ripple_check
     COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_ripple.png ${LANTERNS_TEST_ARGS}
             --frames 300 --camera reference --splat --ripple-check)
+# The parameter schema shared by the ImGui panel and the web page (no GPU needed).
+add_executable(param_schema_test tests/ParamSchemaTest.cpp src/ui/ParamSchema.cpp)
+target_include_directories(param_schema_test PRIVATE src)
+target_link_libraries(param_schema_test PRIVATE glad glm::glm)
+target_compile_options(param_schema_test PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME param_schema COMMAND param_schema_test)
 # Clicks, drags and types into every panel control and fails if one changes nothing.
 add_test(NAME ui_controls COMMAND lanterns --ui-test --window 960x600 --camera lantern)
 # Invalid command lines must be rejected with a message instead of being clamped or ignored.

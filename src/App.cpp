@@ -89,6 +89,7 @@ bool App::init() {
         return false;
     }
     platform::letTabLeaveCanvas();
+    platform::attachPageControls(params_, camera_);
     glfwMakeContextCurrent(window_);
     if (!gladLoadGL(glfwGetProcAddress)) {
         std::fprintf(stderr, "Failed to load OpenGL functions\n");
@@ -173,6 +174,7 @@ bool App::init() {
 }
 
 void App::shutdown() {
+    platform::detachPageControls(); // the page must not keep pointers into this App
     uiTest_.reset(); // stops its worker before the ImGui context goes
     renderer_.reset();
     ripples_.reset();
@@ -781,6 +783,7 @@ void App::drawUi() {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     handleUiActions(actions);
+    handleUiActions(platform::takePageActions());
 }
 
 void App::handleUiActions(const UiActions& a) {

@@ -1693,3 +1693,70 @@ images look the same. In the browser, `--ripple-check`, `--wave-check` and `--fl
 - The deploy itself (Pages is not enabled yet), other browsers, a real phone, and the unsupported
   state (no browser without WebGL 2 was available). On a narrow screen the renderer's own ImGui
   toolbar is wider than the canvas.
+
+## Web port — Step 3: the parameter schema and the page's settings panel (2026-12-06)
+
+### What changed
+- `src/ui/ParamSchema.*`: one table of every panel setting (287 entries): id (its `Params` path),
+  section, group, label, kind, range, display format, logarithmic flag, and whether the web page shows
+  it. Each row's field accessor only compiles if the field has the row's C++ type. The table was
+  generated once from the ImGui calls in `DebugUI.cpp`, so labels, ranges and formats are the ones the
+  panel already had. The four desktop-only views (wave markers, reflection and ripple texture
+  previews, vsync) stay out of the web schema.
+- `DebugUI.cpp` now draws its controls from the table: `edit(field)` looks up the field's entry by
+  its address and draws the slider, checkbox, color or seed field it describes. The cross-field rules
+  (life max ≥ life min and so on) moved to `ui::keep*Ordered`, which both panels apply.
+- Web bridge (`src/platform/PageHooks.*`, no-ops on desktop): `lanterns_get_schema`,
+  `lanterns_get_values`, `lanterns_set_number`, `lanterns_set_color`, `lanterns_reset_section`,
+  `lanterns_action` (camera presets, camera mode, respawn). Writes are checked against the table and
+  refused (status code plus a stderr message) when the id is unknown, the kind is wrong, or the value
+  is not finite, outside the range, or fractional for an integer. A value that would break an
+  ordering rule is accepted and the dependent field follows the rule (see Decisions).
+  `EXPORTED_RUNTIME_METHODS` gains `ccall` for the string arguments.
+- Site: `web/src/renderer/params.ts` checks the schema and values JSON at runtime (version, kinds,
+  ranges, finite numbers) and checks each value again before sending it; `ControlPanel.tsx` builds
+  the panel from the schema: the toolbar's camera presets, mode, pause, respawn and view switches,
+  then tabs and sections in the ImGui order, each number with a slider (logarithmic where ImGui's is)
+  and an exact-value field, colors as linear RGB fields, a Reset per section. It re-reads the values
+  4 times a second while the renderer runs, so keyboard and mouse changes in the scene show. The site
+  starts the renderer with `--no-ui`; F1 still shows the ImGui panel.
+- `tests/ParamSchemaTest.cpp` (ctest `param_schema`, no GPU): unique ids, lookups by id and address,
+  every default inside its range, refused writes (NaN, ±infinity, out of range, fractions, negative
+  colors, wrong kind, unknown id) leave the value alone, reset, and the JSON.
+
+### Decisions
+- A value that would break one of the six ordering rules (`fire.lifeMax`, `fire.upSpeedMax`,
+  `fire.stop2`, `smoke.lifeMax`, `smoke.size1`, `flicker.gustIntervalMax`) is accepted and the
+  dependent field follows the rule, as in the ImGui panel; read the values back to see the result.
+  `resetSection` restores the section's parameters listed in the table; Params fields with no table
+  row (camera presets, near/far, and so on) are not edited by either panel.
+- One table instead of a separate JSON file: C++ is the source of truth, the JSON is generated from
+  it at runtime, so the two panels cannot drift.
+- Fixed while building the test: "Mesh edge fade start" had a slider range of 0.5–0.99, but its default
+  is 0.38 and `water.frag` clamps it to 0.35–0.99. The range is now 0.35–0.99, the shader's clamp.
+  This changes only the slider; the default and the render are unchanged.
+- Groups with a heading are labelled groups (`role="group"`), because one section can hold two fields
+  with the same label (Waves has "Fade start" for the spectrum and for the detail normals).
+- The page panel leaves out the readouts (frame time, counts, the flicker plot) and the CPU-vs-GPU
+  checks; they stay in the ImGui panel (F1).
+
+### Verified
+- Native: build, 13/13 ctests (including `ui_controls`, which clicks every ImGui control by label,
+  and `param_schema`); renders md5-identical to master for the `lantern`, `reference`, `high` and
+  flow-arrows/trails views at 640×360; with the UI on, only the frame-rate counter differs.
+- Browser (Chrome in the Claude desktop browser pane, Apple M4, site served from a subpath):
+  - Bridge calls from the test page: valid writes land in C++; NaN, out-of-range, fractional ints,
+    negative colors, wrong kind, unknown ids and unknown actions are refused with their codes.
+  - A scripted sweep of the whole panel: all 283 web controls reach C++ through their exact-value
+    field (the 6 values tied by an ordering rule follow it), each out-of-range entry is refused with
+    a message and changes nothing, 238 sliders change their value and stay in range, and every
+    section's Reset restores its defaults.
+  - Real mouse and keyboard: typing a value and pressing Tab commits it; dragging the Sun height
+    slider moves the sun; arrow keys on a focused slider step it without changing pages; Space there
+    does not pause the scene; the Wireframe and Reference buttons change the picture.
+  - Layout at 1400 px (panel beside the scene) and 375 px (panel below, no horizontal overflow).
+
+### Not checked
+- Other browsers, a real phone or touch input, a screen reader, and the deployed site.
+- The color fields were checked through the red component only (the bridge call is the same for all
+  three).

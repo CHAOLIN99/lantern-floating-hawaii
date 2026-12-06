@@ -18,6 +18,32 @@ and canvas frame; the rendered scene keeps its own colors.
 
 @docs/web-port-rules.md
 
+## Who does what: Claude plans, Cursor executes (binding)
+
+To save Claude tokens, Claude only **plans, reviews and suggests**. Every time, Claude hands writing
+code, building, running the app and testing to the Cursor agent (`cursor-agent`, installed at
+`~/.local/bin/cursor-agent`).
+
+- **Claude does:** read the code and docs, plan the change, write the brief for Cursor, review what
+  Cursor did (`git diff`, its report, the screenshots and logs it saved), and suggest fixes or next
+  steps. It may run read-only commands (`git status`, `git diff`, `git log`, `ls`, `grep`, reading
+  files) to do that.
+- **Claude does not:** edit source, shaders, web code or build files; build (`cmake`, `npm`, `emcc`);
+  run the app, ctest, renders, md5 comparisons or browser checks. Those all go to Cursor, including
+  the fixes from Claude's own review. Docs and these instruction files are the exception: Claude may
+  edit `CLAUDE.md`, `NOTES.md` and `README.md` text directly when asked.
+- **How to delegate:** run Cursor non-interactively in the same worktree, in the background, with a
+  complete brief:
+  `cursor-agent --print --trust --workspace <worktree> "<brief>"`.
+  The brief says what to change, which files, the rules to follow (tell it to read this file and
+  [docs/web-port-rules.md](docs/web-port-rules.md) first), which checks to run (see "Verifying a
+  change"), and what to report back: commands run with their results, and paths to any screenshots.
+  Never pass `--force`/`--yolo`.
+- **Review before reporting:** Cursor's report is not proof. Claude reads the diff and the saved
+  evidence before telling the user anything passed, and says plainly which checks Cursor ran and which
+  it did not.
+- Commits, pushes, PRs and merges still follow the Git rules below and need the user's go-ahead.
+
 ## How we work
 
 - **Everything is procedural.** Detail comes from geometry built in C++ and from shader math and noise,
