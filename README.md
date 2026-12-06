@@ -157,6 +157,29 @@ request, and on a push to `master` publishes `web/dist` to GitHub Pages (Pages m
 `web/src/styles.css`, plus one deep shade mixed from the palette blue for the header and canvas
 frame; the scene keeps its own colors.
 
+#### Journey captures
+
+`scripts/capture-journey.sh` reads the chapter list in `web/src/content/journey.json` and, for each
+commit named there, builds that commit from `git archive` in its own directory outside this repo.
+It renders that commit's own binary: the `reference` camera always, and `lantern` and `high` only
+when that commit's usage accepts them. The flags are `--window 1280x720 --frames 240 --screenshot`,
+plus `--no-ui` when the commit's usage lists it. Lantern count and seed are left at the commit's
+defaults.
+
+```sh
+bash scripts/capture-journey.sh
+JOURNEY_WORK=/path/to/work bash scripts/capture-journey.sh   # optional work directory
+bash scripts/capture-journey.sh --only ed614cf               # optional, one commit
+```
+
+The default work directory is `/private/tmp/claude-501/s/124062243149/scratchpad/journey-work`.
+PNG originals stay there and are not committed. On this Retina machine a 1280×720 window is a
+2560×1440 framebuffer, and that is the PNG. The site copies are WebP (`cwebp -q 85 -resize 1280 720`)
+at `web/public/journey/<shorthash>-<view>.webp`, plus `web/public/journey/captures.json`. Those WebP
+files and `captures.json` are part of the site.
+
+Rendering opens a window and needs the GPU, so this cannot run in CI.
+
 ## Test
 
 ```sh
@@ -299,6 +322,7 @@ src/platform/web/    web build only: GLAD stand-in header, test page shell
 shaders/             GLSL 410 core; common/ holds shared includes
 web/                 static React + TypeScript site (live render, journey, references)
 tests/               checks that need no GPU (parameter schema)
+scripts/capture-journey.sh   build historical commits and write the journey stills
 docs/report.md       final report
 docs/demo.mp4        75 s demo video
 docs/screenshots/    milestone screenshots

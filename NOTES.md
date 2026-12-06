@@ -1761,6 +1761,66 @@ images look the same. In the browser, `--ripple-check`, `--wave-check` and `--fl
 - The color fields were checked through the red component only (the bridge call is the same for all
   three).
 
+## Web port — Step 4: the journey page (2026-12-06)
+
+### What changed
+- `web/src/content/journey.json` is the chapter list (13 chapters). `scripts/capture-journey.sh`
+  reads it, builds each named commit from `git archive` outside the repo, and renders that commit's
+  binary. `reference` is always rendered; `lantern` and `high` only when that binary's usage lists
+  them. `--no-ui` is passed only when the usage lists it. Lantern count and seed stay at the
+  commit's defaults.
+- PNG originals stay in the work directory. The site copies are 36 WebP files and
+  `web/public/journey/captures.json` (schema version 1). The Journey page loads the chapter list
+  and that file, and a before/after slider clips the after image.
+- `README.md` says how to run the capture and that it cannot run in CI.
+
+### Decisions
+- M0 (`6386584`) has an ImGui panel (`showUi_` starts true, F1 toggles it, and the screenshot is
+  taken after `drawUi`) and its usage has no `--no-ui`. The claim that M0 has no UI to hide does
+  not match that source. The capture records `no --no-ui in this commit's usage`, and the page says
+  when the before and after flags differ. Later commits do pass `--no-ui`.
+- The slider only pairs a view when both commits rendered it. M1–M3 compare `reference` only. M4's
+  after commit has `high`, and M5's after commit has `lantern`, but the earlier side does not, so
+  those views are captured and not offered as a pair.
+- Chapter text is paraphrased from the listed NOTES headings or commit messages. The lantern-detail
+  span (`d67ef71`..`44b4aed`) also contains commits that are not text sources, including dropping
+  the paper glyphs. The chapter text does not describe that. The close-ups show glyphs on the
+  before lantern and the cord and flowers on the after lantern.
+- The chapter date is the after commit's author date. M4's NOTES heading says 2026-11-12; the
+  commit `c54931a` is dated 2026-11-13, and that is the date on the page.
+- `web/node_modules` was not present. `npm ci` installed the existing lockfile. `package.json` and
+  the lockfile were not changed, and no package was added.
+
+### Verified
+- `bash -n scripts/capture-journey.sh` exited 0. `shellcheck` is not installed.
+- Full capture, exit 0 (about 10 min): 15 commits built and 36 renders. Each WebP decoded and was
+  1280×720. Each PNG was 2560×1440. `captures.json` lists 36 captures.
+- Second run, exit 0 (about 5 min): all 15 builds printed `REUSE`, and no commit was built again.
+  35 of 36 PNG md5s matched the first run. `6386584` `reference` did not
+  (`36e2dbff52e1a88a631a75ea111a9957` then `3e8a3d8627101e8bb63223175c74bf05`). That frame includes
+  the ImGui FPS readout and frame-time graph. The published file is the second run.
+- No chapter's before and after were md5-identical on every shared view. `far-water-ring` matches
+  on `high` and `lantern`, and differs on `reference`. `297e528` and `436c092` match on all three
+  views; they are not a chapter pair (M9 is deliverables, and `436c092` is the before side of
+  fire-polish).
+- `npx tsc -b --noEmit` in `web/` exited 0 after `npm ci` (the `tsconfig.tsbuildinfo` it wrote was
+  deleted). `npm run build` exited 0. `dist/journey` is 2.8M, 37 files. The page's parser accepts
+  the chapter list (13) and `captures.json` (36).
+- `git diff --stat HEAD -- src shaders CMakeLists.txt` is empty. The same diff against `master` is
+  not: this branch's merge-base with master is `0da7622` (step 2), and master has since added the
+  parameter-schema work. Those files were not edited here.
+- Opened six WebPs: M0's grid and panel, M1's sunset and flat water, a fire-polish lantern close-up,
+  the troughs-fix lantern close-up, the lantern-detail close-up, and the latest reference view.
+  One WebP was probed again at 1280×720 and decoded with ffmpeg.
+
+### Not checked
+- No browser tool was available, so the page was not opened. Not checked: images loading in the
+  page, the slider with a pointer or arrow keys, the Before/After buttons, arrow keys staying on
+  the slider instead of changing pages, the console, or a 375 px layout. The site's arrow-key
+  handler already returns when the event target is an input; that was read, not tried in a browser.
+- Motion, other cameras, flow arrows, and a native rebuild or ctest of this tree. Only stills at
+  frame 240. Only this Mac's GPU.
+
 ## Web port — Step 5: the references page (2026-12-06)
 
 ### What changed
