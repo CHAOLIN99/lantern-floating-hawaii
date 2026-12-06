@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
 import {
   STAGE_ID,
   getState,
@@ -17,8 +18,22 @@ export function RendererStage({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (active && canvasRef.current) startRenderer(canvasRef.current);
-    if (active) resumeRenderer();
+    // A hidden tab must not keep the loop running. Resume only when this page is showing
+    // and the tab is visible; the listener below handles the change after mount.
+    if (active && document.visibilityState === 'visible') resumeRenderer();
     else pauseRenderer();
+  }, [active]);
+
+  useEffect(() => {
+    // One listener for the stage. Cleanup removes it, including Strict Mode's replay,
+    // so listeners do not stack. Resume only while the live page is active: hiding the
+    // tab on another page and showing it again must not start the loop.
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') pauseRenderer();
+      else if (active) resumeRenderer();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [active]);
 
   return (
@@ -40,6 +55,26 @@ export function RendererStage({ active }: { active: boolean }) {
   );
 }
 
+// Desktop capture, shown only when the live renderer cannot draw. It is not the live render.
+// 228c95a is the newest journey capture (web/public/journey/captures.json): reference, frame 240.
+function FallbackStill() {
+  return (
+    <figure className="stage-fallback">
+      <img
+        src={`${import.meta.env.BASE_URL}journey/228c95a-reference.webp`}
+        alt="Still of lanterns floating on the ocean at sunset, the sun on the horizon and an island silhouette to the right. Desktop build, reference camera."
+        width={1280}
+        height={720}
+        decoding="async"
+      />
+      <figcaption>
+        A still rendered by the desktop build at commit 228c95a (2026-12-02), reference camera, frame 240.{' '}
+        <Link to="/journey">See how the scene was built</Link>
+      </figcaption>
+    </figure>
+  );
+}
+
 function StatusOverlay({ state }: { state: RendererState }) {
   switch (state.kind) {
     case 'idle':
@@ -57,6 +92,7 @@ function StatusOverlay({ state }: { state: RendererState }) {
         <div className="stage-status" role="alert">
           <h2>The live render cannot run here</h2>
           <p>{state.reason}</p>
+          <FallbackStill />
         </div>
       );
     case 'context-lost':
@@ -67,6 +103,7 @@ function StatusOverlay({ state }: { state: RendererState }) {
           <button type="button" onClick={() => window.location.reload()}>
             Reload the page
           </button>
+          <FallbackStill />
         </div>
       );
     case 'error':
@@ -81,6 +118,7 @@ function StatusOverlay({ state }: { state: RendererState }) {
               <pre>{state.log.slice(-12).join('\n')}</pre>
             </>
           )}
+          <FallbackStill />
         </div>
       );
   }
