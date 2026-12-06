@@ -1,0 +1,300 @@
+[
+  {
+    "id": "m1-sky-water",
+    "title": "Sky, shoreline and the HDR pipeline",
+    "date": "2026-11-12",
+    "before": "6386584",
+    "after": "ed614cf",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M1 — Sky, shoreline, flat water, HDR pipeline (2026-11-12)"
+      }
+    ],
+    "problem": "Add a sky, a shoreline, flat water, and an HDR pipeline.",
+    "changes": [
+      "The passes render into an RGBA16F scene framebuffer, then bloom and ACES tone mapping.",
+      "The sky has a horizon gradient, a sun disc with halo and glow, and a cloud band that drifts with sim time.",
+      "The shoreline is a ridge on the right of the reference view, with 150 flickering point-sprite city lights.",
+      "Flat water blends a deep color with the mirrored sky and fades into the horizon.",
+      "--no-ui hides the ImGui panel for screenshots."
+    ],
+    "result": "The reference shot shows the sunset sky, the shoreline and city lights, and flat water, with bloom on the sun and the lights."
+  },
+  {
+    "id": "m2-gerstner",
+    "title": "Gerstner ocean",
+    "date": "2026-11-12",
+    "before": "ed614cf",
+    "after": "ca20ed8",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M2 — Gerstner ocean (2026-11-12)"
+      }
+    ],
+    "problem": "M1 left a flat bright mirror in the band of water just below the horizon.",
+    "changes": [
+      "The same Gerstner sum runs on the CPU and in the water shader, with one shared parameter block.",
+      "The mesh is a snapped inner patch plus outer rings, so the grid does not swim as the camera moves.",
+      "Each wave's height fades with distance. Shading uses per-pixel normals, Fresnel, and a sun specular.",
+      "A debug check compares CPU samples, the GPU wave function, and the rendered mesh."
+    ],
+    "result": "Gerstner normals break the mirror band into streaks, and the reference shot shows soft swells with a sun glitter path."
+  },
+  {
+    "id": "m3-lanterns",
+    "title": "Lanterns float",
+    "date": "2026-11-12",
+    "before": "ca20ed8",
+    "after": "0a6c0e5",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M3 — Lanterns float, no fire yet (2026-11-12)"
+      }
+    ],
+    "problem": "Add floating lanterns, with no fire yet. The glow is constant.",
+    "changes": [
+      "Buoyancy samples the four corners of each float on the wave function and holds the lantern to the surface. Tilt follows those corners.",
+      "Lanterns drift on a constant current plus a small wander. A spatial hash pushes overlapping lanterns apart.",
+      "One instanced mesh draws the float, the frame, and the paper. The paper tint runs from cream to orange.",
+      "Lanterns fade out and respawn when they leave the play area or reach the end of their life."
+    ],
+    "result": "They bob and tilt with the waves, drift toward the horizon, and do not overlap."
+  },
+  {
+    "id": "m4-flow",
+    "title": "Flow field",
+    "date": "2026-11-13",
+    "before": "0a6c0e5",
+    "after": "c54931a",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M4 — Flow field (2026-11-12)"
+      }
+    ],
+    "problem": "Add a flow field of drift, a curl-noise swirl, and Stokes drift from the waves, plus yaw driven by vorticity.",
+    "changes": [
+      "The CPU and the shader evaluate the same noise, so the current matches on both sides.",
+      "Lantern drift samples the current at each lantern. Yaw rate relaxes toward the local vorticity.",
+      "A high camera looks down on the eddies. Arrows and trails can be drawn, and a check compares 256 points."
+    ],
+    "result": "New lanterns spawn with the local flow velocity and spin, so a fade-in does not jerk."
+  },
+  {
+    "id": "m5-fire",
+    "title": "Fire particles",
+    "date": "2026-11-13",
+    "before": "c54931a",
+    "after": "b25b2ea",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M5 — Fire particles (2026-11-13)"
+      }
+    ],
+    "problem": "Add candle flames as particles, and flicker that drives the flame and the paper glow.",
+    "changes": [
+      "Particles live in lantern-local space, so the flame follows the bob, tilt, drift, and spin. Buoyancy stays upright in the world.",
+      "A particle is removed if it leaves the inside of the frame, or if its lantern respawns.",
+      "The paper draws in two passes, with the fire between them, so the flame shows through the near side.",
+      "--camera lantern follows one lantern up close."
+    ],
+    "result": "The follow camera is for checking the flame up close and that it stays with the lantern."
+  },
+  {
+    "id": "m6-reflections",
+    "title": "Reflections and lantern lighting",
+    "date": "2026-11-13",
+    "before": "b25b2ea",
+    "after": "749d586",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M6 — Reflections and lantern lighting (2026-11-13)"
+      }
+    ],
+    "problem": "Add a reflection of the objects on the water, and lights from the nearest lanterns.",
+    "changes": [
+      "A half-resolution pass mirrors the camera and draws the shoreline, lanterns, and city lights, then blurs that image.",
+      "The water stretches the reflection along the view, so a lantern breaks into vertical bands. The sky reflection stays the analytic one from the wave normals.",
+      "The 16 nearest lit lanterns become point lights. Their weight fades out as they enter or leave the set.",
+      "On the water, each nearby light adds a short glitter column."
+    ],
+    "result": "Lantern reflections are broken vertical streaks, and nearby lanterns glitter on the water under them."
+  },
+  {
+    "id": "m7-ripples",
+    "title": "Ripple simulation",
+    "date": "2026-11-13",
+    "before": "749d586",
+    "after": "dc1d7ae",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M7 — Ripple simulation (2026-11-13)"
+      }
+    ],
+    "problem": "Ripple code was already written, but it was not in the build or the frame loop.",
+    "changes": [
+      "A 512 by 512 wave-equation field covers 64 m by 64 m. Lanterns and a click, or --splat, drop ripples into it.",
+      "The field recenters on the camera by whole texels. A disc that follows the camera keeps that jump from changing the surface you see.",
+      "The water mesh adds the ripple height, and lantern buoyancy reads a copy of those heights."
+    ],
+    "result": "A splat makes rings that spread and fade, and bobbing lanterns leave wakes."
+  },
+  {
+    "id": "m8-smoke-lod",
+    "title": "Smoke, LOD, polish",
+    "date": "2026-11-13",
+    "before": "dc1d7ae",
+    "after": "297e528",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## M8 — Smoke, LOD, polish (2026-11-13)"
+      }
+    ],
+    "problem": "Keep full fire on near and mid lanterns, add smoke on the near tier, and draw a glow for the far tier.",
+    "changes": [
+      "Tier weights blend over 0.5 s, so a lantern does not pop when its distance changes.",
+      "Near lanterns emit smoke from the top opening. The wisps are faint, and from the reference shot they are mostly atmospheric.",
+      "Mid lanterns spawn flames more slowly, with larger sprites. Far lanterns get an additive glow disc at the candle, including in the reflection."
+    ],
+    "result": "A 10 s frame at the default tiers has about 1,500 fire particles and about 190 smoke particles, against about 5,000 fire particles when every lantern burned."
+  },
+  {
+    "id": "fire-polish",
+    "title": "Visible candle flames",
+    "date": "2026-11-13",
+    "before": "436c092",
+    "after": "7a1e707",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## Fire polish — visible candle flames (2026-11-13)"
+      }
+    ],
+    "problem": "Near-tier flames in close-ups read as a tiny white dot behind opaque paper.",
+    "changes": [
+      "The flame is a larger teardrop, and the sprite grows up from the wick so the float does not clip its base.",
+      "Soft fade against the scene depth is off for fire, because the candle was eating the base. Smoke still uses it.",
+      "The near paper is more transparent by the flame, and a dark wax candle sits on the float.",
+      "The follow camera moves in from 1.4 m to 0.95 m."
+    ],
+    "result": "The flame is readable up close, and the wave and ripple checks still pass."
+  },
+  {
+    "id": "ocean-realism",
+    "title": "Ocean realism",
+    "date": "2026-11-13",
+    "before": "7a1e707",
+    "after": "90ce7f7",
+    "sources": [
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — Step 1: rough water reflections (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — Step 2: more random waves + detail normals (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — Step 3: ocean reaches the horizon (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — Step 4: lighting details that sell \"real water\" (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — post–Steps 1–4 review polish (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — Step 6: iWave click ripples (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — post-fix2 review polish (2026-11-13)"
+      },
+      {
+        "kind": "notes",
+        "heading": "## Ocean realism — fix3: dispersive wave motion + leftover artifacts (2026-11-13)"
+      }
+    ],
+    "problem": "The stated goals are to remove the thin bright orange contour lines of a perfect-mirror horizon reflection, break the regular parallel Gerstner crests, remove the edge where the finite mesh ends before the horizon, and replace the jelly-like ripple rings with Tessendorf iWave. Step 4 adds crest subsurface glow, a view-dependent deep color, and specular anti-aliasing so single-pixel glitter does not flicker. The review passes fix regressions: blocky detail, muddy water, faint lantern streaks, streaks that were too long, and detail normals that slid as a rigid sheet.",
+    "changes": [
+      "Sky reflections are roughened, and sun glitter uses a GGX lobe. A far-water pass fills from the mesh to the horizon.",
+      "The wave set becomes a JONSWAP spectrum with a wider direction spread, plus small-scale detail normals. A later pass replaces the sliding detail tile with a looping slope array.",
+      "Click ripples become an iWave update on a finer 32 m field, so a click makes a train of thin rings.",
+      "The review passes keep navy troughs, the sun glitter path, short lantern streaks, and the horizon fill."
+    ],
+    "result": "The wave and ripple checks still pass. Full FFT displacement (step 5) was not started."
+  },
+  {
+    "id": "far-water-troughs",
+    "title": "Far water no longer paints over troughs",
+    "date": "2026-11-30",
+    "before": "90ce7f7",
+    "after": "d67ef71",
+    "sources": [
+      {
+        "kind": "commit",
+        "hash": "d67ef71"
+      }
+    ],
+    "problem": "The far-water pass wrote the depth of the flat y = 0 plane and drew after the Gerstner mesh. In a trough below y = 0 that plane is closer, so the flat shading painted over the near water.",
+    "changes": [
+      "From the high camera that showed up as dark blotches, and it hid lantern reflection streaks in troughs.",
+      "Inside the grid square, less a 50 m margin, the far pass now fills only pixels the mesh did not cover.",
+      "Beyond the grid it still uses the plane depth."
+    ]
+  },
+  {
+    "id": "lantern-detail",
+    "title": "Lantern paper, board, cord, flowers and flame",
+    "date": "2026-12-01",
+    "before": "d67ef71",
+    "after": "44b4aed",
+    "sources": [
+      { "kind": "commit", "hash": "a783a49" },
+      { "kind": "commit", "hash": "fe61964" },
+      { "kind": "commit", "hash": "bb96c6e" },
+      { "kind": "commit", "hash": "4df5ce8" },
+      { "kind": "commit", "hash": "db64f38" },
+      { "kind": "commit", "hash": "d94e172" },
+      { "kind": "commit", "hash": "882d2dc" }
+    ],
+    "problem": "Make the paper, the base, and the frame more realistic, and make the candle flame read as glowing.",
+    "changes": [
+      "Paper wraps the outside of the frame, with a folded edge on each panel. The float is a pale grained board with rounded corners and a rounded top, a wet waterline, and warm light from the paper.",
+      "A twisted twine cord is tied around the paper, with a knot and two loose ends on the board. Two flower clusters sit at the front corners, placed by a fixed hash.",
+      "The flame is about half as tall. Its color runs from a dim blue base through yellow to an orange tip, and the fire intensity goes from 2.6 to 0.7 so sprites do not clip to flat white.",
+      "The reflection is half resolution and blurred, so the cord and flowers are left out of it. At 2000 lanterns that pass drops from about 14 ms to about 5 ms.",
+      "The text glyphs on the paper are gone: the lanterns carry no writing."
+    ]
+  },
+  {
+    "id": "far-water-ring",
+    "title": "Far water as a ring to the horizon",
+    "date": "2026-12-02",
+    "before": "44b4aed",
+    "after": "228c95a",
+    "sources": [
+      {
+        "kind": "commit",
+        "hash": "228c95a"
+      }
+    ],
+    "problem": "The far-water pass shaded every pixel, including sky pixels it discarded and pixels the near mesh had already covered.",
+    "changes": [
+      "It now draws the y = 0 plane as a ring from just inside the mesh edge out to the horizon.",
+      "Depth clamping keeps that ring from being clipped, and the plane's own depth is used instead of a shader-written depth."
+    ],
+    "result": "High and flow-arrow views stay pixel-identical, and at the horizon the water meets the sky without the faint light line where the old pass stopped short."
+  }
+]
