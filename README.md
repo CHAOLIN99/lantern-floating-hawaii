@@ -118,13 +118,27 @@ How the port differs from the desktop build:
   `Module._lanterns_resume()`. `Module._lanterns_set_ui_top_inset(px)` tells the app how much of the
   canvas top the page covers, and the ImGui toolbar and panel start below that. Keys the app receives are kept from the browser, except Tab, so
   keyboard users can leave the canvas. The window has no title on the web, so the page keeps its own.
+- **Settings from the page** (same file): `lanterns_get_schema`, `lanterns_get_values`,
+  `lanterns_set_number`, `lanterns_set_color`, `lanterns_reset_section` and `lanterns_action`
+  (camera presets, camera mode, respawn), called through `Module.ccall`. They go through the
+  parameter schema (`src/ui/ParamSchema.*`), the same table the ImGui panel draws its controls
+  from, so both panels offer the same settings with the same ranges. A value outside its range is
+  refused with a status code and a message. A value that would break an ordering rule
+  (`fire.lifeMax`, `fire.upSpeedMax`, `fire.stop2`, `smoke.lifeMax`, `smoke.size1`,
+  `flicker.gustIntervalMax`) is accepted and the dependent field follows the rule, as in the ImGui
+  panel; read the values back to see the result.
 
 ### The website (`web/`)
 
 A static React + TypeScript site (Vite, `HashRouter`) with three pages: the live render, the journey
 and the references. The live page runs the WebAssembly renderer above, unchanged, in a canvas that
 follows its container (`--canvas-container`); the module loads once per visit, and leaving the page
-pauses its loop. There the header is see-through and floats over the top of the scene. Node 24 and npm; the dependencies are pinned in `web/package-lock.json`.
+pauses its loop. There the header is see-through and floats over the top of the scene. Beside the
+scene (below it on narrow screens), the page's own settings panel is built from the renderer's
+parameter schema: the toolbar's camera presets, pause and view switches, then every panel setting
+by tab and section, each with a slider and an exact-value field. The renderer runs with `--no-ui`
+there; F1 still shows its ImGui panel, which also has the readouts and the CPU-vs-GPU checks the
+page panel leaves out. Node 24 and npm; the dependencies are pinned in `web/package-lock.json`.
 
 ```sh
 # after building build-web as above
@@ -148,7 +162,9 @@ ctest --test-dir build --output-on-failure
 
 The tests run the app's own checks (they need a GPU and a window session): the wave and flow checks
 compare the GPU result with the independent CPU model, the ripple check re-centers the field and
-looks for seams, and the `cli_rejects_*` tests confirm invalid command lines are rejected.
+looks for seams, and the `cli_rejects_*` tests confirm invalid command lines are rejected. The
+`param_schema` test needs no GPU: it checks the parameter table (unique ids, every default inside
+its range) and that writes through it are refused rather than clamped.
 
 The `ui_controls` test (`--ui-test`, a few minutes) drives the toolbar and panel like a user. It opens every tab,
 section and tree node, then clicks, drags or types into each control through ImGui's input queue. It
@@ -273,11 +289,13 @@ src/fx/              ParticleSystem, LodManager, FireEmitter, SmokeEmitter
 src/render/          Renderer, Sky, Shoreline, Water, Lanterns, Particles, PlanarReflection,
                      LightManager, WaveCheck, FlowDebug, PostProcess, …
 src/ui/DebugUI.*     ImGui panel
+src/ui/ParamSchema.* every panel setting: id, section, label, range, format (ImGui and web panels)
 src/gfx/GLPlatform.* desktop OpenGL 4.1 vs WebGL 2 differences (extensions, GLSL ES dialect)
-src/platform/PageHooks.* web build: exit notice, pause/resume, canvas sizing, Tab (no-ops on desktop)
+src/platform/PageHooks.* web build: exit notice, pause/resume, canvas sizing, Tab, settings calls (no-ops on desktop)
 src/platform/web/    web build only: GLAD stand-in header, test page shell
 shaders/             GLSL 410 core; common/ holds shared includes
 web/                 static React + TypeScript site (live render, journey, references)
+tests/               checks that need no GPU (parameter schema)
 docs/report.md       final report
 docs/demo.mp4        75 s demo video
 docs/screenshots/    milestone screenshots

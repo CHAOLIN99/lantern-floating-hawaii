@@ -13,8 +13,29 @@
 //                                 the page covers the top `points` CSS pixels of the canvas (a
 //                                 see-through header); the ImGui toolbar and panel start below it.
 //                                 Must be finite and 0..4096; anything else is rejected with a message.
+//
+// Settings (the page's control panel; ids and ranges come from the schema in src/ui/ParamSchema.h).
+// Call these through Module.ccall, which converts the strings. Status codes: 0 ok, 1 unknown id,
+// 2 wrong kind, 3 out of range / not allowed. A rejected call changes nothing and prints why.
+//   lanterns_get_schema() -> JSON    sections and parameters with ranges, formats and defaults
+//   lanterns_get_values() -> JSON    {"params": {id: value}, "cameraMode": "orbit" | "fly"}
+//   lanterns_set_number(id, value)   Float, Int, Seed, or Bool (0/1). Outside the range is refused.
+//                                    A value that would break an ordering rule (fire.lifeMax,
+//                                    fire.upSpeedMax, fire.stop2, smoke.lifeMax, smoke.size1,
+//                                    flicker.gustIntervalMax) is accepted and the dependent field
+//                                    follows the rule, as in the ImGui panel; read the values back.
+//   lanterns_set_color(id, r, g, b)  linear HDR color, each component finite and >= 0
+//   lanterns_reset_section(id)       restore the section's parameters listed in the schema
+//   lanterns_action(name)            referenceCamera, resetOrbitCamera, highCamera, followLantern,
+//                                    toggleCameraMode or respawnLanterns, run on the next frame
 
 struct GLFWwindow;
+struct Params;
+struct UiActions;
+
+namespace gfx {
+class Camera;
+}
 
 namespace platform {
 
@@ -32,5 +53,14 @@ void reportExit(int code);
 // Height in window points that the page covers at the top of the canvas (see
 // Module._lanterns_set_ui_top_inset above). Always 0 on desktop.
 float uiTopInset();
+
+// Web: lets the page read and change `params` and see the camera mode (the settings calls above)
+// until detachPageControls, which clears the pointers and any actions the page queued. Both are
+// no-ops on desktop. Call detach before those objects are destroyed.
+void attachPageControls(Params& params, const gfx::Camera& camera);
+void detachPageControls();
+
+// Actions the page queued since the last call (lanterns_action). Always empty on desktop.
+UiActions takePageActions();
 
 } // namespace platform

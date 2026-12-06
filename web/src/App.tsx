@@ -3,7 +3,7 @@ import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-d
 import { RendererStage } from './renderer/RendererStage';
 import { setRendererTopInset } from './renderer/renderer';
 import { PAGES } from './pages/pages';
-import { LiveRenderNotes } from './pages/LiveRender';
+import { LiveRenderPanel } from './pages/LiveRender';
 import { Journey } from './pages/Journey';
 import { References } from './pages/References';
 
@@ -88,7 +88,7 @@ export function App() {
       <main className="site-main">
         <RendererStage active={onLive} />
         <Routes>
-          <Route path="/" element={<LiveRenderNotes />} />
+          <Route path="/" element={<LiveRenderPanel />} />
           <Route path="/journey" element={<Journey />} />
           <Route path="/references" element={<References />} />
           <Route path="*" element={<NotFound />} />
