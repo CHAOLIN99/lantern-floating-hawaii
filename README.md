@@ -133,7 +133,10 @@ How the port differs from the desktop build:
 A static React + TypeScript site (Vite, `HashRouter`) with three pages: the live render, the journey
 and the references. The live page runs the WebAssembly renderer above, unchanged, in a canvas that
 follows its container (`--canvas-container`); the module loads once per visit, and leaving the page
-pauses its loop. There the header is see-through and floats over the top of the scene. Beside the
+pauses its loop. Hiding the browser tab pauses it too, and showing the tab again resumes it only
+on the live page. If the live render cannot run, that page shows a still from the desktop build
+(commit `228c95a`, reference camera, frame 240) and links to the journey; the still is not the live
+render. On the live page the header is see-through and floats over the top of the scene. Beside the
 scene (below it on narrow screens), the page's own settings panel is built from the renderer's
 parameter schema: the toolbar's camera presets, pause and view switches, then every panel setting
 by tab and section, each with a slider and an exact-value field. The renderer runs with `--no-ui`

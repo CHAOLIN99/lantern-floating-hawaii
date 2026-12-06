@@ -137,6 +137,16 @@
   font-size: 0.85em;
 }
 
+@media (max-width: 800px) {
+  /* Same 44 px tap-target rule as the header. Above 800 px the button padding is unchanged. */
+  .journey button,
+  .journey-sources a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 375px) {
   .page-text.journey {
     padding-right: 0.75rem;

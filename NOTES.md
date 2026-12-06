@@ -1873,3 +1873,100 @@ images look the same. In the browser, `--ripple-check`, `--wave-check` and `--fl
 - Layout in a browser, horizontal overflow at 375 px, console errors, and that the links open the
   right GitHub and paper URLs. This session had no browser tool, and nothing was installed to add
   one. The renderer was not run; this step does not change it.
+
+## Web port — Step 6: polish (2026-12-06)
+
+### What changed
+- Hiding the browser tab pauses the renderer's loop. Showing the tab resumes it only while the
+  live page is the one on screen. The listener is one `visibilitychange` handler on the stage, added
+  and removed in an effect. It calls the existing `pauseRenderer` / `resumeRenderer`. Leaving the
+  live page still pauses, as before.
+- When the live render cannot run (`unsupported`, `error`, `stopped`, or `context-lost`), the status
+  box also shows `journey/228c95a-reference.webp` (desktop build, reference camera, frame 240,
+  2026-12-02) and a link to the journey. The existing message, the Reload button, and the log stay.
+  The loading line is unchanged.
+- At viewports up to 800 px, buttons and links in the header, the settings panel, the status box,
+  the journey page, and the references page are at least 44 px tall. The canvas box clips a canvas
+  the renderer left at an older size, so that size cannot widen the page. Above 800 px the control
+  sizes are the ones already there.
+- `web/tsconfig.json` had `resolveJsonModule` twice, both `true`. Vite 8's parser rejects the
+  duplicate, so the second line was removed. The setting is still on.
+
+### Decisions
+- The loading text stays "Downloading the renderer…". The Emscripten glue already replaces it:
+  `Downloading data...`, then `Downloading data... (loaded/total)` while `lanterns.data` arrives,
+  then `Running...` just before the runtime starts. An empty status string is ignored. Nothing was
+  added for progress.
+- No precompressed copies and no service worker. This note does not say what GitHub Pages compresses.
+- Sliders and number fields were not enlarged. At 375 px they sit in the full-width panel (a range
+  about 247 px wide, a number field 88 px wide) and nothing overflows. The 44 px rule was applied to
+  buttons and links.
+- Release flags were not changed. See Measured.
+- `web/node_modules` was not present. Nothing was installed or upgraded. The commands used a
+  copy-on-write clone of an existing `node_modules` for the same `package-lock.json`.
+
+### Measured
+Sizes are `wc -c` and `gzip -9c file | wc -c` on `web/dist` after `npm run sync-renderer` (from the
+existing `build-web` in the rendering-demo worktree, not a new renderer build) and `npm run build`.
+The journey gzip figure is the sum of gzip -9 of each of the 37 files, not one archive. WebP barely
+shrinks.
+
+| File | Bytes | gzip -9 |
+|---|---:|---:|
+| `renderer/lanterns.js` | 152164 | 40058 |
+| `renderer/lanterns.wasm` | 1004463 | 417166 |
+| `renderer/lanterns.data` | 254626 | 117023 |
+| `assets/index-J_jO3Lo0.js` | 321154 | 101077 |
+| `assets/index-BSNfxZBC.css` | 10221 | 2693 |
+| `journey/` (37 files, sum) | 2266311 | 2246753 |
+| `index.html` | 495 | 342 |
+
+`CMakeLists.txt` does not pass `-O2`, `-O3`, `-Os`, or `-g`. If `CMAKE_BUILD_TYPE` is unset it
+defaults to `Release` (lines 13–15). The README and `.github/workflows/pages.yml` configure with
+`-DCMAKE_BUILD_TYPE=Release`. The `build-web` these files came from has
+`CMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG` and `CMAKE_EXE_LINKER_FLAGS_RELEASE` empty. Its ninja link
+rule still runs `em++` with those compile flags (`-O3 -DNDEBUG`) plus the `target_link_options` in
+`CMakeLists.txt`. Those link options have no `-g` and no source map. Debug info (`-g`) is on the
+Debug and RelWithDebInfo flag strings, not on Release. I would leave this. `-Os` is what CMake
+records for MinSizeRel and might make a smaller wasm, but that is a different build, it can change
+how fast the scene runs, and it was not measured here.
+
+### Verified
+- `npx tsc -b --noEmit` in `web/`: exit 0. It wrote `web/tsconfig.tsbuildinfo`; that file was deleted.
+  The same command was run again after the last edit: exit 0, and the buildinfo was deleted again.
+- `npm run build` in `web/`: exit 0 (`tsc --noEmit -p .`, then Vite 8.4.1). The first run failed
+  before the duplicate `resolveJsonModule` line was removed (Vite's JSON parser). The run after that
+  removal, and the run after the last CSS edit, both exited 0.
+- `git diff --stat master -- src shaders CMakeLists.txt` is empty.
+  `git diff --stat web/step4-journey -- src shaders CMakeLists.txt` is empty.
+- Headless Chrome (the installed Google Chrome, no extra packages) against `python3 -m http.server`
+  on 127.0.0.1:8771 serving `web/dist`. The server was stopped afterwards.
+  - `#/`, `#/journey`, and `#/references` at 375×812 and at 1440×900:
+    `documentElement.scrollWidth` equals `clientWidth` (overflow 0). At 375 every `a` and `button`
+    measured at least 44 px. At 1440 the header links are 32 px and the panel buttons 29 px, the
+    sizes from before the narrow-screen rule.
+  - With `getContext` forced to return null, the live page says WebGL 2 is unavailable, shows the
+    228c95a still (display 299×168, natural 1280×720), and does not start the module. Overflow 0.
+  - Losing the WebGL context on a page that started at 375 shows the context-lost message, the
+    Reload button, and the same still. Overflow 0. Losing it at 1440 and then resizing the viewport
+    to 375 also leaves overflow 0; the canvas box is 375 px wide.
+  - Clicking "See how the scene was built" goes to `#/journey` and the Journey heading.
+  - On the live page, setting `visibilityState` to `hidden` and dispatching `visibilitychange` called
+    `_lanterns_pause` once. Setting it back to `visible` called `_lanterns_resume` once. The same
+    hidden-then-visible cycle after moving to `#/journey` called neither. A fresh document opened on
+    `#/journey` had no `Module` before or after that cycle.
+- `web/public/renderer/` is gitignored (`web/.gitignore`). `git status` does not list those files.
+  They were not deleted.
+
+### Not checked
+- The operating system hiding the tab. Chrome rejected `Page.setWebLifecycleState`
+  (`Unidentified lifecycle state`). The pause check used a scripted `visibilityState` and a
+  `visibilitychange` event.
+- Strict Mode's effect replay. The production bundle does not replay effects. The listener is
+  removed in the effect cleanup; that path was not watched on the dev server.
+- The `error` and `stopped` screens in the browser. They use the same still as the two states that
+  were opened.
+- A physical phone, iOS focus zoom, and any browser other than this headless Chrome.
+- Whether the live frame matches the desktop still. Headless Chrome did run the wasm renderer.
+  That was not a pixel comparison.
+- What GitHub Pages serves compressed, and a deployed URL.

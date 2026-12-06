@@ -143,6 +143,18 @@
   color: var(--palette-cream);
 }
 
+@media (max-width: 800px) {
+  /* List links (paper URLs, files, related titles) are the tap targets. Inline-block
+     plus max-width keeps a long URL inside the card; desktop link sizing is unchanged. */
+  .references a {
+    display: inline-block;
+    max-width: 100%;
+    min-height: 44px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
 @media (max-width: 480px) {
   .references {
     padding: 1.15rem 0.75rem 2rem;

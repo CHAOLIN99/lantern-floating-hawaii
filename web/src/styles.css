@@ -168,10 +168,14 @@ kbd {
 .stage-canvas {
   position: absolute;
   inset: 0;
+  /* A stopped renderer keeps the canvas at its last size. Clip that, so a resize
+     (for example a phone turning) cannot make the page wider than the screen. */
+  overflow: hidden;
 }
 
 .stage-canvas canvas {
   display: block;
+  max-width: 100%;
 }
 
 .stage-canvas canvas:focus-visible {
@@ -209,6 +213,27 @@ kbd {
   color: var(--palette-cream);
   font: inherit;
   cursor: pointer;
+}
+
+/* The still sits in the cream status box so its caption stays blue on cream over the dark stage.
+   max-width keeps the 1280×720 capture inside a 375 px screen. */
+.stage-fallback {
+  margin: 1rem 0 0;
+}
+
+.stage-fallback img {
+  display: block;
+  width: 100%;
+  max-width: 1280px;
+  height: auto;
+}
+
+.stage-fallback figcaption {
+  margin-top: 0.75rem;
+}
+
+.stage-fallback a {
+  text-decoration: underline;
 }
 
 .live-panel {
@@ -435,6 +460,16 @@ kbd {
 
   .page-hint {
     display: none;
+  }
+
+  /* WCAG 2.5.5 guidance: buttons and links at least 44 px tall. Desktop (above 800 px) is unchanged. */
+  .page-nav a,
+  .live-panel button,
+  .stage-status button,
+  .stage-fallback a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 
