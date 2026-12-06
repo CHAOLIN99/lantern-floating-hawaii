@@ -1669,7 +1669,12 @@ images look the same. In the browser, `--ripple-check`, `--wave-check` and `--fl
   blue on mist is 4.1:1, below WCAG AA for body text.
 - The header and the canvas frame use `--palette-blue-deep` (20 % palette blue in black), the one
   shade outside the four colors, chosen by the user because the palette blue bar stood out against
-  the dark scene.
+  the dark scene. At the user's request the live page's header is see-through: it floats over the
+  scene and fades from 70 % to 25 % of that shade, and its empty parts pass clicks to the scene. The
+  page sends its height to the renderer (`lanterns_set_ui_top_inset`), which starts the ImGui
+  toolbar and panel below it. That inset is 0 on desktop: scene renders stay md5-identical to master.
+  With the UI on, master itself differs between runs in the frame-rate counter, and that counter is
+  the only region that differs.
 
 ### Verified (Chrome in the Claude desktop browser pane, Apple M4)
 - Built site served from a subpath (`/lantern-floating-hawaii/`) like Pages: the renderer starts and

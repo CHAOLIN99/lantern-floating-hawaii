@@ -738,7 +738,8 @@ void DebugUI::drawToolbar(Params& params, const FrameStats& stats, const std::st
                           UiActions& actions) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const float margin = 12.0f;
-    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, viewport->WorkPos.y + topInset_ + margin),
+                            ImGuiCond_Always);
     ImGui::Begin("##toolbar", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing);
@@ -801,7 +802,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     const sim::LanternStats& lanterns = in.lanterns;
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const float margin = 12.0f;
-    const float top = std::max(viewport->WorkPos.y, toolbarBottom_) + margin;
+    const float top = std::max(viewport->WorkPos.y + topInset_, toolbarBottom_) + margin;
     toolbarBottom_ = 0.0f;
     ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + margin, top), ImGuiCond_FirstUseEver);
     const float width = std::min(400.0f, viewport->WorkSize.x * 0.6f); // leave the scene visible on small windows

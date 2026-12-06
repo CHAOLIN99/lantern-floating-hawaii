@@ -28,6 +28,7 @@ interface EmscriptenModule {
   onLanternsExit: (code: number) => void;
   _lanterns_pause?: () => void;
   _lanterns_resume?: () => void;
+  _lanterns_set_ui_top_inset?: (points: number) => void;
 }
 
 declare global {
@@ -45,6 +46,8 @@ const listeners = new Set<() => void>();
 const log: string[] = [];
 let module: EmscriptenModule | null = null;
 let wantRunning = true;
+let uiTopInset = 0; // CSS pixels of the canvas top covered by the page header
+const MAX_UI_TOP_INSET = 4096; // matches kMaxUiTopInset in src/platform/PageHooks.cpp
 
 function setState(next: RendererState): void {
   state = next;
@@ -121,6 +124,7 @@ export function startRenderer(canvas: HTMLCanvasElement): void {
       setTimeout(() => {
         if (state.kind !== 'loading') return;
         setState({ kind: 'running' });
+        applyUiTopInset();
         if (!wantRunning) pauseRenderer();
       }, 0);
     },
@@ -143,6 +147,20 @@ export function startRenderer(canvas: HTMLCanvasElement): void {
     setState({ kind: 'error', message: `Could not load ${script.src}.`, log: [] });
   };
   document.body.appendChild(script);
+}
+
+function applyUiTopInset(): void {
+  if (state.kind === 'running' || state.kind === 'paused') module?._lanterns_set_ui_top_inset?.(uiTopInset);
+}
+
+// Tells the renderer how much of the canvas top the page header covers, so its own toolbar and
+// panel start below it. Remembered until the renderer is running.
+export function setRendererTopInset(points: number): void {
+  if (!Number.isFinite(points) || points < 0 || points > MAX_UI_TOP_INSET) {
+    throw new RangeError(`setRendererTopInset: ${points} is outside 0..${MAX_UI_TOP_INSET}`);
+  }
+  uiTopInset = points;
+  applyUiTopInset();
 }
 
 export function pauseRenderer(): void {

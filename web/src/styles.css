@@ -112,14 +112,47 @@ kbd {
   min-height: 0;
 }
 
-/* Live render: the canvas takes the space, the notes sit beside it (below it on narrow screens). */
+/* Live render: the canvas takes the space, the notes sit beside it (below it on narrow screens).
+   The header floats over the top of the scene and fades out, so the scene seems to continue under
+   it; clicks and drags on its empty parts reach the scene. */
 .layout-live {
+  position: relative;
   height: 100dvh;
+}
+
+.layout-live .site-header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--palette-blue-deep) 70%, transparent),
+    color-mix(in srgb, var(--palette-blue-deep) 25%, transparent)
+  );
+  pointer-events: none;
+}
+
+.layout-live .site-header a {
+  pointer-events: auto;
+}
+
+/* Keeps the cream text readable where a bright lantern passes under the header. */
+.layout-live .site-header {
+  text-shadow: 0 1px 3px var(--palette-blue-deep);
+}
+
+.layout-live .page-nav a[aria-current='page'] {
+  text-shadow: none;
+}
+
+.layout-live .stage-status {
+  top: calc(var(--header-height, 0px) + 1rem);
 }
 
 .layout-live .site-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16rem;
+  background: var(--palette-blue-deep);
 }
 
 .stage {
@@ -180,7 +213,9 @@ kbd {
 
 .live-notes {
   overflow: auto;
+  margin-top: var(--header-height, 0px);
   padding: 1rem;
+  background: var(--palette-cream);
   border-left: 4px solid var(--palette-mist);
   font-size: 0.9rem;
 }
@@ -212,6 +247,10 @@ kbd {
   .layout-live .site-main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 70dvh auto;
+  }
+
+  .live-notes {
+    margin-top: 0;
   }
 
   .page-hint {

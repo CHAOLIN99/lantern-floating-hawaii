@@ -5,10 +5,26 @@
 #include <GLFW/glfw3.h>
 #include <emscripten/emscripten.h>
 
+#include <cmath>
+#include <cstdio>
+
+namespace {
+float gUiTopInset = 0.0f;
+constexpr float kMaxUiTopInset = 4096.0f; // CSS pixels; far taller than any header
+} // namespace
+
 extern "C" {
 // Called from the page (see PageHooks.h); EMSCRIPTEN_KEEPALIVE exports them as Module._lanterns_*.
 EMSCRIPTEN_KEEPALIVE void lanterns_pause() { emscripten_pause_main_loop(); }
 EMSCRIPTEN_KEEPALIVE void lanterns_resume() { emscripten_resume_main_loop(); }
+EMSCRIPTEN_KEEPALIVE void lanterns_set_ui_top_inset(float points) {
+    if (!std::isfinite(points) || points < 0.0f || points > kMaxUiTopInset) {
+        std::fprintf(stderr, "lanterns_set_ui_top_inset: rejected %g (needs 0..%g)\n", static_cast<double>(points),
+                     static_cast<double>(kMaxUiTopInset));
+        return;
+    }
+    gUiTopInset = points;
+}
 }
 
 EM_JS(void, notifyPageOfExit, (int code), {
@@ -35,11 +51,14 @@ void letTabLeaveCanvas() {
 
 void reportExit(int code) { notifyPageOfExit(code); }
 
+float uiTopInset() { return gUiTopInset; }
+
 #else
 
 bool fitCanvasToContainer(GLFWwindow*, const char*) { return false; }
 void letTabLeaveCanvas() {}
 void reportExit(int) {}
+float uiTopInset() { return 0.0f; }
 
 #endif
 

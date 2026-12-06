@@ -9,6 +9,10 @@
 //   Module._lanterns_pause()      stop / restart the browser main loop (exported C functions, for a
 //   Module._lanterns_resume()     page that hides the canvas). The sim clamps the long frame after a
 //                                 resume like any other stall (kMaxFrameDt).
+//   Module._lanterns_set_ui_top_inset(points)
+//                                 the page covers the top `points` CSS pixels of the canvas (a
+//                                 see-through header); the ImGui toolbar and panel start below it.
+//                                 Must be finite and 0..4096; anything else is rejected with a message.
 
 struct GLFWwindow;
 
@@ -24,5 +28,9 @@ void letTabLeaveCanvas();
 
 // Web: tells the page the app stopped with `code` (see Module.onLanternsExit above).
 void reportExit(int code);
+
+// Height in window points that the page covers at the top of the canvas (see
+// Module._lanterns_set_ui_top_inset above). Always 0 on desktop.
+float uiTopInset();
 
 } // namespace platform

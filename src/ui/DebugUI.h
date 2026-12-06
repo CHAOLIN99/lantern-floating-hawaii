@@ -113,7 +113,11 @@ public:
                      UiActions& actions);
     // The full settings panel, placed below the toolbar when drawToolbar ran this frame.
     void draw(Params& params, const UiInputs& in, UiActions& actions);
+    // Keeps the toolbar and a newly placed panel below the top `points` of the window, which a web
+    // page may cover with its own header (platform::uiTopInset()). 0 on desktop.
+    void setTopInset(float points) { topInset_ = points; }
 
 private:
     float toolbarBottom_ = 0.0f; // screen y of the toolbar's lower edge; 0 while it is not drawn
+    float topInset_ = 0.0f;
 };

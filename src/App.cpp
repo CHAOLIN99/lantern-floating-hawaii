@@ -754,6 +754,7 @@ void App::drawUi() {
     UiActions actions;
     // The scripted demo shows the panel alone whenever it shows the UI.
     const bool demo = !options_.demoPath.empty();
+    ui_.setTopInset(platform::uiTopInset());
     if (showUi_ && !demo) ui_.drawToolbar(params_, stats_, shaderStatus_, panelOpen_, actions);
     if (showUi_ && (panelOpen_ || demo)) {
         const GLuint preview = params_.ripples.showTexture ? ripples_->renderPreview(params_.ripples) : 0;

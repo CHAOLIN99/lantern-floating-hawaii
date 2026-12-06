@@ -115,7 +115,8 @@ How the port differs from the desktop build:
 - **Page hooks** (`src/platform/PageHooks.*`, no-ops on desktop): the page gets
   `Module.onLanternsExit(code)` when the app stops (a rejected command line, a failed start, or the
   end of a capture run), and can pause and resume the main loop with `Module._lanterns_pause()` /
-  `Module._lanterns_resume()`. Keys the app receives are kept from the browser, except Tab, so
+  `Module._lanterns_resume()`. `Module._lanterns_set_ui_top_inset(px)` tells the app how much of the
+  canvas top the page covers, and the ImGui toolbar and panel start below that. Keys the app receives are kept from the browser, except Tab, so
   keyboard users can leave the canvas. The window has no title on the web, so the page keeps its own.
 
 ### The website (`web/`)
@@ -123,7 +124,7 @@ How the port differs from the desktop build:
 A static React + TypeScript site (Vite, `HashRouter`) with three pages: the live render, the journey
 and the references. The live page runs the WebAssembly renderer above, unchanged, in a canvas that
 follows its container (`--canvas-container`); the module loads once per visit, and leaving the page
-pauses its loop. Node 24 and npm; the dependencies are pinned in `web/package-lock.json`.
+pauses its loop. There the header is see-through and floats over the top of the scene. Node 24 and npm; the dependencies are pinned in `web/package-lock.json`.
 
 ```sh
 # after building build-web as above

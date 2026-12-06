@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { RendererStage } from './renderer/RendererStage';
+import { setRendererTopInset } from './renderer/renderer';
 import { PAGES } from './pages/pages';
 import { LiveRenderNotes } from './pages/LiveRender';
 import { Journey } from './pages/Journey';
@@ -33,15 +34,39 @@ function usePageArrowKeys(): void {
   }, [navigate, pathname]);
 }
 
+// On the live page the header floats, see-through, over the top of the scene. Its height goes to
+// the layout (--header-height, for the notes column) and to the renderer, which keeps its own
+// toolbar and panel below it.
+function useHeaderHeight(onLive: boolean) {
+  const headerRef = useRef<HTMLElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    const layout = layoutRef.current;
+    if (!header || !layout) return;
+    const update = () => {
+      const height = header.getBoundingClientRect().height;
+      layout.style.setProperty('--header-height', `${height}px`);
+      setRendererTopInset(onLive ? height : 0);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [onLive]);
+  return { headerRef, layoutRef };
+}
+
 export function App() {
   usePageArrowKeys();
   const { pathname } = useLocation();
   const onLive = pathname === '/';
   const index = PAGES.findIndex((p) => p.path === pathname);
+  const { headerRef, layoutRef } = useHeaderHeight(onLive);
 
   return (
-    <div className={onLive ? 'layout layout-live' : 'layout'}>
-      <header className="site-header">
+    <div ref={layoutRef} className={onLive ? 'layout layout-live' : 'layout'}>
+      <header ref={headerRef} className="site-header">
         <p className="site-title">Lantern Floating Hawaiʻi</p>
         <nav aria-label="Pages">
           <ol className="page-nav">
