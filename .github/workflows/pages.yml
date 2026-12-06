@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cut a deploy short
 
 env:
-  EMSDK_VERSION: 7.0.3 # the Emscripten the web build was verified with (README "Web build")
+  EMSDK_VERSION: 7.0.3 # the Emscripten the web build was verified with (docs/development.md "Web build")
   EMSDK_COMMIT: 6f5f24bb9f054458008a460357f4c012f5808513 # emsdk tag 7.0.3; checked after cloning
   NODE_VERSION: 24
 

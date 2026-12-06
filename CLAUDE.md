@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Real-time floating-lantern scene (CS 655): C++17, OpenGL 4.1 core, GLSL `#version 410 core`, macOS on
-Apple Silicon. Build, run and test commands are in [README.md](README.md); milestone history is in
+Apple Silicon. Build, run and test commands are in [docs/development.md](docs/development.md) (README.md covers only the website); milestone history is in
 [NOTES.md](NOTES.md).
 
 ## Anti-slop rules (binding)
@@ -31,7 +31,7 @@ code, building, running the app and testing to the Cursor agent (`cursor-agent`,
 - **Claude does not:** edit source, shaders, web code or build files; build (`cmake`, `npm`, `emcc`);
   run the app, ctest, renders, md5 comparisons or browser checks. Those all go to Cursor, including
   the fixes from Claude's own review. Docs and these instruction files are the exception: Claude may
-  edit `CLAUDE.md`, `NOTES.md` and `README.md` text directly when asked.
+  edit `CLAUDE.md`, `NOTES.md`, `README.md` and `docs/development.md` text directly when asked.
 - **How to delegate:** run Cursor non-interactively in the same worktree, in the background, with a
   complete brief:
   `cursor-agent --print --trust --workspace <worktree> "<brief>"`.
