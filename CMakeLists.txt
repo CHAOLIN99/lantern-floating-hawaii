@@ -83,6 +83,7 @@ target_include_directories(stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
 # ---------------------------------------------------------------------------
 add_executable(lanterns
     src/main.cpp
+    src/platform/PageHooks.cpp
     src/App.cpp
     src/DemoDirector.cpp
     src/fx/FireEmitter.cpp
@@ -180,7 +181,8 @@ add_test(NAME ripple_check
 # Clicks, drags and types into every panel control and fails if one changes nothing.
 add_test(NAME ui_controls COMMAND lanterns --ui-test --window 960x600 --camera lantern)
 # Invalid command lines must be rejected with a message instead of being clamped or ignored.
-foreach(bad "--ui-test;--no-ui" "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
+# --canvas-container exists only in the web build.
+foreach(bad "--canvas-container;#canvas" "--ui-test;--no-ui" "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
     string(REPLACE ";" "_" name "${bad}")
     add_test(NAME cli_rejects${name} COMMAND lanterns ${bad})
     set_tests_properties(cli_rejects${name} PROPERTIES PASS_REGULAR_EXPRESSION "Invalid argument|Unknown camera")

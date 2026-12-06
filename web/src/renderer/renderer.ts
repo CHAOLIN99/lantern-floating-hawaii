@@ -1,0 +1,160 @@
+// Loads the C++ renderer (WebAssembly, built from this repository by Emscripten) once per page and
+// tracks its state. The page half of the contract in src/platform/PageHooks.h lives here.
+//
+// The renderer is one Emscripten program with one global `Module`: it is started at most once and
+// is never torn down while the page lives. Leaving the live-render page pauses its main loop instead.
+
+export type RendererState =
+  | { kind: 'idle' }
+  | { kind: 'loading'; detail: string }
+  | { kind: 'running' }
+  | { kind: 'paused' }
+  | { kind: 'unsupported'; reason: string }
+  | { kind: 'error'; message: string; log: readonly string[] }
+  | { kind: 'stopped'; code: number; log: readonly string[] }
+  | { kind: 'context-lost' };
+
+// The part of Emscripten's Module object this page sets or reads. Hooks are named in
+// src/platform/PageHooks.h; the rest is standard Emscripten.
+interface EmscriptenModule {
+  canvas: HTMLCanvasElement;
+  arguments: string[];
+  locateFile: (path: string) => string;
+  print: (text: string) => void;
+  printErr: (text: string) => void;
+  setStatus: (text: string) => void;
+  onRuntimeInitialized: () => void;
+  onAbort: (what: unknown) => void;
+  onLanternsExit: (code: number) => void;
+  _lanterns_pause?: () => void;
+  _lanterns_resume?: () => void;
+}
+
+declare global {
+  interface Window {
+    Module?: EmscriptenModule;
+  }
+}
+
+// The canvas follows this element's size (--canvas-container).
+export const STAGE_ID = 'renderer-stage';
+const LOG_LIMIT = 200;
+
+let state: RendererState = { kind: 'idle' };
+const listeners = new Set<() => void>();
+const log: string[] = [];
+let module: EmscriptenModule | null = null;
+let wantRunning = true;
+
+function setState(next: RendererState): void {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+function remember(text: string): void {
+  log.push(text);
+  if (log.length > LOG_LIMIT) log.shift();
+}
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function getState(): RendererState {
+  return state;
+}
+
+// Why the browser cannot run the renderer at all, or null. The renderer itself checks the WebGL 2
+// extensions it needs and stops with a message if one is missing (that arrives as 'stopped').
+function unsupportedReason(): string | null {
+  if (typeof WebAssembly !== 'object') return 'This browser does not support WebAssembly.';
+  const probe = document.createElement('canvas').getContext('webgl2');
+  if (!probe) return 'This browser or GPU does not provide WebGL 2.';
+  // Free the probe now: browsers cap the number of live WebGL contexts per page.
+  probe.getExtension('WEBGL_lose_context')?.loseContext();
+  return null;
+}
+
+// Starts the renderer into `canvas`, whose parent must be the #renderer-stage element. Calling it
+// again (React Strict Mode replays effects) does nothing.
+export function startRenderer(canvas: HTMLCanvasElement): void {
+  if (state.kind !== 'idle') return;
+  const reason = unsupportedReason();
+  if (reason) {
+    setState({ kind: 'unsupported', reason });
+    return;
+  }
+  setState({ kind: 'loading', detail: 'Downloading the renderer…' });
+
+  // Keystrokes aimed at the rest of the site must not reach the renderer, which listens on the whole
+  // document. This listener is added before the renderer's, so it runs first. (The GLFW port also
+  // listens for copy/cut/paste on the document; the site has no text fields yet, so those are not
+  // filtered.)
+  document.addEventListener('keydown', (e) => {
+    if (e.target !== canvas) e.stopImmediatePropagation();
+  });
+
+  canvas.addEventListener('webglcontextlost', () => {
+    // The renderer does not rebuild its GPU resources, so a lost context means reloading the page.
+    module?._lanterns_pause?.();
+    setState({ kind: 'context-lost' });
+  });
+
+  const base = `${import.meta.env.BASE_URL}renderer/`;
+  module = {
+    canvas,
+    arguments: ['--canvas-container', `#${STAGE_ID}`],
+    locateFile: (path) => base + path,
+    print: (text) => remember(text),
+    printErr: (text) => {
+      remember(text);
+      console.error(text);
+    },
+    setStatus: (text) => {
+      if (text && state.kind === 'loading') setState({ kind: 'loading', detail: text });
+    },
+    onRuntimeInitialized: () => {
+      // Emscripten calls main() right after this returns, and main() starts the main loop. Wait for
+      // it, so a pause requested meanwhile (the visitor already left the page) reaches a real loop.
+      // If main() fails instead, onLanternsExit has already moved the state on.
+      setTimeout(() => {
+        if (state.kind !== 'loading') return;
+        setState({ kind: 'running' });
+        if (!wantRunning) pauseRenderer();
+      }, 0);
+    },
+    // A lost context explains whatever fails after it, so its message stays on screen.
+    onAbort: (what) => {
+      if (state.kind === 'context-lost') return;
+      setState({ kind: 'error', message: `The renderer aborted: ${String(what)}`, log: [...log] });
+    },
+    onLanternsExit: (code) => {
+      if (state.kind === 'context-lost') return;
+      setState({ kind: 'stopped', code, log: [...log] });
+    },
+  };
+  window.Module = module;
+
+  const script = document.createElement('script');
+  script.src = `${base}lanterns.js`;
+  script.async = true;
+  script.onerror = () => {
+    setState({ kind: 'error', message: `Could not load ${script.src}.`, log: [] });
+  };
+  document.body.appendChild(script);
+}
+
+export function pauseRenderer(): void {
+  wantRunning = false;
+  if (state.kind !== 'running' || !module?._lanterns_pause) return;
+  module._lanterns_pause();
+  setState({ kind: 'paused' });
+}
+
+export function resumeRenderer(): void {
+  wantRunning = true;
+  if (state.kind !== 'paused' || !module?._lanterns_resume) return;
+  module._lanterns_resume();
+  setState({ kind: 'running' });
+}

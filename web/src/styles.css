@@ -1,0 +1,232 @@
+/* The site's four-color palette (the user's choice). Every color below refers to these variables; the
+   rendered scene keeps its own colors. Text is blue on cream or cream on blue (5.0:1, WCAG AA). Blue on
+   mist is only 4.1:1 and anything on sky is lower, so mist and sky are kept for borders and fills that
+   carry no text. --palette-blue-deep is the one derived shade (the user's choice, 2026-12-06): mixed
+   from the palette blue so the header and the canvas frame blend with the dark scene; cream on it is
+   about 16:1. */
+:root {
+  --palette-blue: #3368a0;
+  --palette-sky: #66a3bf;
+  --palette-mist: #c8dfdb;
+  --palette-cream: #f2efe7;
+  --palette-blue-deep: color-mix(in srgb, var(--palette-blue) 20%, black);
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--palette-cream);
+  color: var(--palette-blue);
+  font: 16px/1.5 var(--font);
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--palette-blue);
+  outline-offset: 2px;
+}
+
+kbd {
+  padding: 0 0.3em;
+  border: 1px solid var(--palette-sky);
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.85em;
+}
+
+/* Layout: header, then the page. On the live page the page fills the rest of the viewport. */
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--palette-blue-deep);
+  color: var(--palette-cream);
+}
+
+.site-header :focus-visible {
+  outline-color: var(--palette-cream);
+}
+
+.site-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-nav a {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.page-nav a:hover {
+  text-decoration: underline;
+}
+
+.page-nav a[aria-current='page'] {
+  background: var(--palette-cream);
+  color: var(--palette-blue);
+}
+
+.page-number {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.page-hint {
+  margin: 0 0 0 auto;
+  font-size: 0.85rem;
+}
+
+.site-main {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Live render: the canvas takes the space, the notes sit beside it (below it on narrow screens). */
+.layout-live {
+  height: 100dvh;
+}
+
+.layout-live .site-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+}
+
+.stage {
+  position: relative;
+  min-height: 0;
+  background: var(--palette-blue-deep);
+}
+
+.stage[hidden] {
+  display: none;
+}
+
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.stage-canvas canvas {
+  display: block;
+}
+
+.stage-canvas canvas:focus-visible {
+  outline-color: var(--palette-cream);
+  outline-offset: -3px;
+}
+
+.stage-status {
+  position: absolute;
+  inset: 1rem;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  background: var(--palette-cream);
+  border: 2px solid var(--palette-sky);
+  border-radius: 6px;
+}
+
+.stage-status h2 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
+.stage-status pre {
+  padding: 0.5rem;
+  border: 1px solid var(--palette-sky);
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+
+.stage-status button {
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--palette-blue);
+  color: var(--palette-cream);
+  font: inherit;
+  cursor: pointer;
+}
+
+.live-notes {
+  overflow: auto;
+  padding: 1rem;
+  border-left: 4px solid var(--palette-mist);
+  font-size: 0.9rem;
+}
+
+.live-notes p {
+  margin-top: 0;
+}
+
+.live-notes dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+}
+
+.live-notes dt {
+  font-weight: 600;
+}
+
+.live-notes dd {
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  .layout-live {
+    height: auto;
+  }
+
+  .layout-live .site-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 70dvh auto;
+  }
+
+  .page-hint {
+    display: none;
+  }
+}
+
+/* Text pages */
+.page-text {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.placeholder {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--palette-mist);
+}

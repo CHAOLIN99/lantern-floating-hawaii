@@ -4,6 +4,7 @@
 #include "gfx/Screenshot.h"
 #include "ui/UiTest.h"
 #include "gfx/Shader.h"
+#include "platform/PageHooks.h"
 #include "render/LanternRenderer.h"
 #include "sim/LanternShape.h"
 
@@ -75,11 +76,19 @@ bool App::init() {
     }
     glfwWindowHint(GLFW_VISIBLE, capture || options_.uiTest ? GLFW_FALSE : GLFW_TRUE);
 
-    window_ = glfwCreateWindow(options_.windowWidth, options_.windowHeight, "Lanterns", nullptr, nullptr);
+    // On the web a window title would replace the page's own title (the GLFW port sets document.title).
+    window_ = glfwCreateWindow(options_.windowWidth, options_.windowHeight, gfx::kWebGL ? nullptr : "Lanterns",
+                               nullptr, nullptr);
     if (!window_) {
         std::fprintf(stderr, "Failed to create an %s window\n", gfx::kWebGL ? "WebGL 2" : "OpenGL 4.1 core");
         return false;
     }
+    if (!options_.canvasContainer.empty() &&
+        !platform::fitCanvasToContainer(window_, options_.canvasContainer.c_str())) {
+        std::fprintf(stderr, "No page element matches --canvas-container '%s'\n", options_.canvasContainer.c_str());
+        return false;
+    }
+    platform::letTabLeaveCanvas();
     glfwMakeContextCurrent(window_);
     if (!gladLoadGL(glfwGetProcAddress)) {
         std::fprintf(stderr, "Failed to load OpenGL functions\n");
@@ -290,6 +299,7 @@ int App::run() {
                 app->shutdown();
                 // A page has no process exit code; report it where tests can read it.
                 std::printf("[Exit] code %d\n", app->loop_.exitCode);
+                platform::reportExit(app->loop_.exitCode);
             }
         },
         this, 0, true);

@@ -112,6 +112,32 @@ How the port differs from the desktop build:
   `[Exit] code N` in place of a process exit code.
 - Shaders and the UI font are packed into `lanterns.data`; F5 reloads that packed copy, not the
   files on disk. Esc does nothing (a page has nothing to quit to).
+- **Page hooks** (`src/platform/PageHooks.*`, no-ops on desktop): the page gets
+  `Module.onLanternsExit(code)` when the app stops (a rejected command line, a failed start, or the
+  end of a capture run), and can pause and resume the main loop with `Module._lanterns_pause()` /
+  `Module._lanterns_resume()`. Keys the app receives are kept from the browser, except Tab, so
+  keyboard users can leave the canvas. The window has no title on the web, so the page keeps its own.
+
+### The website (`web/`)
+
+A static React + TypeScript site (Vite, `HashRouter`) with three pages: the live render, the journey
+and the references. The live page runs the WebAssembly renderer above, unchanged, in a canvas that
+follows its container (`--canvas-container`); the module loads once per visit, and leaving the page
+pauses its loop. Node 24 and npm; the dependencies are pinned in `web/package-lock.json`.
+
+```sh
+# after building build-web as above
+cd web
+npm ci
+npm run sync-renderer   # copies build-web/lanterns.{js,wasm,data} to public/renderer/ (git-ignored)
+npm run dev             # or: npm run build, then serve web/dist
+```
+
+`.github/workflows/pages.yml` builds the renderer with Emscripten 7.0.3 and the site on every pull
+request, and on a push to `master` publishes `web/dist` to GitHub Pages (Pages must be enabled with
+"GitHub Actions" as its source). The site's UI uses the four palette colors in
+`web/src/styles.css`, plus one deep shade mixed from the palette blue for the header and canvas
+frame; the scene keeps its own colors.
 
 ## Test
 
@@ -157,6 +183,7 @@ started from any directory and shaders can be edited live (press F5).
 | `--splat` | Screenshot mode: drop a mouse-sized ripple once (at the orbit target or ahead of a fly camera) |
 | `--ripple-check` | Screenshot mode: also drop a splat, then re-center the field and check for seams; exit code 5 on failure |
 | `--lights <N>` | Active lantern point lights, 0–16 (default 16) |
+| `--canvas-container <sel>` | Web build only (rejected on desktop): the canvas follows the size of the page element matching CSS selector `<sel>` |
 | `--wave-check` | Screenshot mode: run the CPU-vs-GPU wave check on the last frame, exit with code 3 if it fails |
 | `--flow-check` | Screenshot mode: run the CPU-vs-GPU flow check on the last frame, exit with code 4 if it fails |
 | `--help` | Usage |
@@ -246,8 +273,10 @@ src/render/          Renderer, Sky, Shoreline, Water, Lanterns, Particles, Plana
                      LightManager, WaveCheck, FlowDebug, PostProcess, …
 src/ui/DebugUI.*     ImGui panel
 src/gfx/GLPlatform.* desktop OpenGL 4.1 vs WebGL 2 differences (extensions, GLSL ES dialect)
+src/platform/PageHooks.* web build: exit notice, pause/resume, canvas sizing, Tab (no-ops on desktop)
 src/platform/web/    web build only: GLAD stand-in header, test page shell
 shaders/             GLSL 410 core; common/ holds shared includes
+web/                 static React + TypeScript site (live render, journey, references)
 docs/report.md       final report
 docs/demo.mp4        75 s demo video
 docs/screenshots/    milestone screenshots

@@ -1639,3 +1639,52 @@ images look the same. In the browser, `--ripple-check`, `--wave-check` and `--fl
   250 ms press does. Not tested by hand with a real mouse.
 - Frame rate in the browser was not measured: the page ran hidden, where the browser throttles it.
 - Only Chrome on this Mac was tested.
+
+## Web port — Step 2: the site shell and Pages deploy (2026-12-06)
+
+### What changed
+- `web/`: a static React 19 + TypeScript (strict) site built with Vite 8, three pages under a
+  `HashRouter` (live render, journey, references), arrow-key page navigation, and the four palette
+  colors as CSS variables. Journey and references are placeholders for steps 4 and 5.
+- The live page runs the unchanged WebAssembly renderer from step 1. `web/src/renderer/renderer.ts`
+  loads it once per visit and tracks loading / running / paused / unsupported / error / stopped /
+  context-lost; `RendererStage` stays mounted for the whole site and only pauses the main loop when
+  another page is shown.
+- Renderer side, web only (`src/platform/PageHooks.*`, no-ops on desktop): `--canvas-container`
+  (rejected on desktop, with a ctest), an exit notice to the page (`Module.onLanternsExit`), exported
+  pause/resume, and a browser key callback that lets Tab leave the canvas. On the web the window gets
+  no title, because the GLFW port would otherwise overwrite the page title.
+- `.github/workflows/pages.yml`: builds Emscripten 7.0.3 + the site on pull requests; a push to
+  `master` also deploys to GitHub Pages. Actions are pinned by commit SHA; only the deploy job gets
+  `pages: write` and `id-token: write`.
+
+### Decisions
+- Keep Emscripten's plain (non-modular) output and the step-1 test page: the site sets
+  `window.Module` and adds the script tag itself, so one build serves both.
+- The GLFW port listens for keys on the whole document. A document listener added before it stops
+  keydown events whose target is not the canvas, so typing and Space on site controls never reach
+  the scene; clicking the canvas focuses it (the port alone misses this once focus has been on another
+  element).
+- Text is blue on cream or cream on blue only (5.0:1); mist and sky are used for borders, because
+  blue on mist is 4.1:1, below WCAG AA for body text.
+- The header and the canvas frame use `--palette-blue-deep` (20 % palette blue in black), the one
+  shade outside the four colors, chosen by the user because the palette blue bar stood out against
+  the dark scene.
+
+### Verified (Chrome in the Claude desktop browser pane, Apple M4)
+- Built site served from a subpath (`/lantern-floating-hawaii/`) like Pages: the renderer starts and
+  draws; the canvas follows its container at 2× device pixels and on viewport changes (1024, 900 and
+  375 px wide).
+- Leaving the live page pauses the loop (0 animation-frame requests in 1.5 s; about 30 before and
+  after); returning resumes it without loading the module again. Leaving while the module is still
+  loading: 2 frames run before the pause takes hold, then none.
+- Keyboard: arrows change pages when the canvas does not have focus and do not when it does; Tab
+  leaves the canvas.
+- States shown: load error (renderer script missing), context lost (`WEBGL_lose_context`). On the
+  test page: exit codes 0 (screenshot run), 2 (`--bogus`), 1 (`--canvas-container` matching nothing).
+- Native: build, all ctests, and md5-identical renders before/after (see the PR).
+
+### Not checked
+- The deploy itself (Pages is not enabled yet), other browsers, a real phone, and the unsupported
+  state (no browser without WebGL 2 was available). On a narrow screen the renderer's own ImGui
+  toolbar is wider than the canvas.

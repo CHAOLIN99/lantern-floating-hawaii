@@ -13,7 +13,8 @@ invent parameters, screenshots, measurements or deployment results; verify the a
 what was not checked. Its stop-and-ask gates (§16) cover changes nobody asked for: a renderer change
 the user requested, made one detail at a time as below, is already approved. The site's UI uses only
 the four-color palette the user chose, `#3368A0`, `#66A3BF`, `#C8DFDB`, `#F2EFE7` (defined once as CSS
-variables); the rendered scene keeps its own colors.
+variables), plus one approved derived shade, `--palette-blue-deep` (20% `#3368A0` in black) for the header
+and canvas frame; the rendered scene keeps its own colors.
 
 @docs/web-port-rules.md
 

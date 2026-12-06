@@ -53,6 +53,9 @@ struct AppOptions {
     bool autoSplat = false;    // screenshot mode: drop a mouse-sized splat ahead of the camera once
     int lightCount = -1;       // >= 0 overrides Params::Lights::count
     bool uiTest = false;       // click through every panel control in a hidden window, then exit
+    // Web build only: CSS selector of the element whose size the canvas follows (empty: fixed
+    // --window size).
+    std::string canvasContainer;
 };
 
 // Particle-count statistics over the timed frames of a --screenshot run.
