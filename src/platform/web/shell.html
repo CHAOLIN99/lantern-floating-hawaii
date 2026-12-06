@@ -28,6 +28,7 @@
     setStatus: (text) => { if (text) statusEl.textContent = text; },
     onRuntimeInitialized: () => { statusEl.textContent = 'Running ' + (argText || '(no options)'); },
     onAbort: (what) => { statusEl.textContent += '\nAborted: ' + what; },
+    onLanternsExit: (code) => { statusEl.textContent += '\nStopped with exit code ' + code; },
   };
   document.getElementById('canvas').addEventListener('webglcontextlost', (e) => {
     statusEl.textContent += '\nWebGL context lost; reload the page.';

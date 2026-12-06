@@ -1,4 +1,6 @@
 #include "App.h"
+#include "gfx/GLPlatform.h"
+#include "platform/PageHooks.h"
 #include "render/LightManager.h"
 #include "sim/LanternSim.h"
 
@@ -41,6 +43,8 @@ void printUsage(const char* exe) {
                 "  --ripple-check           screenshot mode: re-center the ripple field and check for seams\n"
                 "                           (also drops a splat); exit with code 5 if it fails\n"
                 "  --lights <N>             active lantern point lights, 0..16 (default 16)\n"
+                "  --canvas-container <sel> web build only: the canvas follows the size of the page\n"
+                "                           element matching CSS selector <sel>\n"
                 "  --help                   show this message\n",
                 exe);
 }
@@ -90,9 +94,7 @@ bool parseSeriesTimes(const char* s, std::vector<float>& out) {
     return !out.empty();
 }
 
-} // namespace
-
-int main(int argc, char** argv) {
+int runApp(int argc, char** argv) {
     AppOptions opts;
     bool framesGiven = false;
     for (int i = 1; i < argc; ++i) {
@@ -158,6 +160,8 @@ int main(int argc, char** argv) {
             opts.autoSplat = true;
         } else if (arg == "--ripple-check") {
             opts.rippleCheck = true;
+        } else if (arg == "--canvas-container" && hasValue && gfx::kWebGL) {
+            opts.canvasContainer = argv[++i];
         } else if (arg == "--lights" && hasValue && parseNonNegativeInt(argv[i + 1], opts.lightCount) &&
                    opts.lightCount <= render::LightBlock::kMaxLights) {
             ++i;
@@ -196,4 +200,14 @@ int main(int argc, char** argv) {
 
     App app(opts);
     return app.run();
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    // On the web a running app never gets here (the browser owns the loop; App::run reports its own
+    // exit), so this reports only a rejected command line or a failed start.
+    const int code = runApp(argc, argv);
+    platform::reportExit(code);
+    return code;
 }

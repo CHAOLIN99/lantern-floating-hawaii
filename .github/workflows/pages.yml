@@ -1,0 +1,85 @@
+# Builds the WebAssembly renderer and the React site (web/), and publishes the site to GitHub Pages.
+# Pull requests only build; a push to master also deploys. Deploying needs Pages enabled in the
+# repository settings with "GitHub Actions" as the source.
+name: Site
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cut a deploy short
+
+env:
+  EMSDK_VERSION: 7.0.3 # the Emscripten the web build was verified with (README "Web build")
+  EMSDK_COMMIT: 6f5f24bb9f054458008a460357f4c012f5808513 # emsdk tag 7.0.3; checked after cloning
+  NODE_VERSION: 24
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false # nothing here pushes; keep the token away from npm/emsdk scripts
+
+      - name: Install Emscripten ${{ env.EMSDK_VERSION }}
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          test "$(git -C "$RUNNER_TEMP/emsdk" rev-parse HEAD)" = "$EMSDK_COMMIT" ||
+            { echo "emsdk tag $EMSDK_VERSION no longer points at $EMSDK_COMMIT" >&2; exit 1; }
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build the renderer (WebAssembly)
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcc --version | head -1
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web --parallel
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the site
+        working-directory: web
+        run: |
+          npm ci
+          npm run sync-renderer
+          npm run build
+
+      - name: Check the site contents
+        run: |
+          for f in index.html renderer/lanterns.js renderer/lanterns.wasm renderer/lanterns.data; do
+            test -s "web/dist/$f" || { echo "missing or empty: web/dist/$f" >&2; exit 1; }
+          done
+          ls -l web/dist web/dist/renderer web/dist/assets
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: web/dist
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
