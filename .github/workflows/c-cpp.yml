@@ -6,13 +6,17 @@ on:
   pull_request:
     branches: [ "master" ]
 
+# Least privilege: the job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   build:
     # The project targets macOS on Apple Silicon (OpenGL 4.1 core).
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
     - name: configure
       run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     - name: build

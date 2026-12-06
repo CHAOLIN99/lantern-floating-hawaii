@@ -137,9 +137,9 @@ add_test(NAME flow_check
 add_test(NAME ripple_check
     COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_ripple.png ${LANTERNS_TEST_ARGS}
             --frames 300 --camera reference --splat --ripple-check)
-# Invalid command lines must be rejected with a message instead of being clamped or ignored.
 # Clicks, drags and types into every panel control and fails if one changes nothing.
 add_test(NAME ui_controls COMMAND lanterns --ui-test --window 960x600 --camera lantern)
+# Invalid command lines must be rejected with a message instead of being clamped or ignored.
 foreach(bad "--ui-test;--no-ui" "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
     string(REPLACE ";" "_" name "${bad}")
     add_test(NAME cli_rejects${name} COMMAND lanterns ${bad})

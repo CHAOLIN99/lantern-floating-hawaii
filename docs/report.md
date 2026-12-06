@@ -117,5 +117,5 @@ CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms 
 | Source (CMake + FetchContent) | repository root |
 | Demo video (60–90 s) | `docs/demo.mp4` |
 | This report | `docs/report.md` |
-| Screenshots | `docs/screenshots/m1.png` … `m9.png`, `fire_close.png` |
+| Screenshots | `docs/screenshots/m1.png`, `m5.png` … `m9.png`, `fire_close.png`, `ocean_before.png`, `ocean_after.png`, `ocean_after_high.png` |
 | Build / run / controls | `README.md` |
