@@ -140,6 +140,9 @@ by tab and section, each with a slider and an exact-value field. The renderer ru
 there; F1 still shows its ImGui panel, which also has the readouts and the CPU-vs-GPU checks the
 page panel leaves out. Node 24 and npm; the dependencies are pinned in `web/package-lock.json`.
 
+The references page lists the published ocean sources and the techniques the renderer uses.
+That text is [`web/src/content/references.json`](web/src/content/references.json), drawn from the project docs.
+
 ```sh
 # after building build-web as above
 cd web
