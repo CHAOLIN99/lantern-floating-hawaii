@@ -1594,3 +1594,48 @@ and iWave ripples. Fix the "floating oil" rigid scroll and three leftover artifa
 
 Kept from prior polish: navy troughs, short lantern streaks, glitter path, horizon fill, iWave.
 Step 5 (full FFT displacement) not started.
+
+## Web port — Step 1: the renderer in the browser (2026-12-06)
+
+### What changed
+- Emscripten 7.0.3 build of the unchanged renderer (`emcmake cmake -B build-web`), WebGL 2 through
+  the contrib.glfw3 port. The desktop target is untouched apart from the shared changes below.
+- `src/gfx/GLPlatform.*` holds the GL calls that differ (extensions, readback, point size, wireframe,
+  timers, shader dialect); `App.cpp` branches on `gfx::kWebGL` for the loop, window hints and swap;
+  `src/platform/web/glad/gl.h` stands in for GLAD. Shaders are converted at load time: only the version line changes, plus the precision
+  declarations and (for `gl_ClipDistance`) the ANGLE clip-distance extension.
+- `App::run()` now sets up a `RunLoop` and calls `App::frame()` per iteration, so the browser can
+  drive one frame per animation frame.
+- Shared changes that leave desktop output identical: screenshots read RGBA and drop alpha (GL ES only
+  guarantees RGBA reads), `glDrawBuffers(1, &none)` replaces `glDrawBuffer`, and the particle pass's
+  1×1 far-depth texture is uploaded as `UNSIGNED_INT` instead of `FLOAT`.
+
+### Decisions
+- Use the WebGL 2 extensions that match desktop behavior exactly (`WEBGL_clip_cull_distance`,
+  `EXT_depth_clamp`, float targets/blending/filtering) and refuse to start without them, rather than
+  approximating clipping or depth clamping in shaders.
+- No client-side wait in the web build's ripple readback (WebGL 2's maximum timeout is 0).
+
+### Measurements (Apple M4, Chrome in the Claude desktop browser pane, hidden page)
+Same command line on both sides (`--screenshot … --frames 120 --window 640x360 --no-ui`, 1280×720
+framebuffer); per-pixel max channel difference, native vs browser:
+
+| View | mean | > 8 levels | > 32 levels | max |
+|---|---|---|---|---|
+| reference | 0.162 (0.163 on a re-run) | 0.286 % | 0.042 % | 187 |
+| lantern | 0.043 | 0.049 % | 0.007 % | 147 |
+| high | 0.140 | 0.286 % | 0.026 % | 193 |
+| reference + flow arrows + trails | 0.162 | 0.287 % | 0.043 % | 192 |
+
+The large single-pixel differences sit on the shoreline's point-sprite city lights; side by side the
+images look the same. In the browser, `--ripple-check`, `--wave-check` and `--flow-check` all PASS
+(wave CPU vs GPU 3.67e-07 m, flow 8.36e-07 m/s).
+
+### Known limits
+- Chrome logs a readback performance warning every frame ("READ-usage buffer was written, then
+  fenced, but written again before being read back"). Readback works (the ripple summary reports
+  read heights); the fast path it mentions is not used yet.
+- An automated click with no time between press and release does not reach the ImGui panel; a
+  250 ms press does. Not tested by hand with a real mouse.
+- Frame rate in the browser was not measured: the page ran hidden, where the browser throttles it.
+- Only Chrome on this Mac was tested.

@@ -1,12 +1,12 @@
 #include "sim/RippleSim.h"
 
 #include "gfx/GLCheck.h"
+#include "gfx/GLPlatform.h"
 #include "gfx/Shader.h"
 #include "sim/LanternSim.h"
 
 #include <algorithm>
 #include <chrono>
-#include <cstring>
 
 namespace sim {
 
@@ -17,7 +17,9 @@ constexpr float kPreviewGain = 40.0f;      // preview color per meter of height 
 constexpr float kMinSplat = 1e-6f;         // m/s: smaller lantern velocity impulses are skipped
 constexpr float kSplatExtent = 3.0f;       // RIPPLE_SPLAT_EXTENT in common/ripple.glsl
 constexpr int kCheckGrid = 41;             // visible-surface sample points per axis in the shift check
-constexpr GLuint64 kWaitTimeoutNs = 1000000000ull;
+// Capture runs wait this long for the readback. WebGL 2 allows no client-side wait (its maximum
+// timeout is 0; the fence signals between browser tasks), so the web build never blocks.
+constexpr GLuint64 kWaitTimeoutNs = gfx::kWebGL ? 0 : 1000000000ull;
 constexpr double kPi = 3.14159265358979323846;
 
 constexpr int kUnitState = 0;
@@ -377,11 +379,8 @@ void RippleSim::collectReadback(const Params::Ripples& p, bool wait) {
         glDeleteSync(r.fence);
         r.fence = nullptr;
         glBindBuffer(GL_PIXEL_PACK_BUFFER, r.pbo);
-        const void* src = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0,
-                                           static_cast<GLsizeiptr>(heights_.h_.size() * sizeof(float)), GL_MAP_READ_BIT);
-        if (src) {
-            std::memcpy(heights_.h_.data(), src, heights_.h_.size() * sizeof(float));
-            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+        const auto bytes = static_cast<GLsizeiptr>(heights_.h_.size() * sizeof(float));
+        if (gfx::readPackBuffer(bytes, heights_.h_.data())) {
             heights_.frame_ = r.frame;
             collected = true;
             ++stats_.readbacks;

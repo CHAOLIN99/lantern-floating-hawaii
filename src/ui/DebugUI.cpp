@@ -4,6 +4,7 @@
 #include "fx/LodManager.h"
 #include "fx/SmokeEmitter.h"
 #include "gfx/Camera.h"
+#include "gfx/GLPlatform.h"
 #include "render/FlowDebug.h"
 #include "render/LightManager.h"
 #include "render/WaveCheck.h"
@@ -543,7 +544,10 @@ void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned tex
     ImGui::SliderFloat("Blur vertical", &r.blurV, 0.0f, 8.0f, "%.1f texels");
     ImGui::SliderFloat("Strength", &r.strength, 0.0f, 8.0f);
     ImGui::SliderFloat("Min Fresnel", &r.minFresnel, 0.0f, 1.0f, "%.2f (reflected objects)");
-    ImGui::Text("Target %dx%d, GPU %.3f ms", stats.reflectionW, stats.reflectionH, stats.reflectionGpuMs);
+    if (gfx::gpuTimersAvailable())
+        ImGui::Text("Target %dx%d, GPU %.3f ms", stats.reflectionW, stats.reflectionH, stats.reflectionGpuMs);
+    else
+        ImGui::Text("Target %dx%d, GPU n/a", stats.reflectionW, stats.reflectionH);
     if (r.enabled && r.showTexture && texture != 0 && stats.reflectionW > 0) {
         const float w = ImGui::GetContentRegionAvail().x;
         const float h = w * static_cast<float>(stats.reflectionH) / static_cast<float>(stats.reflectionW);
@@ -583,8 +587,11 @@ void drawRipples(Params::Ripples& r, const sim::RippleStats& s, const sim::Rippl
     }
     ImGui::Text("Field %.0f m / %d^2 (%.1f cm/texel)", sim::RippleSim::kFieldSize, sim::RippleSim::kResolution,
                 sim::RippleSim::kCellSize * 100.0f);
-    ImGui::Text("GPU %.3f ms, %d steps this frame, %lld ever; readback %.3f ms", s.gpuMs, s.steps, s.stepsEver,
-                s.readbackMs);
+    if (gfx::gpuTimersAvailable())
+        ImGui::Text("GPU %.3f ms, %d steps this frame, %lld ever; readback %.3f ms", s.gpuMs, s.steps, s.stepsEver,
+                    s.readbackMs);
+    else
+        ImGui::Text("GPU n/a, %d steps this frame, %lld ever; readback %.3f ms", s.steps, s.stepsEver, s.readbackMs);
     ImGui::Text("Lantern splats %d, mouse this frame %d (%lld ever), recenters %d", s.lanternSplats, s.mouseSplats,
                 s.mouseSplatsEver, s.recenters);
     ImGui::Text("Readback max |h| %.4f m; readbacks %lld (skipped %lld)", s.maxAbs, s.readbacks, s.readbackSkips);
@@ -857,10 +864,14 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
                              overlay, 0.0f, std::max(maxMs, 20.0f), ImVec2(-1.0f, 56.0f));
             if (beginStatTable("perf")) {
                 statRow("Frame", "%.1f fps (%.2f ms)", stats.fps, stats.frameMs);
-                statRow("GPU scene", "%.3f ms", stats.sceneGpuMs);
-                statRow("GPU post", "%.3f ms", stats.postGpuMs);
-                statRow("GPU reflection", "%.3f ms", stats.reflectionGpuMs);
-                statRow("GPU ripples", "%.3f ms", stats.rippleGpuMs);
+                if (gfx::gpuTimersAvailable()) {
+                    statRow("GPU scene", "%.3f ms", stats.sceneGpuMs);
+                    statRow("GPU post", "%.3f ms", stats.postGpuMs);
+                    statRow("GPU reflection", "%.3f ms", stats.reflectionGpuMs);
+                    statRow("GPU ripples", "%.3f ms", stats.rippleGpuMs);
+                } else {
+                    statRow("GPU", "n/a (this browser has no GPU timer queries)");
+                }
                 statRow("Simulation", "%d steps, %.3f ms (lanterns %.3f ms/step)", stats.substeps, stats.simMs,
                         lanterns.stepMs);
                 statRow("Fire / smoke", "%.3f / %.3f ms, upload %.3f ms", stats.fireMs, stats.smokeMs,

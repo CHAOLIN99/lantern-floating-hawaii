@@ -83,10 +83,31 @@ public:
     App(const App&) = delete;
     App& operator=(const App&) = delete;
 
-    // Returns the process exit code.
+    // Returns the process exit code. In the browser it hands the loop to requestAnimationFrame and
+    // does not return.
     int run();
 
 private:
+    // State of the main loop that run() sets up and each frame() advances.
+    struct RunLoop {
+        bool demo = false;
+        bool screenshot = false;
+        bool series = false;
+        bool capture = false;
+        bool timedCapture = false; // screenshot or series: stop after options_.frames
+        double captureDt = 0.0;    // fixed frame time while capturing
+        double last = 0.0;         // glfwGetTime() at the previous frame
+        double perfStart = 0.0;    // start of the timed frames
+        int frame = 0;
+        bool demoStarted = false;
+        std::vector<float> seriesTimes;
+        size_t seriesNext = 0;
+        int exitCode = 0;
+    };
+
+    // One iteration of the main loop. Returns false once the loop should stop.
+    bool frame();
+
     // Screenshot-mode report on stdout. Returns a non-zero exit code if a requested check failed.
     int printSummary(double perfStart, int frame, int fbW, int fbH);
     bool init();
@@ -151,6 +172,7 @@ private:
     float pendingScroll_ = 0.0f;
 
     double smoothedFrameDt_ = 0.0;
+    RunLoop loop_;
 
     void queueMouseSplat(float cursorX, float cursorY);
     void queueAutoSplat();

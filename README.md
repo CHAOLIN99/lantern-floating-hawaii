@@ -77,6 +77,42 @@ cmake --build build
 ./build/lanterns --demo docs/demo.mp4 --window 640x360   # record the 75 s demo (needs ffmpeg)
 ```
 
+## Web build (WebAssembly + WebGL 2)
+
+The same C++ and shaders also build for the browser with Emscripten (tested with 7.0.3, installed in
+`~/emsdk`). The native build above is unaffected.
+
+```sh
+source ~/emsdk/emsdk_env.sh
+emcmake cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-web
+python3 -m http.server 8765 --directory build-web   # then open http://localhost:8765/lanterns.html
+```
+
+`build-web/lanterns.html` is a bare test page (`src/platform/web/shell.html`). Command-line options
+go in the URL, for example `lanterns.html?args=--camera%20reference%20--window%20640x360`, and
+screenshot mode works too: `--screenshot /out/web.png` writes into Emscripten's in-memory file
+system, which the page exposes as `FS`.
+
+How the port differs from the desktop build:
+
+- **GL:** `src/platform/web/glad/gl.h` stands in for GLAD, and `src/gfx/GLPlatform.*` holds the GL
+  calls that differ; `App.cpp` branches on `gfx::kWebGL` for the main loop, window hints and buffer
+  swap. Shaders stay `#version 410 core` on disk; at load time only the version
+  line is replaced with `#version 300 es` plus the precision declarations GLSL ES requires (and the
+  clip-distance extension where a vertex shader writes `gl_ClipDistance`).
+- **Required WebGL 2 extensions:** `EXT_color_buffer_float`, `EXT_float_blend`,
+  `OES_texture_float_linear`, `WEBGL_clip_cull_distance` and `EXT_depth_clamp`. Without one of them
+  the app stops with a message naming it instead of drawing something wrong.
+- **Optional:** GPU timers (`EXT_disjoint_timer_query_webgl2`; the panel shows "n/a" without them),
+  anisotropic filtering, and the wireframe view (`WEBGL_polygon_mode`).
+- **Loop and readback:** the browser drives `App::frame()` once per animation frame. The ripple
+  readback never blocks (WebGL 2 has no client-side wait), so a capture run may feed lanterns a
+  frame later than native. When a run stops (for example after `--screenshot`), the page logs
+  `[Exit] code N` in place of a process exit code.
+- Shaders and the UI font are packed into `lanterns.data`; F5 reloads that packed copy, not the
+  files on disk. Esc does nothing (a page has nothing to quit to).
+
 ## Test
 
 ```sh
@@ -209,6 +245,8 @@ src/fx/              ParticleSystem, LodManager, FireEmitter, SmokeEmitter
 src/render/          Renderer, Sky, Shoreline, Water, Lanterns, Particles, PlanarReflection,
                      LightManager, WaveCheck, FlowDebug, PostProcess, …
 src/ui/DebugUI.*     ImGui panel
+src/gfx/GLPlatform.* desktop OpenGL 4.1 vs WebGL 2 differences (extensions, GLSL ES dialect)
+src/platform/web/    web build only: GLAD stand-in header, test page shell
 shaders/             GLSL 410 core; common/ holds shared includes
 docs/report.md       final report
 docs/demo.mp4        75 s demo video

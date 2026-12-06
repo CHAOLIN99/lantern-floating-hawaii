@@ -6,11 +6,11 @@
 
 ## 0. Background and what changed
 
-The original proposal (`CS 655 Project Proposal Real-Time Fireplace Simulation.md`) described a fireplace with particle fire and smoke in C++/OpenGL. **The course topics and toolchain stay the same: particle systems and fire/smoke, in C++/OpenGL.** The scene is new:
+The original proposal ([`docs/proposal.md`](docs/proposal.md)) described a fireplace with particle fire and smoke in C++/OpenGL. **The course topics and toolchain stay the same: particle systems and fire/smoke, in C++/OpenGL.** The scene is new:
 
 | Original proposal | This plan |
 |---|---|
-| Indoor fireplace with logs | Sunset ocean with many floating paper lanterns (reference: `Lantern-floating-Hawaii.jpg`) |
+| Indoor fireplace with logs | Sunset ocean with many floating paper lanterns (reference: `assets/reference/Lantern-floating-Hawaii.jpg`) |
 | One big fire | A small candle flame **inside every lantern**, made with particles |
 | Smoke from the fire | A thin wisp of smoke from the top of each lantern (near lanterns only) |
 | Flickering point light in the fireplace | Each lantern flickers and lights the paper, the water, and its neighbors |

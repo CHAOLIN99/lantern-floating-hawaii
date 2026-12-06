@@ -2,6 +2,7 @@
 
 #include "sim/Hash.h"
 
+#include "gfx/GLPlatform.h"
 #include "gfx/Shader.h"
 #include "render/SkyRenderer.h"
 
@@ -221,7 +222,7 @@ int ShorelineRenderer::drawLights(const RenderContext& ctx) {
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); // additive light, coverage alpha unchanged
-    glEnable(GL_PROGRAM_POINT_SIZE);
+    gfx::setProgramPointSize(true);
     lightShader_->use();
     lightShader_->set("uViewProj", ctx.viewProj);
     lightShader_->set("uClipPlane", ctx.clipPlane);
@@ -232,7 +233,7 @@ int ShorelineRenderer::drawLights(const RenderContext& ctx) {
     lightShader_->set("uFlicker", shore.lightFlicker);
     lightShader_->set("uFlickerSpeed", shore.lightFlickerSpeed);
     lights_.draw();
-    glDisable(GL_PROGRAM_POINT_SIZE);
+    gfx::setProgramPointSize(false);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     return 1;

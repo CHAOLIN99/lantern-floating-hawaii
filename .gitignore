@@ -1,4 +1,5 @@
 build/
+build-web/
 .agent_logs/
 .DS_Store
 .cache/

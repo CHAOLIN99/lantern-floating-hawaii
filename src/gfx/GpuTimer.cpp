@@ -1,5 +1,7 @@
 #include "gfx/GpuTimer.h"
 
+#include "gfx/GLPlatform.h"
+
 namespace gfx {
 
 GpuTimer::~GpuTimer() {
@@ -20,10 +22,12 @@ void GpuTimer::collect(int slot) {
 }
 
 void GpuTimer::begin() {
+    if (!gpuTimersAvailable()) return; // smoothedMs() stays 0; the panel shows "n/a"
     if (!created_) {
         glGenQueries(kRing, queries_.data());
         created_ = true;
     }
+    if (gpuTimerDisjoint()) pending_.fill(false); // results in flight are invalid: drop them
     for (int i = 0; i < kRing; ++i) collect(i);
     // All slots still in flight: skip this frame rather than wait.
     if (pending_[static_cast<size_t>(slot_)]) return;

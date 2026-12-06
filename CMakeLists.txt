@@ -23,13 +23,19 @@ include(FetchContent)
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
-set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
-set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(GLFW_INSTALL        OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(glfw
-    URL https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.zip
-    SYSTEM)
+# The web build (emcmake, see README) gets GLFW from Emscripten's contrib.glfw3 port and GL from
+# Emscripten itself, so it skips the GLFW download and GLAD.
+if(EMSCRIPTEN)
+    set(LANTERNS_GLFW_PORT --use-port=contrib.glfw3)
+else()
+    set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL        OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(glfw
+        URL https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.zip
+        SYSTEM)
+endif()
 
 set(GLM_BUILD_TESTS   OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -45,9 +51,12 @@ FetchContent_Declare(stb
     URL https://raw.githubusercontent.com/nothings/stb/9600522de53973336fa033a289858a4354cbb04c/stb_image_write.h
     DOWNLOAD_NO_EXTRACT TRUE)
 
-FetchContent_MakeAvailable(glfw glm imgui stb)
-
-add_subdirectory(external/glad)
+if(EMSCRIPTEN)
+    FetchContent_MakeAvailable(glm imgui stb)
+else()
+    FetchContent_MakeAvailable(glfw glm imgui stb)
+    add_subdirectory(external/glad)
+endif()
 
 add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp
@@ -57,7 +66,12 @@ add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
 target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
-target_link_libraries(imgui PUBLIC glfw)
+if(EMSCRIPTEN)
+    target_compile_options(imgui PUBLIC ${LANTERNS_GLFW_PORT})
+    target_link_options(imgui PUBLIC ${LANTERNS_GLFW_PORT})
+else()
+    target_link_libraries(imgui PUBLIC glfw)
+endif()
 # Item hooks for --ui-test (src/ui/UiTest.cpp); inert until the test turns them on.
 target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_TEST_ENGINE)
 
@@ -76,6 +90,7 @@ add_executable(lanterns
     src/fx/ParticleSystem.cpp
     src/fx/SmokeEmitter.cpp
     src/gfx/GLCheck.cpp
+    src/gfx/GLPlatform.cpp
     src/gfx/Shader.cpp
     src/gfx/Mesh.cpp
     src/gfx/Camera.cpp
@@ -107,13 +122,34 @@ add_executable(lanterns
     src/ui/UiTest.cpp)
 
 target_include_directories(lanterns PRIVATE src)
-find_package(Threads REQUIRED)
-target_link_libraries(lanterns PRIVATE glad glm::glm imgui stb Threads::Threads) # imgui brings glfw
-target_compile_definitions(lanterns PRIVATE
-    GLFW_INCLUDE_NONE
-    SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
-    SCREENSHOT_DIR="${CMAKE_SOURCE_DIR}/docs/screenshots"
-    UI_FONT_PATH="${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf")
+target_compile_definitions(lanterns PRIVATE GLFW_INCLUDE_NONE)
+if(EMSCRIPTEN)
+    # WebGL 2: src/platform/web/glad/gl.h stands in for GLAD. Shaders and the UI font are packed into
+    # lanterns.data and mounted at the paths below in Emscripten's in-memory file system.
+    target_include_directories(lanterns BEFORE PRIVATE src/platform/web)
+    target_link_libraries(lanterns PRIVATE glm::glm imgui stb) # imgui brings the GLFW port
+    target_compile_definitions(lanterns PRIVATE
+        SHADER_DIR="/shaders"
+        SCREENSHOT_DIR="/screenshots"
+        UI_FONT_PATH="/fonts/Roboto-Medium.ttf")
+    target_link_options(lanterns PRIVATE
+        -sMIN_WEBGL_VERSION=2
+        -sMAX_WEBGL_VERSION=2
+        -sALLOW_MEMORY_GROWTH=1
+        "--preload-file=${CMAKE_SOURCE_DIR}/shaders@/shaders"
+        "--preload-file=${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf@/fonts/Roboto-Medium.ttf"
+        # FS lets a test page read files the app wrote (e.g. a --screenshot PNG) back out.
+        -sEXPORTED_RUNTIME_METHODS=FS
+        "--shell-file=${CMAKE_SOURCE_DIR}/src/platform/web/shell.html")
+    set_target_properties(lanterns PROPERTIES SUFFIX ".html" LINK_DEPENDS "${CMAKE_SOURCE_DIR}/src/platform/web/shell.html")
+else()
+    find_package(Threads REQUIRED)
+    target_link_libraries(lanterns PRIVATE glad glm::glm imgui stb Threads::Threads) # imgui brings glfw
+    target_compile_definitions(lanterns PRIVATE
+        SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
+        SCREENSHOT_DIR="${CMAKE_SOURCE_DIR}/docs/screenshots"
+        UI_FONT_PATH="${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf")
+endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(lanterns PRIVATE -Wall -Wextra -Wpedantic)
@@ -123,6 +159,10 @@ endif()
 
 # Put the executable at build/lanterns regardless of generator.
 set_target_properties(lanterns PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
+if(EMSCRIPTEN)
+    return() # the tests below run the native binary
+endif()
 
 # ---------------------------------------------------------------------------
 # Tests (ctest). The check modes compare the GPU result against an independent CPU model and exit
@@ -137,9 +177,9 @@ add_test(NAME flow_check
 add_test(NAME ripple_check
     COMMAND lanterns --screenshot ${CMAKE_BINARY_DIR}/test_ripple.png ${LANTERNS_TEST_ARGS}
             --frames 300 --camera reference --splat --ripple-check)
-# Invalid command lines must be rejected with a message instead of being clamped or ignored.
 # Clicks, drags and types into every panel control and fails if one changes nothing.
 add_test(NAME ui_controls COMMAND lanterns --ui-test --window 960x600 --camera lantern)
+# Invalid command lines must be rejected with a message instead of being clamped or ignored.
 foreach(bad "--ui-test;--no-ui" "--lights;17" "--lanterns;0" "--window;640" "--camera;sideways" "--frames;-5" "--bogus")
     string(REPLACE ";" "_" name "${bad}")
     add_test(NAME cli_rejects${name} COMMAND lanterns ${bad})
