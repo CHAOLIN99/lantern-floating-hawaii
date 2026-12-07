@@ -54,7 +54,8 @@ struct FrameStats {
     int farGlowInstances = 0;
     int lodNear = 0, lodMid = 0, lodFar = 0;
     float particlePrepareMs = 0.0f; // CPU time to build and upload the sprites
-    int framebufferW = 0, framebufferH = 0;
+    int framebufferW = 0, framebufferH = 0; // canvas / default FB pixels
+    int sceneW = 0, sceneH = 0;             // HDR scene size (may be capped on web)
     int windowW = 0, windowH = 0;
     std::array<float, kHistory> frameMsHistory{};
     int historyOffset = 0;

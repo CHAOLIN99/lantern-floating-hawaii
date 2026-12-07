@@ -41,7 +41,7 @@ bool PostProcess::resize(int fbWidth, int fbHeight) {
 }
 
 int PostProcess::apply(const gfx::Framebuffer& hdr, const Params::Rendering& r, gfx::FullscreenTriangle& fullscreen,
-                       int fbWidth, int fbHeight) {
+                       int outWidth, int outHeight) {
     if (!brightPass_->valid() || !blur_->valid() || !composite_->valid()) return 0;
     int draws = 0;
     glDisable(GL_DEPTH_TEST);
@@ -84,13 +84,14 @@ int PostProcess::apply(const gfx::Framebuffer& hdr, const Params::Rendering& r, 
     glDisable(GL_BLEND);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, fbWidth, fbHeight);
+    glViewport(0, 0, outWidth, outHeight);
     composite_->use();
     composite_->set("uScene", 0);
     composite_->set("uBloom", 1);
     composite_->set("uBloomStrength", r.bloomStrength / static_cast<float>(kBloomLevels));
     composite_->set("uExposure", r.exposure);
     composite_->set("uVignette", r.vignette);
+    // hdr color is GL_LINEAR (Framebuffer::create); upscales cleanly when scene < output.
     bindTexture(0, hdr.colorTexture());
     bindTexture(1, bloom_[0].colorTexture());
     fullscreen.draw();

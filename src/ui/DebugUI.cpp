@@ -945,8 +945,13 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
                         stats.farGlowInstances);
                 statRow("Flow arrows", "%d", stats.flowArrows);
                 statRow("Sim time", "%.2f s (%lld steps)", stats.simTime, stats.totalSteps);
-                statRow("Framebuffer", "%dx%d (window %dx%d)", stats.framebufferW, stats.framebufferH,
-                        stats.windowW, stats.windowH);
+                if (stats.sceneW != stats.framebufferW || stats.sceneH != stats.framebufferH) {
+                    statRow("Framebuffer", "%dx%d, scene %dx%d (window %dx%d)", stats.framebufferW,
+                            stats.framebufferH, stats.sceneW, stats.sceneH, stats.windowW, stats.windowH);
+                } else {
+                    statRow("Framebuffer", "%dx%d (window %dx%d)", stats.framebufferW, stats.framebufferH,
+                            stats.windowW, stats.windowH);
+                }
                 ImGui::EndTable();
             }
         }

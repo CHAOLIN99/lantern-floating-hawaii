@@ -106,7 +106,8 @@ void Renderer::render(const RenderContext& ctx, const fx::LodManager& lod) {
     sceneTimer_.end();
 
     postTimer_.begin();
-    draws += post_.apply(hdr_, ctx.params.rendering, fullscreen_, ctx.fbWidth, ctx.fbHeight);
+    // Bloom runs at scene size; the final composite writes the full output (canvas) size.
+    draws += post_.apply(hdr_, ctx.params.rendering, fullscreen_, ctx.outWidth, ctx.outHeight);
     postTimer_.end();
 
     stats_.drawCalls = draws;

@@ -450,8 +450,13 @@ int App::printSummary(double perfStart, int frame, int fbW, int fbH) {
     const int timed = frame - kPerfWarmupFrames;
     if (timed > 0) {
         const double ms = (end - perfStart) * 1000.0 / timed;
-        std::printf("[Perf] %d frames timed, avg %.3f ms/frame (%.1f FPS), framebuffer %dx%d\n", timed, ms,
-                    1000.0 / ms, fbW, fbH);
+        if (stats_.sceneW != fbW || stats_.sceneH != fbH) {
+            std::printf("[Perf] %d frames timed, avg %.3f ms/frame (%.1f FPS), framebuffer %dx%d, scene %dx%d\n",
+                        timed, ms, 1000.0 / ms, fbW, fbH, stats_.sceneW, stats_.sceneH);
+        } else {
+            std::printf("[Perf] %d frames timed, avg %.3f ms/frame (%.1f FPS), framebuffer %dx%d\n", timed, ms,
+                        1000.0 / ms, fbW, fbH);
+        }
     }
     const render::RenderStats& rs = renderer_->stats();
     if (gfx::gpuTimersAvailable()) {
@@ -712,16 +717,24 @@ void App::updateFrameStats(double realDt) {
 }
 
 void App::render() {
-    const int fbW = stats_.framebufferW;
-    const int fbH = stats_.framebufferH;
-    if (fbW <= 0 || fbH <= 0) return; // minimized
+    const int outW = stats_.framebufferW;
+    const int outH = stats_.framebufferH;
+    if (outW <= 0 || outH <= 0) return; // minimized
 
+    int sceneW = outW;
+    int sceneH = outH;
+    render::sceneRenderSize(outW, outH, sceneW, sceneH);
+    stats_.sceneW = sceneW;
+    stats_.sceneH = sceneH;
+
+    // Aspect from the output canvas so picks/orbit match the window; scene size keeps the same ratio.
     const Params::Camera& c = params_.camera;
-    camera_.setPerspective(c.fovDeg, static_cast<float>(fbW) / static_cast<float>(fbH), c.nearZ, c.farZ);
+    camera_.setPerspective(c.fovDeg, static_cast<float>(outW) / static_cast<float>(outH), c.nearZ, c.farZ);
     const glm::mat4 view = camera_.view();
     const glm::mat4 proj = camera_.projection();
     const render::RenderContext ctx{params_, waves_, flow_, lanterns_, particles_, *ripples_, view, proj, proj * view,
-                                    camera_.position(), static_cast<float>(stats_.simTime), fbW, fbH};
+                                    camera_.position(), static_cast<float>(stats_.simTime), sceneW, sceneH, outW,
+                                    outH};
     renderer_->render(ctx, lod_);
 
     const render::RenderStats& rs = renderer_->stats();

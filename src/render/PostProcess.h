@@ -23,9 +23,10 @@ public:
     // Sizes the bloom chain for a scene of fbWidth x fbHeight (level 0 is half resolution).
     // Returns false if a bloom target could not be created.
     bool resize(int fbWidth, int fbHeight);
-    // Returns the number of draw calls issued.
+    // Bloom from `hdr` (scene size); tone-map/composite into the default framebuffer at outWidth x
+    // outHeight. Returns the number of draw calls issued.
     int apply(const gfx::Framebuffer& hdr, const Params::Rendering& r, gfx::FullscreenTriangle& fullscreen,
-              int fbWidth, int fbHeight);
+              int outWidth, int outHeight);
 
 private:
     std::array<gfx::Framebuffer, kBloomLevels> bloom_;
