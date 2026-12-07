@@ -172,8 +172,8 @@ void main() {
         // Far / rough water: lean on mips so shore-light rows never resolve as discrete taps.
         float mipAlong = mipAcross + 0.7 + 2.2 * sigma + smoothstep(40.0, 180.0, dist) * 1.2;
         float aniso = max(uReflectMip.y, 0.0);
-        // Hard cap streak half-length in screen UV (~1.5–3 lantern heights). Do NOT grow with
-        // near-camera 1/dist — that let bottom-of-frame water pull mid-frame lanterns downward.
+        // Hard cap streak half-length in screen UV (~1.5–3 lantern heights). Do not scale with
+        // near-camera 1/dist: that would let bottom-of-frame water pull mid-frame lanterns downward.
         float streakHalf = 0.012 * (aniso / 4.0);
         streakHalf *= mix(1.15, 0.70, smoothstep(8.0, 60.0, dist));
         streakHalf = clamp(streakHalf * (1.0 + 0.35 * sigma), 0.004, 0.016);

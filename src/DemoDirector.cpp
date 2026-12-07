@@ -155,18 +155,15 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
 
         if (t < 40.0f) {
             params.demoUiFocus = 1; // Fire
-            // Flame size: 1 → 2.2
             params.fire.flameSize = glm::mix(1.0f, 2.2f, segment(t, 36.0f, 40.0f));
         } else if (t < 45.0f) {
             params.demoUiFocus = 2; // Flow
             params.fire.flameSize = 2.2f;
-            // Flow swirl: 0.25 → 0.7
             params.flow.curlStrength = glm::mix(0.25f, 0.7f, segment(t, 40.0f, 45.0f));
         } else {
             params.demoUiFocus = 3; // Waves
             params.fire.flameSize = 2.2f;
             params.flow.curlStrength = 0.7f;
-            // Wave height: 1 → 2.5
             params.waves.amplitudeScale = glm::mix(1.0f, 2.5f, segment(t, 45.0f, 50.0f));
         }
         return;

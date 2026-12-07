@@ -24,6 +24,8 @@ constexpr double kPi = 3.14159265358979323846;
 
 constexpr int kUnitState = 0;
 constexpr int kUnitSplats = 1;
+constexpr GLsizeiptr kReadbackBytes =
+    RippleHeights::kSize * RippleHeights::kSize * static_cast<GLsizeiptr>(sizeof(float));
 
 using Clock = std::chrono::steady_clock;
 
@@ -129,11 +131,10 @@ bool RippleSim::init(gfx::ShaderLibrary& shaders) {
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-    const GLsizeiptr bytes = RippleHeights::kSize * RippleHeights::kSize * static_cast<GLsizeiptr>(sizeof(float));
     for (Readback& r : readbacks_) {
         glGenBuffers(1, &r.pbo);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, r.pbo);
-        GL_CHECK(glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ));
+        GL_CHECK(glBufferData(GL_PIXEL_PACK_BUFFER, kReadbackBytes, nullptr, GL_STREAM_READ));
     }
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
@@ -195,8 +196,7 @@ void RippleSim::place(const Params::Ripples& p, glm::vec3 cameraPos, glm::vec3 c
     frame_.fadeInner = std::max(frame_.fadeOuter - std::max(p.fadeWidth, 1e-3f), 0.0f);
 }
 
-// Texel i of the new field is texel i + shift of the old one (same world position); texels that
-// come from outside the old field start flat.
+// See ripple_shift.frag for the texel copy.
 void RippleSim::recenter(glm::ivec2 newCenterCells) {
     const glm::ivec2 shift = newCenterCells - centerCells_;
     centerCells_ = newCenterCells;
@@ -355,10 +355,8 @@ void RippleSim::startReadback() {
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, small_.id());
     glBindBuffer(GL_PIXEL_PACK_BUFFER, r.pbo);
-    // Chrome keeps a shadow of this GL_STREAM_READ buffer across fenceSync and does not drop it
-    // when collectReadback copies the bytes, so the next fill would warn. Desktop does not.
-    const GLsizeiptr bytes = RippleHeights::kSize * RippleHeights::kSize * static_cast<GLsizeiptr>(sizeof(float));
-    gfx::reallocatePackBuffer(bytes);
+    // WebGL: free Chrome's STREAM_READ shadow before the next fill (see GLPlatform.h).
+    gfx::reallocatePackBuffer(kReadbackBytes);
     GL_CHECK(glReadPixels(0, 0, RippleHeights::kSize, RippleHeights::kSize, GL_RED, GL_FLOAT, nullptr));
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -383,8 +381,7 @@ void RippleSim::collectReadback(const Params::Ripples& p, bool wait) {
         glDeleteSync(r.fence);
         r.fence = nullptr;
         glBindBuffer(GL_PIXEL_PACK_BUFFER, r.pbo);
-        const auto bytes = static_cast<GLsizeiptr>(heights_.h_.size() * sizeof(float));
-        if (gfx::readPackBuffer(bytes, heights_.h_.data())) {
+        if (gfx::readPackBuffer(kReadbackBytes, heights_.h_.data())) {
             heights_.frame_ = r.frame;
             collected = true;
             ++stats_.readbacks;

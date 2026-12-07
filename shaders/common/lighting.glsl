@@ -6,7 +6,6 @@
 #define SKY_ROUGH_SAMPLES 6
 #define SKY_ROUGH_GOLDEN 2.399963229728653 // Vogel spiral angle (radians)
 
-// Schlick's Fresnel approximation.
 float fresnelSchlick(float f0, float cosTheta) {
     return f0 + (1.0 - f0) * pow(1.0 - clamp(cosTheta, 0.0, 1.0), 5.0);
 }
