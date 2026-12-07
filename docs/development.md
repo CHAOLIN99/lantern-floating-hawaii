@@ -196,6 +196,7 @@ request, and on a push to `master` publishes `web/dist` to GitHub Pages (Pages m
 "GitHub Actions" as its source). The site's UI uses the four palette colors in
 `web/src/styles.css`, plus one deep shade mixed from the palette blue for the header and canvas
 frame; the scene keeps its own colors.
+- Favicon: the red paper lantern from [Twemoji](https://github.com/twitter/twemoji) v14.0.2 by Twitter, Inc and other contributors, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). Files: `web/public/favicon.svg` (unchanged Twemoji `1f3ee.svg`), `web/public/favicon-32x32.png` and `web/public/apple-touch-icon.png` (rendered from it with `sips -s format png -z …`).
 
 ### Journey captures
 
