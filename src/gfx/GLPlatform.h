@@ -48,6 +48,15 @@ void setProgramPointSize(bool on);
 // if the GL reported an error.
 bool readPackBuffer(GLsizeiptr bytes, void* dst);
 
+// The bound GL_PIXEL_PACK_BUFFER is about to be filled again by glReadPixels. Desktop leaves it
+// allocated once. WebGL re-specifies it (`bytes`, GL_STREAM_READ) first. Chrome's fenceSync keeps a
+// shadow copy of every GL_STREAM_READ buffer written since the previous fence, and getBufferSubData
+// does not release that shadow for this readback: the "written, then fenced, but written again"
+// warning still fires when the copy runs on the signaled fence, one frame later, or before the sync
+// is deleted. Re-specifying the buffer frees the shadow. The glReadPixels that follows is what
+// readPackBuffer copies, on the same frame as before.
+void reallocatePackBuffer(GLsizeiptr bytes);
+
 // Turns a preprocessed shader written for `#version 410 core` into the platform's dialect. Desktop:
 // unchanged. WebGL 2: GLSL ES 3.00 (see GLPlatform.cpp). Returns false with a message in `err` if
 // the source does not start with the expected version directive.

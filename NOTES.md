@@ -1970,3 +1970,39 @@ how fast the scene runs, and it was not measured here.
 - Whether the live frame matches the desktop still. Headless Chrome did run the wasm renderer.
   That was not a pixel comparison.
 - What GitHub Pages serves compressed, and a deployed URL.
+
+## Web port — ripple readback warning (2026-12-06)
+
+Chrome logged, on every refill of a ripple readback buffer: `performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.`
+
+### Cause
+Chrome's `fenceSync` is not a GL sync. `WebGLFenceSync::insertQuery` begins and ends a `GL_READBACK_SHADOW_COPIES_UPDATED_CHROMIUM` query. `GLES2Implementation::AllocateShadowCopiesForReadback` then allocates a shadow copy for every `GL_STREAM_READ` buffer written since the previous fence. If that shadow is still allocated, it logs this warning and discards the copy. The shadow is released by a fast-path `getBufferSubData` (`UnmapReadbackShm`) or by `glBufferData` (`GetOrCreateBuffer` frees it). It is not released by deleting the sync object.
+
+The live frame calls `collectReadback` once, then `RippleSim::update` once. `update` calls `startReadback` once even when that frame takes 0 fixed steps. `startReadback` will not write a slot whose fence is still set. `readFull` unbinds `GL_PIXEL_PACK_BUFFER` before its `glReadPixels` and is not on this path (shift check and the exit summary only).
+
+A page that repeats only this ring (three `GL_STREAM_READ` pack buffers, one `readPixels` plus `fenceSync` per frame, and on a later frame `clientWaitSync` with timeout 0, `deleteSync`, `getBufferSubData`) was run in Chrome 158.0.8127.108, window visible:
+
+- 90 frames, 3 slots: 89 warnings. 88 reads succeeded; the first sample was the framebuffer clear, 0.25.
+- 1 slot: a warning on every recycle (44 warnings, 44 reads, 45 timeouts). `clientWaitSync` returned `GL_CONDITION_SATISFIED` on success and never `GL_ALREADY_SIGNALED`, because the sync is deleted on the turn it first signals.
+- Reading before `deleteSync`, calling `getBufferSubData` twice, and waiting one extra frame so the status is `GL_ALREADY_SIGNALED` all still warned.
+- `bufferData` of the same size and `GL_STREAM_READ` immediately before `readPixels`: 0 warnings, and the sample was still 0.25.
+
+So the copy does happen, and the shadow from the previous fence is still allocated when the buffer is filled and fenced again.
+
+### Fix
+`gfx::reallocatePackBuffer`, called from `startReadback` after the pack buffer is bound and before `glReadPixels`. The web build re-specifies the buffer, which frees the shadow. Desktop returns without a GL call, so the native readback calls are unchanged. The bytes `collectReadback` copies are still the `glReadPixels` that follows, on the same frame as before.
+
+### Verified
+- Native `cmake --build build` (Release): exit 0. The log printed no compiler warnings.
+- `ctest --test-dir build --output-on-failure`: exit 0, 13/13 passed, 152.57 s. `ui_controls` was 142.42 s; `ripple_check` passed.
+- Native screenshots, `--window 640x360 --no-ui --frames 120` (framebuffer 1280×720 on this 2× display), before any edit and after the fix. All five pairs are the same md5: lantern `e299c702efcda252e42bbc86dfe8efba`, reference `59998fb95a9d6883b6d824b3526ec277`, high `56300561bb33bece965fd95326d2458d`, `--camera reference --flow-arrows --trails` `b452a2fbe60aece1fae43f90c7c94421`, splat `c68c4da95b56c52a5b826fa2d7f92c1e`. `--splat` drops one mouse-sized ripple ahead of the camera; that pair matches too. The `[Ripples]` line's readback max `|h|` matched on each pair (lantern 0.0086 m, reference 0.0091 m, high 0.0084 m, flow 0.0091 m, splat 0.0091 m).
+- The app's summary does not print `readbacks` or `readbackSkips`. A temporary printf, removed afterward, on `--camera lantern` with the same 120 frames: before 119 readbacks, 0 skipped; after 119 and 0. The lantern png from those two runs had the same md5 as the lantern pair above.
+- Web `emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release` and `cmake --build build-web`: exit 0. CMake warned three times that cmake 4.2.3 does not support Emscripten shared libraries. `em++` warned `unexpected binaryen version: 134 (expected 133)`. No other warnings. `build-web/` is gitignored (`git check-ignore` matches `.gitignore:2:build-web/`). It is not in `git status`.
+- `bash web/scripts/sync-renderer.sh build-web`: exit 0. `web/node_modules` was already present (typescript and vite); nothing was copied or installed. `npx tsc -b --noEmit` in `web/`: exit 0; `tsconfig.tsbuildinfo` was deleted. `npm run build`: exit 0 (Vite 8.4.1).
+- Chrome 158, visible window, `http://127.0.0.1:8827/lantern-floating-hawaii/#/` (and a second load on port 8829). Canvas 1856×1426, `visibilityState` visible. For 30 s after the canvas had a size: no console warnings and no errors. The readback warning did not appear. One network 404 was logged during the initial load, before that window, on both loads; the message did not name the URL. The page does not link a favicon, and the server 404s `/favicon.ico`. Ripple counters are not on `window` (`Module` is an object; the other matching names are browser globals).
+- The standalone page above, with `bufferData` before each `readPixels`, is the same operation as `reallocatePackBuffer`.
+
+### Not checked
+- A ripple ring from a left click on the live page. Clicks were sent on the water (about 45% across the canvas and 62% down). Over the next fraction of a second the picture changes in the same places it changes with no click (waves and lanterns). A ring was not separated from that.
+- Any browser other than this Chrome, and whether `getBufferSubData` now takes Chrome's shadow fast path or still stalls. The warning is gone; that path was not timed.
+- Native motion beyond these still frames. The five screenshot pairs are one frame each.

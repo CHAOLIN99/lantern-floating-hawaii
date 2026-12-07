@@ -355,6 +355,10 @@ void RippleSim::startReadback() {
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, small_.id());
     glBindBuffer(GL_PIXEL_PACK_BUFFER, r.pbo);
+    // Chrome keeps a shadow of this GL_STREAM_READ buffer across fenceSync and does not drop it
+    // when collectReadback copies the bytes, so the next fill would warn. Desktop does not.
+    const GLsizeiptr bytes = RippleHeights::kSize * RippleHeights::kSize * static_cast<GLsizeiptr>(sizeof(float));
+    gfx::reallocatePackBuffer(bytes);
     GL_CHECK(glReadPixels(0, 0, RippleHeights::kSize, RippleHeights::kSize, GL_RED, GL_FLOAT, nullptr));
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
