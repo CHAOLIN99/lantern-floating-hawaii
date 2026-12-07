@@ -91,7 +91,7 @@ void WaterRenderer::bakeDetailNormals() {
     // camera; Gerstner already covers that band.
     constexpr float minLambda = 0.06f;
     constexpr float maxLambda = 1.4f;
-    constexpr float gravity = 9.81f;
+    constexpr float gravity = sim::WaveModel::kGravity;
     constexpr float capillary = 0.074f; // σ/ρ → ω² = gk + (σ/ρ)k³
     constexpr float twoPi = 2.0f * kPi;
     const float dOmega = twoPi / T;
@@ -236,7 +236,7 @@ void WaterRenderer::setShadeUniforms(gfx::Shader& shader, const RenderContext& c
                                       r.skyRoughScale));
     shader.set("uHorizonFog",
                glm::vec4(r.horizonFogStrength, glm::radians(r.horizonFogAngleDeg), r.meshEdgeFadeStart, 0.0f));
-    // Crest SSS, view-dependent deep color, specular AA.
+    // Shade uniforms: see water_shade.glsl.
     shader.set("uSssColor", r.waterSssColor);
     shader.set("uSss", glm::vec4(r.waterSssStrength, r.waterSssPower, r.waterSssCrestPower, 0.0f));
     shader.set("uDeepNadir", r.waterDeepNadirColor);

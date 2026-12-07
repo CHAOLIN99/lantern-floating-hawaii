@@ -30,9 +30,8 @@ template <ParamKind K> void* typed(typename Field<K>::T* p) { return p; }
             web, [](Params& p) -> void* { return typed<ParamKind::kind>(&p.path); }                                \
     }
 
-// Panel order. Ranges, labels and formats are the ones the ImGui panel used before this table
-// existed. One range was corrected since: rendering.meshEdgeFadeStart, 0.5 → 0.35 (the clamp in
-// water.frag).
+// Panel order. Ranges, labels and formats match the ImGui panel; meshEdgeFadeStart's upper bound
+// aligns with the clamp in water.frag.
 const std::vector<ParamInfo> kParams = {
     P(Float, "scene", "", "Simulation speed", scene.timeScale, 0.0f, 3.0f, "%.2fx", false, true),
     P(Bool, "scene", "", "Paused", scene.paused, 0, 0, "", false, true),

@@ -606,7 +606,8 @@ void drawReflection(Params::Reflection& r, const FrameStats& stats, unsigned tex
     if (r.enabled && r.showTexture && texture != 0 && stats.reflectionW > 0) {
         const float w = ImGui::GetContentRegionAvail().x;
         const float h = w * static_cast<float>(stats.reflectionH) / static_cast<float>(stats.reflectionW);
-        // The mirrored camera's image is upside down relative to the scene; flip it back for viewing.
+        // The mirrored camera's image is upside down. Unlike the other previews, these UVs keep the GL
+        // texture flipped, which shows it upright.
         ImGui::Image(static_cast<ImTextureID>(texture), ImVec2(w, h), ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
     }
 }
@@ -867,7 +868,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     ImGui::Begin("Lanterns", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
     const EditScope editScope(params);
 
-    // Header: title and simulation speed. Pause, capture and reload are on the toolbar.
+    // Pause, capture and reload are on the toolbar.
     ImGui::TextColored(kAccent, "Floating Lanterns");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);

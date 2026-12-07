@@ -425,7 +425,7 @@ bool App::frame() {
             L.exitCode = 1;
             return false;
         }
-        // Stop after the last encoded frame (tick returns false once frameIndex == totalFrames).
+        // Stop after the last encoded frame.
         if (demo_.frameIndex() >= demo_.totalFrames()) {
             if (!demo_.end()) L.exitCode = 1;
             if (const int rc = printSummary(L.perfStart, L.frame, fbW, fbH); rc != 0) L.exitCode = rc;

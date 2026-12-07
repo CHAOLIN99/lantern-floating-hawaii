@@ -84,7 +84,7 @@ bool readPackBuffer(GLsizeiptr bytes, void* dst) {
 }
 
 void reallocatePackBuffer(GLsizeiptr bytes) {
-    // See GLPlatform.h. No desktop call: reallocating here would be a different buffer each fill.
+    // WebGL only; see GLPlatform.h for why Chrome needs a fresh STREAM_READ storage each fill.
     if (!kWebGL) return;
     GL_CHECK(glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ));
 }
