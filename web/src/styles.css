@@ -461,8 +461,10 @@ kbd {
   .page-hint {
     display: none;
   }
+}
 
-  /* WCAG 2.5.5 guidance: buttons and links at least 44 px tall. Desktop (above 800 px) is unchanged. */
+/* WCAG 2.5.5 guidance: buttons and links at least 44 px tall. Mouse/desktop sizing is unchanged. */
+@media (max-width: 800px), (pointer: coarse) {
   .page-nav a,
   .live-panel button,
   .stage-status button,
@@ -470,6 +472,11 @@ kbd {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  /* Flex drops the text-node space between the page number and the title; restore one space. */
+  .page-nav a {
+    column-gap: 0.25em;
   }
 }
 
