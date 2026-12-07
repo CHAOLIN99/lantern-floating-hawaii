@@ -2,7 +2,7 @@ import { ControlPanel } from '../renderer/ControlPanel';
 
 // The column beside the canvas on the live-render page (the canvas itself is the persistent
 // RendererStage): the renderer's settings, and how to drive the scene. The controls listed are the
-// renderer's own (README "Controls").
+// renderer's own (README "Using the live render").
 export function LiveRenderPanel() {
   return (
     <aside className="live-panel" aria-label="Live render settings">

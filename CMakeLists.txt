@@ -23,7 +23,7 @@ include(FetchContent)
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-# The web build (emcmake, see README) gets GLFW from Emscripten's contrib.glfw3 port and GL from
+# The web build (emcmake, see docs/development.md) gets GLFW from Emscripten's contrib.glfw3 port and GL from
 # Emscripten itself, so it skips the GLFW download and GLAD.
 if(EMSCRIPTEN)
     set(LANTERNS_GLFW_PORT --use-port=contrib.glfw3)

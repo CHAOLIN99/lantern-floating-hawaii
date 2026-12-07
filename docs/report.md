@@ -6,7 +6,7 @@
 |---|---|
 | ![M9 reference shot](screenshots/m9.png) | ![Lanterns floating in Hawaii](../assets/reference/Lantern-floating-Hawaii.jpg) |
 
-Demo video: [`docs/demo.mp4`](demo.mp4) (75 s, 1280×720, H.264). Build and controls: [`README.md`](../README.md). Decisions and per-milestone notes: [`NOTES.md`](../NOTES.md).
+Demo video: [`docs/demo.mp4`](demo.mp4) (75 s, 1280×720, H.264). Build and controls: [`docs/development.md`](development.md); using the website: [`README.md`](../README.md). Decisions and per-milestone notes: [`NOTES.md`](../NOTES.md).
 
 ---
 
@@ -118,4 +118,4 @@ CPU lantern + particle simulation for the default scene is roughly 0.2–0.4 ms 
 | Demo video (60–90 s) | `docs/demo.mp4` |
 | This report | `docs/report.md` |
 | Screenshots | `docs/screenshots/m1.png`, `m5.png` … `m9.png`, `fire_close.png`, `ocean_before.png`, `ocean_after.png`, `ocean_after_high.png` |
-| Build / run / controls | `README.md` |
+| Build / run / controls | `docs/development.md` |
