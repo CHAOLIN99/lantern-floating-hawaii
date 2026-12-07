@@ -45,8 +45,9 @@ struct RenderStats {
     int reflectionWidth = 0, reflectionHeight = 0; // reflection target size (0: off)
 };
 
-// Runs the frame's passes into an RGBA16F scene FBO, then post-processes to the
-// default framebuffer. ImGui is drawn afterwards by the App.
+// Runs the frame's passes into an RGBA16F scene FBO at ctx.fbWidth x ctx.fbHeight, then
+// post-processes to the default framebuffer at ctx.outWidth x ctx.outHeight. ImGui is drawn
+// afterwards by the App.
 class Renderer {
 public:
     bool init(gfx::ShaderLibrary& shaders, const Params& params);

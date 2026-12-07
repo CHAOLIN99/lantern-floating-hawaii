@@ -2053,3 +2053,58 @@ So the copy does happen, and the shadow from the previous fence is still allocat
 - A physical phone or any browser other than this Chrome.
 - Whether every Journey WebP eventually finishes on a slow link; only one scroll-and-wait sample.
 - Pixel identity of the live wasm canvas before vs after (CSS-only change).
+
+## Web port — scene pixel budget (2026-12-06)
+
+### What changed
+- Web-only offscreen HDR scene cap at `kWebScenePixelBudget` = 1920×1080 (2,073,600 px) in
+  `src/render/RenderContext.h`. When the canvas drawing buffer is larger, both dimensions scale by
+  `sqrt(budget/(w·h))` (rounded, aspect kept, ≥1×1). Desktop (`!gfx::kWebGL`) never caps: render size
+  equals the output framebuffer.
+- `RenderContext` keeps `fbWidth`/`fbHeight` as the scene size (HDR, bloom, reflection base, particle
+  / water texel uniforms) and adds `outWidth`/`outHeight` for the final composite viewport. `hdr_`
+  color filtering was already `GL_LINEAR`; no filter change.
+- Pointer picks stay on window/CSS coordinates with the output aspect for the projection. Screenshot
+  readback still reads the default (output) framebuffer. FrameStats / Perf / DebugUI report scene
+  size when it differs from the canvas.
+
+### Measured (native M4, orbit, median of 3; from prior timing)
+| window | FB | MP | GPU total ms | ~FPS |
+|---|---|---:|---:|---:|
+| 640×360 | 1280×720 | 0.92 | 8.2 | 75 |
+| 960×540 | 1920×1080 | 2.07 | 14.2 | 58 |
+| 1088×900 | 2176×1800 | 3.92 | 20.7 | 42 |
+
+### Verified
+- Native `cmake --build build`: exit 0, no compiler warning lines. `ctest --test-dir build
+  --output-on-failure`: exit 0, 13/13. Five screenshot pairs
+  (`--window 640x360 --frames 120 --no-ui` lantern/reference/high/flow+trails, and
+  `--window 1088x900 --camera orbit`) match md5 before vs after:
+  lantern `e299c702…`, reference `59998fb9…`, high `56300561…`, flow `b452a2fb…`,
+  orbit-1088 `c4bd5913…`.
+- Web: `emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release` exit 0 (CMake 4.2.3 Emscripten
+  shared-library warning ×2). `cmake --build build-web` exit 0 (`em++` binaryen 134 vs expected 133
+  warning). `sync-renderer.sh`, `npx tsc -b --noEmit`, `npm run build` all exit 0.
+- Chrome 158 visible window, CDP. BEFORE =
+  `https://chaolin99.github.io/lantern-floating-hawaii/`, AFTER = local `web/dist` under
+  `/lantern-floating-hawaii/` on 127.0.0.1. GPU: ANGLE Metal Apple M4. Console errors / shader
+  compile-link messages: 0 on timing, look, input, and resize. Scene sizes on AFTER from the budget
+  formula (no live C++ scene log in `--no-ui` page mode): phone 1125×1704 uncapped; tablet
+  1491×1390; iPad Pro 1010×2053; 1440 CSS-canvas 1583×1310; 1920 CSS-canvas 1735×1195.
+- 10 s rAF, two runs each, alternating before/after (mean fps): phone ~55–60 both sides; tablet
+  ~38–44 both (small over-budget); iPad Pro before ~29 / after ~43–46; 1440 before ~27–28 / after
+  ~42–43; 1920 before ~16 / after ~36–39.
+- Look (Paused, confirmed `aria-pressed=true`): phone before/after look like the same sharpness at
+  uncapped size. At 1440 the after frame is the scene at 1583×1310 upscaled to 2176×1800; the full
+  frame shows lanterns, reflections and glow intact. The 2× "lantern" crops landed on dark water, so
+  close-up softness of a lantern was not compared.
+- Input on AFTER @ 1440: right-drag while paused changed the framebuffer md5 (orbit). Left click on
+  water while unpaused changed the image; a ring was not cleanly separated from ongoing wave motion
+  in the crop.
+- Resize AFTER 1440→375→1920: sizes as above, still animating (t0/t1 md5 differ), no console errors.
+
+### Not checked
+- Any browser other than Chrome 158 on this M4, or a physical phone/tablet.
+- GPU timer breakdown in the browser (web timers not relied on here).
+- Pixel-perfect still-frame match of the web canvas to native.
+- Whether left-click ripple rings are always visible against wave motion without pausing/other cues.
