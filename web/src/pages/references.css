@@ -143,11 +143,12 @@
   color: var(--palette-cream);
 }
 
-@media (max-width: 800px) {
-  /* List links (paper URLs, files, related titles) are the tap targets. Inline-block
-     plus max-width keeps a long URL inside the card; desktop link sizing is unchanged. */
-  .references a {
-    display: inline-block;
+/* List links (paper URLs, files, related titles) are the tap targets. display:block lines the
+   marker up with the first line when a long URL wraps; max-width keeps the URL inside the card.
+   Mouse/desktop link sizing is unchanged. Inline links in paragraphs are not selected. */
+@media (max-width: 800px), (pointer: coarse) {
+  .references li > a {
+    display: block;
     max-width: 100%;
     min-height: 44px;
     padding-top: 0.5rem;

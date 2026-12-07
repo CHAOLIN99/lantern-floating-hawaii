@@ -137,8 +137,8 @@
   font-size: 0.85em;
 }
 
-@media (max-width: 800px) {
-  /* Same 44 px tap-target rule as the header. Above 800 px the button padding is unchanged. */
+/* Same 44 px tap-target rule as the header. Mouse/desktop button padding is unchanged. */
+@media (max-width: 800px), (pointer: coarse) {
   .journey button,
   .journey-sources a {
     display: inline-flex;

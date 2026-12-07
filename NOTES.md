@@ -2006,3 +2006,50 @@ So the copy does happen, and the shadow from the previous fence is still allocat
 - A ripple ring from a left click on the live page. Clicks were sent on the water (about 45% across the canvas and 62% down). Over the next fraction of a second the picture changes in the same places it changes with no click (waves and lanterns). A ring was not separated from that.
 - Any browser other than this Chrome, and whether `getBufferSubData` now takes Chrome's shadow fast path or still stalls. The warning is gone; that path was not timed.
 - Native motion beyond these still frames. The five screenshot pairs are one frame each.
+
+## Web port — nav spacing, reference bullets, coarse-pointer tap targets (2026-12-06)
+
+### What changed
+- Branch `web/nav-spacing` from master. CSS only under `web/src/`; no renderer or dependency changes.
+- Narrow/coarse tap-target rules in `web/src/styles.css`, `web/src/pages/journey.css`, and
+  `web/src/pages/references.css` now use `@media (max-width: 800px), (pointer: coarse)`. The 800 px
+  layout breakpoint (live grid, panel border, page-hint) stays `@media (max-width: 800px)` only.
+- Nav links that become `inline-flex` get `column-gap: 0.25em` so the page number and title keep a
+  space when the whitespace text node is dropped.
+- Reference list links use `display: block` (selector `.references li > a`) so the list marker lines
+  up with the first line when a URL wraps; paragraph links are not selected.
+
+### Verified
+- `npx tsc -b --noEmit` in `web/`: exit 0; `tsconfig.tsbuildinfo` deleted. `npm run build`: exit 0
+  (Vite 8.4.1). `web/node_modules` was already present; nothing installed. `web/public/renderer/`
+  already had the wasm files; `sync-renderer` was not run.
+- Local `web/dist` served as `http://127.0.0.1:8841/lantern-floating-hawaii/` via
+  `python3 -m http.server` (stopped afterwards). Compared to
+  `https://chaolin99.github.io/lantern-floating-hawaii/` in Chrome 158 (visible window, CDP).
+- `matchMedia('(pointer: coarse)')`: true under mobile+touch emulation at 375×812, 812×375, and
+  1024×768; false at 1440×900 without touch. Touch emulation alone flipped coarse; 
+  `Emulation.setEmulatedMedia` with `pointer: coarse` also returned true when tried.
+- Glyph gap (page-number right edge to first title glyph): before at 375×812 was 0 px; after was
+  4 px (`column-gap: 4px`). At 1440×900 without touch, before and after both 4.1875 px.
+- Visible `a`/`button` under 44 px tall: after was 0 at 375×812, 812×375, and 1024×768 (with
+  coarse). Before was 0 at 375×812 only; 29 / 64 / 76 under-44 targets on live / journey /
+  references at 812×375 and at 1024×768. At 1440×900, before and after matched (29 / 64 / 76).
+- Layout at width 800 vs 801 (local, touch): 800 stacks the live panel (`border-top` 4 px, hint
+  `none`); 801 keeps side-by-side (`border-left` 4 px, hint `block`) while nav stays 44 px via
+  coarse. Overflow was 0 on every checked route/viewport. Console error/exception count was 0.
+- References list markers at 375×812 with coarse pointer, measured from screenshot pixels against
+  `Range` line boxes on the first wrapped link: paper links and related research sat beside the last
+  line before (`inline-block`) and beside the first line after (`block`). The first Files link does
+  not wrap at that width. At 1440×900 without touch the three list crops are byte-identical before
+  and after.
+- `git diff --stat master -- src shaders CMakeLists.txt` empty.
+- Journey (diagnose only, deployed, 375×812): after scrolling to the bottom and waiting, 18 of 26
+  `.compare img` nodes had `complete && naturalWidth > 0`. Incomplete ones were `loading="lazy"`,
+  still visible (`display:block`, non-zero size); none were `display:none`. Unselected camera views
+  are not in the DOM. Black frames match the unloaded `.compare-frame` background
+  (`--palette-blue-deep`).
+
+### Not checked
+- A physical phone or any browser other than this Chrome.
+- Whether every Journey WebP eventually finishes on a slow link; only one scroll-and-wait sample.
+- Pixel identity of the live wasm canvas before vs after (CSS-only change).
