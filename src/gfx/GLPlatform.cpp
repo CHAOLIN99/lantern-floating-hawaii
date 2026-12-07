@@ -83,6 +83,12 @@ bool readPackBuffer(GLsizeiptr bytes, void* dst) {
 #endif
 }
 
+void reallocatePackBuffer(GLsizeiptr bytes) {
+    // See GLPlatform.h. No desktop call: reallocating here would be a different buffer each fill.
+    if (!kWebGL) return;
+    GL_CHECK(glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ));
+}
+
 bool anisotropicFilteringAvailable() {
 #ifdef __EMSCRIPTEN__
     static const bool available = enableExtension("EXT_texture_filter_anisotropic");
