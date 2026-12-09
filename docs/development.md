@@ -243,7 +243,7 @@ web/                 static React + TypeScript site (live render, journey, refer
 tests/               checks that need no GPU (parameter schema)
 scripts/capture-journey.sh   build historical commits and write the journey stills
 docs/report.md       final report
-docs/demo.mp4        75 s demo video
+docs/demo.mp4        75 s demo video (not tracked; published in the v1.0 release)
 docs/screenshots/    milestone screenshots
 ```
 

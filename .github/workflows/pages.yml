@@ -1,13 +1,13 @@
 # Builds the WebAssembly renderer and the React site (web/), and publishes the site to GitHub Pages.
-# Pull requests only build; a push to master also deploys. Deploying needs Pages enabled in the
+# Pull requests only build; a push to main also deploys. Deploying needs Pages enabled in the
 # repository settings with "GitHub Actions" as the source.
 name: Site
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -70,7 +70,7 @@ jobs:
           path: web/dist
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

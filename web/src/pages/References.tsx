@@ -6,7 +6,7 @@ import './references.css';
 // HashRouter stores the path in the URL hash, so a "#id" link would leave this page.
 // Related-research links use ?research= instead, and the effect below scrolls to the entry.
 const RESEARCH_PARAM = 'research';
-const FILE_BLOB = 'https://github.com/CHAOLIN99/lantern-floating-hawaii/blob/master/';
+const FILE_BLOB = 'https://github.com/CHAOLIN99/lantern-floating-hawaii/blob/main/';
 
 const GROUPS = ['Water', 'Lanterns', 'Fire and smoke', 'Light and image'] as const;
 

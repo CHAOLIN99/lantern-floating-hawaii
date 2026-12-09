@@ -5,3 +5,4 @@ build-web/
 .cache/
 .omc/
 build-debug/
+docs/demo.mp4
