@@ -93,3 +93,7 @@ image textures. Unlike the real lanterns, ours carry no handwritten messages.
 - Project report: [`docs/report.md`](docs/report.md); demo video: [`docs/demo.mp4`](docs/demo.mp4)
 - Decisions and progress, milestone by milestone: [`NOTES.md`](NOTES.md)
 - Favicon: the red paper lantern from [Twemoji](https://github.com/twitter/twemoji) v14.0.2 by Twitter, Inc and other contributors, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## License
+
+Code and shaders: [MIT](LICENSE). The reference photo in `assets/reference/` belongs to its photographer and is not covered by the MIT license. The favicon is CC-BY 4.0 (above).
