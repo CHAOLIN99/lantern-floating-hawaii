@@ -1,80 +1,51 @@
-# AGENTS.md
+# AGENTS.md: lantern-floating-hawaii
 
-Instructions for coding agents (Claude Code reads this through the `CLAUDE.md` symlink). Keep it under 200 lines.
+Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 120 lines, checked in CI. Only what the code does not tell you.
 
-Real-time floating-lantern scene (CS 655): C++17, OpenGL 4.1 core, GLSL `#version 410 core`, macOS on
-Apple Silicon. Build, run and test commands are in [docs/development.md](docs/development.md) (README.md covers only the website); milestone history is in
-[docs/history/NOTES.md](docs/history/NOTES.md).
+Real-time floating-lantern scene (CS 655): C++17, OpenGL 4.1 core, GLSL `#version 410 core`, macOS on Apple Silicon; the same renderer runs in the browser as WebAssembly + WebGL 2 inside a static React + TypeScript site (`web/`, GitHub Pages).
 
-## Anti-slop rules (binding)
+## Commands
 
-The browser port (C++ renderer → WebAssembly + WebGL 2, inside a static React + TypeScript site on
-GitHub Pages) and every other change follow [docs/web-port-rules.md](docs/web-port-rules.md). Its
-core: adapt the existing renderer, never rewrite or fake it; keep the site static (no backend); never
-invent parameters, screenshots, measurements or deployment results; verify the actual pixels and say
-what was not checked. Its stop-and-ask gates (§16) cover changes nobody asked for: a renderer change
-the user requested, made one detail at a time as below, is already approved. The site's UI uses only
-the four-color palette the user chose, `#3368A0`, `#66A3BF`, `#C8DFDB`, `#F2EFE7` (defined once as CSS
-variables), plus one approved derived shade, `--palette-blue-deep` (20% `#3368A0` in black) for the header
-and canvas frame; the rendered scene keeps its own colors.
+```bash
+cmake -S . -B build && cmake --build build              # desktop build
+ctest --test-dir build --output-on-failure              # all tests (GPU + window session)
+ctest --test-dir build -R "cli_rejects|param_schema"    # the subset CI runs (no GPU)
+./build/lanterns --screenshot out.png --frames 240 --no-ui --camera lantern --window 640x360
+cd web && npm run build && npm run test:e2e             # site: needs the wasm renderer (docs/development.md "Web build")
+```
 
-Read [docs/web-port-rules.md](docs/web-port-rules.md) before any change to the browser port (`web/`, the Emscripten build, or WebGL paths).
+Everything else (controls, flags, web build, profiling): [docs/development.md](docs/development.md).
 
-## How we work
+## Boundaries (stop and ask first)
 
-- **Everything is procedural.** Detail comes from geometry built in C++ and from shader math and noise,
-  never from image textures or AI-generated images. Reference photos (`assets/reference/`) are only
-  for comparing the look.
-- **One detail at a time.** Pick one visual step, build it, then show before/after screenshots from
-  the same frame and camera (usually `--camera lantern`, plus `--camera reference` for the wide view)
-  before moving on. Close-up crops help when the change is small.
-- **Smallest change that does the job.** No new dependencies without asking: GLFW, GLM, Dear ImGui,
-  `stb_image_write` and the vendored GLAD are the approved ones. Don't silently clamp invalid input.
-  Release GL objects before the context dies. Take shader derivatives (`fwidth`, `dFdx`) only in
-  uniform control flow.
-- **Comments say why, and stay true.** When a change makes a comment, doc line or report paragraph
-  stale, fix it in the same change. Don't leave dead code or duplicate math behind.
-- **Tunables** live in `src/Params.h` (one struct per UI section) with a slider in `src/ui/DebugUI.cpp`.
-  Lantern proportions live in `src/sim/LanternShape.h`. Constants the shaders need are mirrored in
-  `shaders/common/lantern.glsl` with a "matches ..." comment.
+- **Procedural only.** Detail comes from C++ geometry and shader math/noise, never image textures or AI-generated images. `assets/reference/` photos are for comparing the look only.
+- **No new dependencies.** Approved: GLFW, GLM, Dear ImGui, `stb_image_write`, vendored GLAD.
+- **Browser port** (`web/`, the Emscripten build, WebGL paths): read [docs/web-port-rules.md](docs/web-port-rules.md) first. Adapt the existing renderer, never rewrite or fake it; the site stays static (no backend). Its §16 approval gates cover changes nobody asked for.
+- **Site colours:** only `--palette-blue/sky/mist/cream` and `--palette-blue-deep` in `web/src/styles.css`. The rendered scene keeps its own colours.
+- Never invent parameters, screenshots, measurements or deployment results.
 
-## Lantern renderer notes
+## Where things live
 
-- One instanced unit mesh per lantern (`src/render/LanternRenderer.cpp`). The solid mesh holds the
-  board, frame and candle first, then the cord and flowers. The mirrored reflection pass draws only the
-  first range (`solidCoreCount_`), so new small details go after `solidCoreCount_` is recorded.
-- Material ids are `kMat*` in `LanternRenderer.cpp` and `LANTERN_MAT_*` in `lantern.glsl`; keep them
-  in sync.
+- Tunables: `src/Params.h` (one struct per UI section) with a slider in `src/ui/DebugUI.cpp`. Lantern proportions: `src/sim/LanternShape.h`. Constants the shaders need are mirrored in `shaders/common/lantern.glsl` with a "matches ..." comment: change both.
+- One instanced unit mesh per lantern (`src/render/LanternRenderer.cpp`): board, frame and candle first, then cord and flowers. The reflection pass draws only the first range (`solidCoreCount_`), so new small details go after that count is recorded.
+- Material ids: `kMat*` in `LanternRenderer.cpp` = `LANTERN_MAT_*` in `lantern.glsl`. Keep them in sync.
 - Flower placement uses a fixed hash sequence, so screenshots stay deterministic.
 
-## Verifying a change
+## Gotchas
 
-- Build and test: `cmake --build build`, then `ctest --test-dir build --output-on-failure` (needs a GPU
-  and a window session).
-- **Screenshot mode is pixel-deterministic** (`--screenshot out.png --frames N --no-ui`; each frame
-  steps the sim by exactly 1/60 s, and the ImGui panel must be hidden). To prove a refactor changes
-  nothing, compare the md5 of before/after renders from the `lantern`, `reference` and `high` cameras
-  and a `--flow-arrows --trails` view at `--window 640x360`. A one-pixel, one-level difference after a
-  shader edit is compiler rounding, not a change.
-- Shaders load at runtime from the absolute `shaders/` path baked in at configure time, so an old binary
-  reads the current shaders. Capture baseline renders before editing shaders, or build the old commit
-  separately (`git archive <commit> | tar -x -C <dir>`, then configure and build there).
-- **Timing:** screenshot mode turns vsync off and prints `[Perf]` and `[GPU]` lines at exit. Compare
-  versions by building each commit separately and alternating runs with `--camera reference
-  --lanterns 200|500|2000 --frames 400`. This machine's frame times swing by several ms between
-  identical runs, so trust per-pass GPU times (for example the reflection pass) over small frame-time
-  differences. Don't rebuild or render while a timing run is going.
-- Never claim a check passed unless it ran. Say what wasn't checked (for example motion, or only
-  still frames).
+- Shaders load at runtime from the absolute `shaders/` path baked in at configure time: an old binary reads the current shaders. Capture baseline renders before editing shaders, or build the old commit separately (`git archive <commit> | tar -x -C <dir>`).
+- Take shader derivatives (`fwidth`, `dFdx`) only in uniform control flow. Release GL objects before the context dies. Don't silently clamp invalid input.
+- Timing: screenshot mode turns vsync off and prints `[Perf]` / `[GPU]` at exit. Frame times swing by several ms between identical runs; compare per-pass GPU times, alternate runs of separately built commits, and don't build or render during a timing run.
 
-## Git
+## How to work
 
-- Work on a branch or worktree. Commit only when asked.
-- Merge into `master` locally with `git merge --no-ff <branch> -m "Merge branch '<branch>': <summary>"`.
-- Push to GitHub only when asked, and never force-push.
-- Don't commit local reference images or scratch screenshots (for example `lan.png` at the repo root).
+- **One visual detail at a time.** Build it, then show before/after screenshots from the same frame and camera (`--camera lantern`, plus `--camera reference` for the wide view) before the next one.
+- **Write the least code that does it.** No unrequested features, no abstractions for one-time code, no error handling for impossible cases. Search for an existing helper first; match the surrounding style.
+- **Comments say why** and stay true. When a change makes a comment, doc line or report paragraph stale, fix it in the same change. No dead code or duplicated math.
+- Scratch renders go under `build/` (gitignored), never the repo root.
 
-## Reporting
+## Done means
 
-End a change with: summary, compatibility, dependency/build impact, renderer–shader interface impact,
-verification (what ran, and the results), visual result (screenshots), and risks.
+- **Refactor proof:** screenshot mode is pixel-deterministic (each frame steps 1/60 s; the ImGui panel must be hidden). Compare md5s of before/after renders from the `lantern`, `reference` and `high` cameras and a `--flow-arrows --trails` view at `--window 640x360`. A one-pixel, one-level difference after a shader edit is compiler rounding.
+- Report the commands that ran and what they printed; say what was not checked (for example motion, or only still frames). Never claim a check passed unless it ran.
+- Commit and push only when asked. Work on a branch; changes reach `main` (protected) through a PR with the template (verification receipts, what was NOT checked, AI assistance) and green CI. Never force-push.
