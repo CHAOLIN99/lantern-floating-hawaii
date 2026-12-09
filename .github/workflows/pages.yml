@@ -65,6 +65,20 @@ jobs:
           done
           ls -l web/dist web/dist/renderer web/dist/assets
 
+      - name: Smoke-test the built site (Playwright, Chromium)
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Keep the Playwright trace if the smoke test failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-trace
+          path: web/test-results
+          retention-days: 7
+
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: web/dist

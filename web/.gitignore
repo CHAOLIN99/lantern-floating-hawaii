@@ -2,3 +2,7 @@ node_modules/
 dist/
 # Copied from ../build-web by `npm run sync-renderer` (build outputs, never committed).
 public/renderer/
+
+# Playwright
+test-results/
+playwright-report/
