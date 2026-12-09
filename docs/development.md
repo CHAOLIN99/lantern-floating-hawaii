@@ -2,8 +2,8 @@
 
 How to build, run and test the renderer (desktop and WebAssembly) and the website. For what the
 project is and how to use the site, see the [README](../README.md). The full spec is
-[`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md); decisions and progress are in
-[`NOTES.md`](../NOTES.md).
+[`docs/history/IMPLEMENTATION_PLAN.md`](history/IMPLEMENTATION_PLAN.md); decisions and progress are in
+[`docs/history/NOTES.md`](history/NOTES.md).
 
 ## Desktop build
 

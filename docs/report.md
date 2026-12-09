@@ -6,7 +6,7 @@
 |---|---|
 | ![M9 reference shot](screenshots/m9.png) | ![Lanterns floating in Hawaii](../assets/reference/Lantern-floating-Hawaii.jpg) |
 
-Demo video: [`docs/demo.mp4`](demo.mp4) (75 s, 1280×720, H.264). Build and controls: [`docs/development.md`](development.md); using the website: [`README.md`](../README.md). Decisions and per-milestone notes: [`NOTES.md`](../NOTES.md).
+Demo video: [`docs/demo.mp4`](demo.mp4) (75 s, 1280×720, H.264). Build and controls: [`docs/development.md`](development.md); using the website: [`README.md`](../README.md). Decisions and per-milestone notes: [`docs/history/NOTES.md`](history/NOTES.md).
 
 ---
 
@@ -16,7 +16,7 @@ The original proposal described an indoor fireplace with particle fire and smoke
 
 That change adds ocean and flow work that was not in the fireplace pitch: Gerstner waves with a shared CPU/GPU model, a divergence-free curl-noise current, buoyancy and soft collisions for the lanterns, and a GPU ripple height field. Lighting and post-processing (planar reflections, many flickering point lights, HDR bloom, ACES) carry the look of the photo: warm paper glow and long vertical streaks on the water.
 
-The implementation follows nine milestones (M0–M9) in `IMPLEMENTATION_PLAN.md`, ending in this report and the demo video.
+The implementation follows nine milestones (M0–M9) in [`docs/history/IMPLEMENTATION_PLAN.md`](history/IMPLEMENTATION_PLAN.md), ending in this report and the demo video.
 
 ---
 

@@ -91,7 +91,7 @@ image textures. Unlike the real lanterns, ours carry no handwritten messages.
 - Building, running and testing the renderer and the site yourself:
   [`docs/development.md`](docs/development.md)
 - Project report: [`docs/report.md`](docs/report.md); demo video: [`docs/demo.mp4`](docs/demo.mp4)
-- Decisions and progress, milestone by milestone: [`NOTES.md`](NOTES.md)
+- Decisions and progress, milestone by milestone: [`docs/history/NOTES.md`](docs/history/NOTES.md)
 - Favicon: the red paper lantern from [Twemoji](https://github.com/twitter/twemoji) v14.0.2 by Twitter, Inc and other contributors, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License

@@ -179,7 +179,7 @@ Rules:
 - Keep the HTML shell minimal; React owns application UI.
 - Avoid CSS frameworks, broad selectors, `!important`, and decorative animation without a concrete reason.
 - Do not remove accessibility features to simplify styling.
-- Treat `NOTES.md`, `docs/report.md`, and `docs/research/` as source material for journey chapters/reference cards.
+- Treat `docs/history/NOTES.md`, `docs/report.md`, and `docs/research/` as source material for journey chapters/reference cards.
 - Do not invent historical claims, research conclusions, dates, citations, or quotations.
 - Preserve attribution and distinguish tentative notes from established facts.
 - Keep content separate from component logic where the project expects Markdown/data files.
