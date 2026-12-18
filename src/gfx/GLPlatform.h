@@ -24,6 +24,12 @@ const char* imguiGlslVersion();
 // Desktop OpenGL 4.1 has all of them in core: always true.
 bool checkWebGlExtensions(std::string& missing);
 
+// gl_ClipDistance (WEBGL_clip_cull_distance) and GL_DEPTH_CLAMP (EXT_depth_clamp): core on desktop,
+// optional on the web, where Firefox, Safari and some GPUs lack them. Without them
+// adaptShaderSource rewrites the shaders that need them (see there), and the GL enables are skipped.
+bool clipDistanceAvailable();
+bool depthClampAvailable();
+
 // GL_TIME_ELAPSED queries: core on desktop; EXT_disjoint_timer_query_webgl2 on the web, which some
 // browsers do not expose.
 bool gpuTimersAvailable();
@@ -59,7 +65,9 @@ void reallocatePackBuffer(GLsizeiptr bytes);
 
 // Turns a preprocessed shader written for `#version 410 core` into the platform's dialect. Desktop:
 // unchanged. WebGL 2: GLSL ES 3.00 (see GLPlatform.cpp). Returns false with a message in `err` if
-// the source does not start with the expected version directive.
-bool adaptShaderSource(std::string& source, GLenum stage, std::string& err);
+// the source does not start with the expected version directive. `clipVarying` carries the
+// clip-distance fallback from a program's vertex shader (which sets it) to its fragment shader
+// (which reads it): adapt the vertex shader first.
+bool adaptShaderSource(std::string& source, GLenum stage, bool& clipVarying, std::string& err);
 
 } // namespace gfx

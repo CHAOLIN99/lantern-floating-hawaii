@@ -92,6 +92,16 @@ function StatusOverlay({ state }: { state: RendererState }) {
         <div className="stage-status" role="alert">
           <h2>The live render cannot run here</h2>
           <p>{state.reason}</p>
+          <p>To see it live:</p>
+          <ul>
+            <li>
+              Turn on graphics (hardware) acceleration and restart the browser. Chrome and Edge:
+              Settings › System › &ldquo;Use graphics acceleration when available&rdquo;. Firefox:
+              Settings › General › Performance.
+            </li>
+            <li>Update the browser and the graphics driver.</li>
+            <li>Or open this page in an up-to-date Chrome, Edge, Firefox or Safari.</li>
+          </ul>
           <FallbackStill />
         </div>
       );

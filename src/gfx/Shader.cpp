@@ -82,10 +82,10 @@ std::string fileLegend(const Preprocessed& pp) {
     return s + ")";
 }
 
-GLuint compileStage(GLenum stage, const std::string& relPath, std::string& err) {
+GLuint compileStage(GLenum stage, const std::string& relPath, bool& clipVarying, std::string& err) {
     Preprocessed pp;
     if (!preprocess(relPath, pp, err)) return 0;
-    if (!adaptShaderSource(pp.source, stage, err)) {
+    if (!adaptShaderSource(pp.source, stage, clipVarying, err)) {
         err = relPath + ": " + err;
         return 0;
     }
@@ -122,9 +122,10 @@ bool Shader::load(const std::string& vertPath, const std::string& fragPath) {
 
 bool Shader::reload() {
     lastError_.clear();
-    GLuint vs = compileStage(GL_VERTEX_SHADER, vertPath_, lastError_);
+    bool clipVarying = false;
+    GLuint vs = compileStage(GL_VERTEX_SHADER, vertPath_, clipVarying, lastError_);
     if (!vs) return false;
-    GLuint fs = compileStage(GL_FRAGMENT_SHADER, fragPath_, lastError_);
+    GLuint fs = compileStage(GL_FRAGMENT_SHADER, fragPath_, clipVarying, lastError_);
     if (!fs) {
         glDeleteShader(vs);
         return false;

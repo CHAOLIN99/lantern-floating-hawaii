@@ -148,9 +148,17 @@ How the port differs from the desktop build:
   swap. Shaders stay `#version 410 core` on disk; at load time only the version line is replaced
   with `#version 300 es` plus the precision declarations GLSL ES requires (and the clip-distance
   extension where a vertex shader writes `gl_ClipDistance`).
-- **Required WebGL 2 extensions:** `EXT_color_buffer_float`, `EXT_float_blend`,
-  `OES_texture_float_linear`, `WEBGL_clip_cull_distance` and `EXT_depth_clamp`. Without one of them
-  the app stops with a message naming it instead of drawing something wrong.
+- **Required WebGL 2 extension:** `EXT_color_buffer_float` (float render targets). Without it the app
+  stops with a message naming it instead of drawing something wrong. The 32-bit float targets are
+  only read with `texelFetch` or `glReadPixels` and never blended into, so `OES_texture_float_linear`
+  and `EXT_float_blend` are not needed.
+- **Used when present, emulated otherwise** (Firefox, Safari and some GPUs lack them):
+  `WEBGL_clip_cull_distance`, else the vertex shader passes the clip distance to the fragment shader,
+  which discards the clipped pixels; `EXT_depth_clamp`, else `far_water.vert` puts its vertices at
+  infinity on the far plane (`NO_DEPTH_CLAMP`). Both are in `gfx::adaptShaderSource`. Desktop never
+  uses either fallback. To try them in Chrome, hide the extensions from the page first, for example
+  by wrapping `WebGL2RenderingContext.prototype.getExtension` in the console on another page and
+  then opening the live render.
 - **Optional:** GPU timers (`EXT_disjoint_timer_query_webgl2`; the panel shows "n/a" without them),
   anisotropic filtering, and the wireframe view (`WEBGL_polygon_mode`).
 - **Loop and readback:** the browser drives `App::frame()` once per animation frame. The ripple

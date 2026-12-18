@@ -78,7 +78,15 @@ export function getState(): RendererState {
 function unsupportedReason(): string | null {
   if (typeof WebAssembly !== 'object') return 'This browser does not support WebAssembly.';
   const probe = document.createElement('canvas').getContext('webgl2');
-  if (!probe) return 'This browser or GPU does not provide WebGL 2.';
+  if (!probe) {
+    // WebGL 1 without 2 means an old browser; neither usually means graphics acceleration is off or
+    // the browser has blocked this GPU (Chrome no longer falls back to software WebGL).
+    const webgl1 = document.createElement('canvas').getContext('webgl');
+    webgl1?.getExtension('WEBGL_lose_context')?.loseContext();
+    return webgl1
+      ? 'This browser provides WebGL 1 but not WebGL 2, which the renderer needs. Updating the browser usually adds it.'
+      : 'This browser has WebGL turned off, or has blocked it for this graphics card.';
+  }
   // Free the probe now: browsers cap the number of live WebGL contexts per page.
   probe.getExtension('WEBGL_lose_context')?.loseContext();
   return null;
