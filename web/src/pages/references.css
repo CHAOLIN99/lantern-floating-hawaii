@@ -10,8 +10,8 @@
 
 .references h1 {
   margin: 0 0 0.5rem;
-  font-size: 1.75rem;
-  line-height: 1.25;
+  font-size: 2.6rem;
+  line-height: 1.15;
 }
 
 .references h2 {
@@ -162,6 +162,6 @@
   }
 
   .references h1 {
-    font-size: 1.5rem;
+    font-size: 2rem;
   }
 }
