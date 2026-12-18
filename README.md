@@ -45,11 +45,11 @@ resumes when you come back.
 
 ## Browser requirements
 
-The live render needs WebGL 2 with the `EXT_color_buffer_float`, `EXT_float_blend`,
-`OES_texture_float_linear`, `WEBGL_clip_cull_distance` and `EXT_depth_clamp` extensions. If the
-browser or GPU lacks one, the page says which, and shows a still rendered by the desktop build
-instead (it is labelled as a still, not the live render). The Journey and References pages work in
-any current browser.
+The live render needs WebGL 2 with the `EXT_color_buffer_float` extension, which current Chrome,
+Edge, Firefox and Safari provide on desktop GPUs. If WebGL 2 is missing (most often because the
+browser's graphics acceleration is off or it has blocked the GPU), the page says so, explains how
+to turn it on, and shows a still rendered by the desktop build instead (labelled as a still, not the
+live render). The Journey and References pages work in any current browser.
 
 The site has been checked in desktop Chrome on macOS (Apple Silicon). Other browsers and phones have
 not been tested.

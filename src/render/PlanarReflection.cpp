@@ -1,6 +1,7 @@
 #include "render/PlanarReflection.h"
 
 #include "gfx/GLCheck.h"
+#include "gfx/GLPlatform.h"
 #include "gfx/Mesh.h"
 #include "gfx/Shader.h"
 
@@ -38,7 +39,7 @@ RenderContext PlanarReflection::begin(const RenderContext& ctx) {
     glDepthMask(GL_TRUE);
     GL_CHECK(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
     glDepthFunc(GL_LESS);
-    glEnable(GL_CLIP_DISTANCE0);
+    if (gfx::clipDistanceAvailable()) glEnable(GL_CLIP_DISTANCE0);
     glFrontFace(GL_CW); // the mirror flips the winding of every triangle
 
     RenderContext m = ctx;
@@ -53,7 +54,7 @@ RenderContext PlanarReflection::begin(const RenderContext& ctx) {
 }
 
 int PlanarReflection::end(const Params::Reflection& p, gfx::FullscreenTriangle& fullscreen) {
-    glDisable(GL_CLIP_DISTANCE0);
+    if (gfx::clipDistanceAvailable()) glDisable(GL_CLIP_DISTANCE0);
     glFrontFace(GL_CCW);
 
     int draws = 0;

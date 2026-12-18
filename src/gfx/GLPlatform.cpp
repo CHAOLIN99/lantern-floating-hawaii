@@ -28,15 +28,30 @@ bool checkWebGlExtensions(std::string& missing) {
     missing.clear();
 #ifdef __EMSCRIPTEN__
     // EXT_color_buffer_float: RGBA16F / R32F / RGBA32F render targets (HDR, bloom, ripples, checks).
-    // EXT_float_blend: additive blending into the R32F ripple field. OES_texture_float_linear: those
-    // float targets are sampled with GL_LINEAR. WEBGL_clip_cull_distance: gl_ClipDistance in the
-    // mirrored reflection pass. EXT_depth_clamp: the far-water ring reaches the horizon.
-    for (const char* name : {"EXT_color_buffer_float", "EXT_float_blend", "OES_texture_float_linear",
-                             "WEBGL_clip_cull_distance", "EXT_depth_clamp"}) {
-        if (!enableExtension(name)) missing += (missing.empty() ? "" : ", ") + std::string(name);
-    }
+    // The 32-bit float targets are only read with texelFetch or glReadPixels and never blended into,
+    // so neither OES_texture_float_linear nor EXT_float_blend is needed. Clip distances and depth
+    // clamp are optional: see clipDistanceAvailable() and depthClampAvailable().
+    if (!enableExtension("EXT_color_buffer_float")) missing = "EXT_color_buffer_float";
 #endif
     return missing.empty();
+}
+
+bool clipDistanceAvailable() {
+#ifdef __EMSCRIPTEN__
+    static const bool available = enableExtension("WEBGL_clip_cull_distance");
+    return available;
+#else
+    return true;
+#endif
+}
+
+bool depthClampAvailable() {
+#ifdef __EMSCRIPTEN__
+    static const bool available = enableExtension("EXT_depth_clamp");
+    return available;
+#else
+    return true;
+#endif
 }
 
 bool gpuTimersAvailable() {
@@ -109,7 +124,7 @@ bool setPolygonMode(GLenum mode) {
     return true;
 }
 
-bool adaptShaderSource(std::string& source, GLenum stage, std::string& err) {
+bool adaptShaderSource(std::string& source, GLenum stage, bool& clipVarying, std::string& err) {
     if (source.compare(0, sizeof(kDesktopVersion) - 1, kDesktopVersion) != 0) {
         err = "expected the source to start with \"#version 410 core\"";
         return false;
@@ -121,13 +136,39 @@ bool adaptShaderSource(std::string& source, GLenum stage, std::string& err) {
     // the original line numbers. Any other difference is a compile error to fix in the shader
     // itself, not here.
     std::string header = "#version 300 es\n";
-    if (stage == GL_VERTEX_SHADER && source.find("gl_ClipDistance") != std::string::npos)
-        header += "#extension GL_ANGLE_clip_cull_distance : require\n";
+    std::string declarations;
+    if (stage == GL_VERTEX_SHADER) {
+        clipVarying = false;
+        if (source.find("gl_ClipDistance") != std::string::npos) {
+            if (clipDistanceAvailable()) {
+                header += "#extension GL_ANGLE_clip_cull_distance : require\n";
+            } else {
+                // Without the extension the distance goes to the fragment shader, which discards
+                // the pixels the clip plane would have removed. Outside the reflection pass the
+                // plane is (0, 0, 0, 1): the distance is 1 everywhere and nothing is discarded.
+                clipVarying = true;
+                declarations = "out float vClipDistance0_;\n";
+                for (size_t at; (at = source.find("gl_ClipDistance[0]")) != std::string::npos;)
+                    source.replace(at, sizeof("gl_ClipDistance[0]") - 1, "vClipDistance0_");
+            }
+        }
+    } else if (clipVarying) {
+        declarations = "in float vClipDistance0_;\n";
+        const std::string mainStart = "void main() {";
+        const size_t at = source.find(mainStart);
+        if (at == std::string::npos) {
+            err = "expected \"void main() {\" for the clip-distance fallback";
+            return false;
+        }
+        source.insert(at + mainStart.size(), " if (vClipDistance0_ < 0.0) discard;");
+    }
+    // Without depth clamp, far_water.vert keeps its vertices at infinity on the far plane itself.
+    if (stage == GL_VERTEX_SHADER && !depthClampAvailable()) header += "#define NO_DEPTH_CLAMP 1\n";
     header += "precision highp float;\n"
               "precision highp int;\n"
               "precision highp sampler2D;\n"
-              "precision highp sampler2DArray;\n"
-              "#line 2 0\n";
+              "precision highp sampler2DArray;\n" +
+              declarations + "#line 2 0\n";
     source.replace(0, sizeof(kDesktopVersion) - 1, header);
     return true;
 }

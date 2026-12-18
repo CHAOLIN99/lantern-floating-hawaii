@@ -395,7 +395,8 @@ int WaterRenderer::drawFar(const RenderContext& ctx) {
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
-    glEnable(GL_DEPTH_CLAMP); // the ring's outer vertices lie at infinity, past the far plane
+    // The ring's outer vertices lie at infinity, past the far plane (far_water.vert without it).
+    if (gfx::depthClampAvailable()) glEnable(GL_DEPTH_CLAMP);
     GLint viewport[4] = {};
     glGetIntegerv(GL_VIEWPORT, viewport);
     farShader_->use();
@@ -408,7 +409,7 @@ int WaterRenderer::drawFar(const RenderContext& ctx) {
     farShader_->set("uWaterHalfSize", r.waterHalfSize);
     setShadeUniforms(*farShader_, ctx);
     farRing_.draw();
-    glDisable(GL_DEPTH_CLAMP);
+    if (gfx::depthClampAvailable()) glDisable(GL_DEPTH_CLAMP);
     return 1;
 }
 
