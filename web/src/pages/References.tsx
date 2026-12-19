@@ -134,9 +134,8 @@ function parseResearchEntry(value: unknown, index: number): Result<ResearchEntry
   if (!year.ok) return year;
   const urls = parseStrings(value.urls, `${label}.urls`, 1);
   if (!urls.ok) return urls;
-  for (let i = 0; i < urls.value.length; i += 1) {
-    const url = urls.value[i];
-    if (url === undefined || !url.startsWith('https://')) {
+  for (const [i, url] of urls.value.entries()) {
+    if (!url.startsWith('https://')) {
       return err(`${label}.urls[${i}] must be an https URL`);
     }
   }
@@ -184,17 +183,15 @@ function parseTechniqueEntry(
   if (!summary.ok) return summary;
   const files = parseStrings(value.files, `${label}.files`, 1);
   if (!files.ok) return files;
-  for (let i = 0; i < files.value.length; i += 1) {
-    const path = files.value[i];
-    if (path === undefined || !isRepoPath(path)) {
+  for (const [i, path] of files.value.entries()) {
+    if (!isRepoPath(path)) {
       return err(`${label}.files[${i}] must be a repo-relative path`);
     }
   }
   const related = parseStrings(value.relatedResearch, `${label}.relatedResearch`, 0);
   if (!related.ok) return related;
-  for (let i = 0; i < related.value.length; i += 1) {
-    const researchId = related.value[i];
-    if (researchId === undefined || !researchIds.has(researchId)) {
+  for (const [i, researchId] of related.value.entries()) {
+    if (!researchIds.has(researchId)) {
       return err(`${label}.relatedResearch[${i}] is not a research id`);
     }
   }
@@ -280,23 +277,13 @@ function groupDomId(group: string): string {
   return `group-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 }
 
-function techniquesByGroup(techniques: readonly TechniqueEntry[]): Map<GroupName, TechniqueEntry[]> {
-  const grouped = new Map<GroupName, TechniqueEntry[]>();
-  for (const group of GROUPS) grouped.set(group, []);
-  for (const technique of techniques) {
-    const list = grouped.get(technique.group);
-    if (list) list.push(technique);
-  }
-  return grouped;
-}
-
 export function References() {
   const [params] = useSearchParams();
   const sourceId = params.get(RESEARCH_PARAM);
   useEffect(() => {
     if (!content.ok || sourceId === null || sourceId.length === 0) return;
     const target = document.getElementById(`research-${sourceId}`);
-    if (!(target instanceof HTMLElement)) return;
+    if (!target) return;
     target.scrollIntoView({ block: 'start' });
     target.focus();
   }, [sourceId]);
@@ -313,7 +300,7 @@ export function References() {
   }
 
   const researchById = new Map(content.value.research.map((entry) => [entry.id, entry]));
-  const grouped = techniquesByGroup(content.value.techniques);
+  const { techniques } = content.value;
 
   return (
     <article className="references">
@@ -367,8 +354,8 @@ export function References() {
           the two.
         </p>
         {GROUPS.map((group) => {
-          const items = grouped.get(group);
-          if (items === undefined || items.length === 0) return null;
+          const items = techniques.filter((technique) => technique.group === group);
+          if (items.length === 0) return null;
           const headingId = groupDomId(group);
           return (
             <section key={group} className="technique-group" aria-labelledby={headingId}>

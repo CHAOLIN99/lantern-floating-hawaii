@@ -2,7 +2,7 @@
 // The block layout must match LightBlock in src/render/LightManager.h (std140, vec4 members only).
 // Include common/lighting.glsl first (for fresnelSchlick).
 
-#define MAX_LANTERN_LIGHTS 16    // LightManager::kMaxLights
+#define MAX_LANTERN_LIGHTS 16    // LightBlock::kMaxLights
 #define LIGHT_SELF_DISTANCE2 1e-4 // m^2: a light this close to `self` is the lantern's own candle
 #define INV_EIGHT_PI 0.0397887358
 

@@ -109,7 +109,7 @@ public:
     // framebufferScale is framebuffer pixels per window point (2 on Retina).
     static void setupStyle(float framebufferScale);
     // Thin bar along the top of the window: opens the panel, switches the camera, pauses, captures,
-    // and turns the debug views on and off in one click. Shown while the panel is closed.
+    // and turns the debug views on and off in one click.
     void drawToolbar(Params& params, const FrameStats& stats, const std::string& shaderStatus, bool panelOpen,
                      UiActions& actions);
     // The full settings panel, placed below the toolbar when drawToolbar ran this frame.

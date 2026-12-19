@@ -128,7 +128,6 @@ void main() {
         float nearKeep = smoothstep(0.4, 2.5, dist);
         float strength = uDetailScales.w * nearKeep;
         vec2 slope = vec2(0.0);
-        float layerVar = 1.0; // the bake normalises the detail slopes to unit variance
         // Two non-integer scales with different rotations (third scale kept for UI but optional).
         int layerCount = uDetailScales.z > 1e-4 ? 3 : 2;
         for (int i = 0; i < 3; ++i) {
@@ -142,7 +141,8 @@ void main() {
             float keep = distKeep * footKeep;
             vec2 s = detailLayerSlope(scale, angle, uTime) * strength;
             slope += s * keep;
-            detailSigma2 += 0.5 * layerVar * strength * strength * (1.0 - keep);
+            // The bake normalises the detail slopes to unit variance.
+            detailSigma2 += 0.5 * strength * strength * (1.0 - keep);
         }
         n = normalize(n - vec3(slope.x, 0.0, slope.y));
         detailSigma2 *= uDetailFade.z;

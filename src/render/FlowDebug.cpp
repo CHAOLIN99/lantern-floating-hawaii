@@ -6,7 +6,6 @@
 #include "sim/FlowField.h"
 
 #include <algorithm>
-#include <cmath>
 #include <random>
 
 namespace render {

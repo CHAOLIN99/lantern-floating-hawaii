@@ -1,5 +1,5 @@
 // The site's pages in presentation order: the header links and the arrow-key navigation follow it.
-export interface PageInfo {
+interface PageInfo {
   path: string;
   title: string;
 }

@@ -4,7 +4,6 @@
 
 #include "ui/ParamSchema.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>

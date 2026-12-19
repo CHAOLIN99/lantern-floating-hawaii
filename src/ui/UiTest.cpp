@@ -411,11 +411,6 @@ void UiTest::run() {
         }
     }
     std::vector<ImGuiID> tested;
-    auto seen = [&tested](ImGuiID id) {
-        for (ImGuiID t : tested)
-            if (t == id) return true;
-        return false;
-    };
     int opened = 0;
 
     for (size_t t = 0; t < tabs.size() && !abort_; ++t) {
@@ -456,7 +451,9 @@ void UiTest::run() {
         // Every widget now drawn in this tab (plus the header row the first time).
         std::vector<Item> widgets;
         for (const Item& item : sweep()) {
-            if (item.isTab || (item.statusFlags & ImGuiItemStatusFlags_Openable) || seen(item.id)) continue;
+            if (item.isTab || (item.statusFlags & ImGuiItemStatusFlags_Openable) ||
+                std::find(tested.begin(), tested.end(), item.id) != tested.end())
+                continue;
             widgets.push_back(item);
             tested.push_back(item.id);
         }

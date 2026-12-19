@@ -27,8 +27,7 @@ float sunVisibility() { return smoothstep(-SUN_SET_FADE, SUN_SET_FADE, uSunDir.y
 // (specular AA; callers should also raise σ² via applySpecularAa from water_shade.glsl).
 vec3 sunSpecularGGX(vec3 n, vec3 v, float f0, float sigma2, float intensity, float glow) {
     // Cap roughness for the sun path so far/mid water still shows a glitter column (high σ² would
-    // otherwise dilute the lobe into an invisible haze). Near water keeps a lower floor so
-    // unresolved σ² does not wash into a viscous sheen — crisp glints come from real normals.
+    // otherwise dilute the lobe into an invisible haze).
     float sigma2Sun = min(max(sigma2, 0.0), 0.014);
     float alpha2 = max(2.0 * sigma2Sun, 1e-4);
     vec3 l = uSunDir.xyz;
@@ -119,7 +118,6 @@ vec3 skyColorRough(vec3 r0, float discScale, float sigma2, float skyRoughScale, 
     vec3 coolUp = skyBase(normalize(vec3(r.x, 0.55, r.z))) * vec3(0.55, 0.65, 0.85);
     return mix(col, mix(col, coolUp, 0.55), upAmt * (1.0 - 0.5 * w));
 }
-
 
 // Lambert sun light on a surface with normal n.
 vec3 sunDiffuse(vec3 n) { return uSunColor.rgb * max(dot(n, uSunDir.xyz), 0.0) * sunVisibility(); }

@@ -45,7 +45,8 @@ public:
 
     // Connects a shader that includes common/waves.glsl to the WaveBlock binding point.
     static void attach(gfx::Shader& shader);
-    // Shared water-shade uniforms (deep color, fog, roughness, horizon fog) for sky / far water.
+    // Shared water-shade uniforms (deep color, fog, roughness, horizon fog) for the water, sky and
+    // far-water shaders.
     static void setShadeUniforms(gfx::Shader& shader, const RenderContext& ctx);
 
     int vertexCount() const { return vertexCount_; }

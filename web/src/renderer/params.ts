@@ -5,7 +5,7 @@
 
 import { callRenderer } from './renderer';
 
-export const SUPPORTED_SCHEMA_VERSION = 1; // kSchemaVersion in src/ui/ParamSchema.h
+const SUPPORTED_SCHEMA_VERSION = 1; // kSchemaVersion in src/ui/ParamSchema.h
 
 export interface ParamSection {
   id: string;
@@ -45,10 +45,9 @@ export interface ColorParam extends ParamBase {
 }
 
 export type Param = NumberParam | BoolParam | ColorParam;
-export type ParamValue = number | boolean | Rgb;
+type ParamValue = number | boolean | Rgb;
 
 export interface Schema {
-  version: number;
   sections: ParamSection[];
   params: Param[];
   byId: ReadonlyMap<string, Param>;
@@ -70,53 +69,49 @@ export type RendererAction =
 
 export type Result = { ok: true } | { ok: false; error: string };
 
-class SchemaError extends Error {}
-
 // --- Runtime checks of the JSON the renderer returns -------------------------------------------
 
-type Json = unknown;
-
-function isObject(v: Json): v is Record<string, Json> {
+function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function str(o: Record<string, Json>, key: string, where: string): string {
+function str(o: Record<string, unknown>, key: string, where: string): string {
   const v = o[key];
-  if (typeof v !== 'string') throw new SchemaError(`${where}.${key} is not a string`);
+  if (typeof v !== 'string') throw new Error(`${where}.${key} is not a string`);
   return v;
 }
 
-function num(o: Record<string, Json>, key: string, where: string): number {
+function num(o: Record<string, unknown>, key: string, where: string): number {
   const v = o[key];
-  if (typeof v !== 'number' || !Number.isFinite(v)) throw new SchemaError(`${where}.${key} is not a finite number`);
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${where}.${key} is not a finite number`);
   return v;
 }
 
-function bool(o: Record<string, Json>, key: string, where: string): boolean {
+function bool(o: Record<string, unknown>, key: string, where: string): boolean {
   const v = o[key];
-  if (typeof v !== 'boolean') throw new SchemaError(`${where}.${key} is not a boolean`);
+  if (typeof v !== 'boolean') throw new Error(`${where}.${key} is not a boolean`);
   return v;
 }
 
-function rgb(v: Json, where: string): Rgb {
-  if (!Array.isArray(v) || v.length !== 3) throw new SchemaError(`${where} is not an [r, g, b] array`);
-  const component = (c: Json): number => {
-    if (typeof c !== 'number' || !Number.isFinite(c) || c < 0) throw new SchemaError(`${where} has a bad component`);
+function rgb(v: unknown, where: string): Rgb {
+  if (!Array.isArray(v) || v.length !== 3) throw new Error(`${where} is not an [r, g, b] array`);
+  const component = (c: unknown): number => {
+    if (typeof c !== 'number' || !Number.isFinite(c) || c < 0) throw new Error(`${where} has a bad component`);
     return c;
   };
   return [component(v[0]), component(v[1]), component(v[2])];
 }
 
-function parseParam(v: Json, sections: ReadonlySet<string>, i: number): Param {
+function parseParam(v: unknown, sections: ReadonlySet<string>, i: number): Param {
   const where = `params[${i}]`;
-  if (!isObject(v)) throw new SchemaError(`${where} is not an object`);
+  if (!isObject(v)) throw new Error(`${where} is not an object`);
   const base: ParamBase = {
     id: str(v, 'id', where),
     section: str(v, 'section', where),
     group: str(v, 'group', where),
     label: str(v, 'label', where),
   };
-  if (!sections.has(base.section)) throw new SchemaError(`${where} (${base.id}) names unknown section ${base.section}`);
+  if (!sections.has(base.section)) throw new Error(`${where} (${base.id}) names unknown section ${base.section}`);
   const kind = str(v, 'kind', where);
   switch (kind) {
     case 'float':
@@ -133,9 +128,9 @@ function parseParam(v: Json, sections: ReadonlySet<string>, i: number): Param {
         logarithmic: bool(v, 'logarithmic', where),
         default: num(v, 'default', where),
       };
-      if (!(p.min < p.max)) throw new SchemaError(`${base.id}: min is not below max`);
+      if (!(p.min < p.max)) throw new Error(`${base.id}: min is not below max`);
       if (!Number.isInteger(p.decimals) || p.decimals < 0 || p.decimals > 10) {
-        throw new SchemaError(`${base.id}: bad decimals`);
+        throw new Error(`${base.id}: bad decimals`);
       }
       return p;
     }
@@ -144,21 +139,21 @@ function parseParam(v: Json, sections: ReadonlySet<string>, i: number): Param {
     case 'color':
       return { ...base, kind, default: rgb(v.default, `${base.id}.default`) };
     default:
-      throw new SchemaError(`${base.id}: unknown kind ${kind}`);
+      throw new Error(`${base.id}: unknown kind ${kind}`);
   }
 }
 
 function parseSchema(text: string): Schema {
-  const v: Json = JSON.parse(text);
-  if (!isObject(v)) throw new SchemaError('the schema is not an object');
+  const v: unknown = JSON.parse(text);
+  if (!isObject(v)) throw new Error('the schema is not an object');
   const version = num(v, 'version', 'schema');
   if (version !== SUPPORTED_SCHEMA_VERSION) {
-    throw new SchemaError(`schema version ${version}; this page understands version ${SUPPORTED_SCHEMA_VERSION}`);
+    throw new Error(`schema version ${version}; this page understands version ${SUPPORTED_SCHEMA_VERSION}`);
   }
-  if (!Array.isArray(v.sections) || !Array.isArray(v.params)) throw new SchemaError('schema lists are missing');
-  const sections = v.sections.map((s: Json, i: number): ParamSection => {
+  if (!Array.isArray(v.sections) || !Array.isArray(v.params)) throw new Error('schema lists are missing');
+  const sections = v.sections.map((s: unknown, i: number): ParamSection => {
     const where = `sections[${i}]`;
-    if (!isObject(s)) throw new SchemaError(`${where} is not an object`);
+    if (!isObject(s)) throw new Error(`${where} is not an object`);
     return {
       id: str(s, 'id', where),
       tab: str(s, 'tab', where),
@@ -167,26 +162,26 @@ function parseSchema(text: string): Schema {
     };
   });
   const sectionIds = new Set(sections.map((s) => s.id));
-  const params = v.params.map((p: Json, i: number) => parseParam(p, sectionIds, i));
+  const params = v.params.map((p: unknown, i: number) => parseParam(p, sectionIds, i));
   const byId = new Map(params.map((p) => [p.id, p]));
-  if (byId.size !== params.length) throw new SchemaError('duplicate parameter ids');
-  return { version, sections, params, byId };
+  if (byId.size !== params.length) throw new Error('duplicate parameter ids');
+  return { sections, params, byId };
 }
 
 function parseValues(text: string, schema: Schema): RendererValues {
-  const v: Json = JSON.parse(text);
-  if (!isObject(v) || !isObject(v.params)) throw new SchemaError('the values are not an object');
+  const v: unknown = JSON.parse(text);
+  if (!isObject(v) || !isObject(v.params)) throw new Error('the values are not an object');
   const mode = v.cameraMode;
-  if (mode !== 'orbit' && mode !== 'fly') throw new SchemaError('unknown camera mode');
+  if (mode !== 'orbit' && mode !== 'fly') throw new Error('unknown camera mode');
   const values = new Map<string, ParamValue>();
   for (const p of schema.params) {
     const raw = v.params[p.id];
     if (p.kind === 'color') values.set(p.id, rgb(raw, p.id));
     else if (p.kind === 'bool') {
-      if (typeof raw !== 'boolean') throw new SchemaError(`${p.id} is not a boolean`);
+      if (typeof raw !== 'boolean') throw new Error(`${p.id} is not a boolean`);
       values.set(p.id, raw);
     } else {
-      if (typeof raw !== 'number' || !Number.isFinite(raw)) throw new SchemaError(`${p.id} is not a number`);
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) throw new Error(`${p.id} is not a number`);
       values.set(p.id, raw);
     }
   }
@@ -237,13 +232,17 @@ export function numberProblem(p: NumberParam, value: number): string | null {
   return null;
 }
 
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 // loadSchema and readValues still throw; their caller already catches. A write that finds the
 // renderer gone returns the failure instead, so a click cannot become an uncaught exception.
 function callStatus(what: string, call: () => number): Result {
   try {
     return statusResult(call(), what);
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: errorMessage(e) };
   }
 }
 

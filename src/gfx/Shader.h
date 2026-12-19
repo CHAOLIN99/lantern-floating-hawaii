@@ -25,7 +25,6 @@ public:
     bool reload();
 
     void use() const { glUseProgram(program_); }
-    GLuint id() const { return program_; }
     bool valid() const { return program_ != 0; }
     const std::string& lastError() const { return lastError_; }
 

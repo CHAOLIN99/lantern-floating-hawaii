@@ -1,8 +1,8 @@
 #pragma once
 
 // GL calls that differ between desktop OpenGL 4.1 core and the WebGL 2 build (Emscripten). The rest
-// of the renderer is the same code on both; the remaining platform branches are in App.cpp (main
-// loop, window hints, swap) and test `kWebGL` directly.
+// of the renderer is the same code on both; the remaining platform branches test
+// `kWebGL` directly, mostly in App.cpp (main loop, window hints, swap).
 
 #include <glad/gl.h>
 
@@ -19,9 +19,9 @@ inline constexpr bool kWebGL = false;
 // GLSL version directive for Dear ImGui's OpenGL backend.
 const char* imguiGlslVersion();
 
-// WebGL 2: enables the extensions the renderer relies on (float render targets, float blending and
-// filtering, clip distances, depth clamp). Returns false and lists the missing ones in `missing`.
-// Desktop OpenGL 4.1 has all of them in core: always true.
+// WebGL 2: enables the one extension the renderer cannot run without, EXT_color_buffer_float (float
+// render targets). Returns false and names it in `missing` when the browser lacks it. Core on
+// desktop: always true.
 bool checkWebGlExtensions(std::string& missing);
 
 // gl_ClipDistance (WEBGL_clip_cull_distance) and GL_DEPTH_CLAMP (EXT_depth_clamp): core on desktop,

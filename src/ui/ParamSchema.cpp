@@ -30,8 +30,7 @@ template <ParamKind K> void* typed(typename Field<K>::T* p) { return p; }
             web, [](Params& p) -> void* { return typed<ParamKind::kind>(&p.path); }                                \
     }
 
-// Panel order. Ranges, labels and formats match the ImGui panel; meshEdgeFadeStart's upper bound
-// aligns with the clamp in water.frag.
+// Panel order. meshEdgeFadeStart's upper bound aligns with the clamp in water.frag.
 const std::vector<ParamInfo> kParams = {
     P(Float, "scene", "", "Simulation speed", scene.timeScale, 0.0f, 3.0f, "%.2fx", false, true),
     P(Bool, "scene", "", "Paused", scene.paused, 0, 0, "", false, true),
@@ -300,7 +299,7 @@ const std::vector<ParamInfo> kParams = {
     P(Float, "rendering", "Water roughness", "Reflection mip scale", rendering.reflectionMipScale, 0.0f, 48.0f, "%.3f", false, true),
     P(Float, "rendering", "Water roughness", "Reflection aniso", rendering.reflectionAniso, 0.0f, 8.0f, "%.3f", false, true),
     P(Bool, "rendering", "Horizon fill", "Far water pass", rendering.farWater, 0, 0, "", false, true),
-    P(Float, "rendering", "Horizon fill", "Mesh edge fade start", rendering.meshEdgeFadeStart, 0.35f, 0.99f, "%.2f", false, true), // the clamp in water.frag
+    P(Float, "rendering", "Horizon fill", "Mesh edge fade start", rendering.meshEdgeFadeStart, 0.35f, 0.99f, "%.2f", false, true),
     P(Float, "rendering", "Horizon fill", "Horizon fog strength", rendering.horizonFogStrength, 0.0f, 1.0f, "%.3f", false, true),
     P(Float, "rendering", "Horizon fill", "Horizon fog angle", rendering.horizonFogAngleDeg, 0.5f, 12.0f, "%.1f deg", false, true),
     P(Color, "rendering", "Water lighting", "Crest SSS color", rendering.waterSssColor, 0, 0, "", false, true),
@@ -366,13 +365,6 @@ const std::unordered_map<std::string, const ParamInfo*>& byId() {
         return m;
     }();
     return map;
-}
-
-// The rules each panel section keeps after an edit (see keep*Ordered).
-void keepOrdered(Params& p) {
-    keepFireOrdered(p.fire);
-    keepSmokeOrdered(p.smoke);
-    keepFlickerOrdered(p.flicker);
 }
 
 void appendEscaped(std::string& out, const char* s) {
@@ -509,7 +501,9 @@ SetResult setNumber(Params& params, const std::string& id, double value) {
             *static_cast<unsigned*>(f) = static_cast<unsigned>(value);
         break;
     }
-    keepOrdered(params);
+    keepFireOrdered(params.fire);
+    keepSmokeOrdered(params.smoke);
+    keepFlickerOrdered(params.flicker);
     return SetResult::Ok;
 }
 

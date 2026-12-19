@@ -1,5 +1,5 @@
-// Procedural sunset sky, shared by sky.frag (background), water.frag (reflection and fog) and
-// shoreline.frag (haze). Include common/noise.glsl first.
+// Procedural sunset sky, shared by sky.frag (background), water.frag and far_water.frag
+// (reflection and fog), lantern.frag (fog) and shoreline.frag (haze). Include common/noise.glsl first.
 // The block layout must match SkyBlock in src/render/SkyRenderer.h (std140, vec4 members only).
 
 layout(std140) uniform SkyBlock {

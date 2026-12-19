@@ -4,7 +4,7 @@
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUV;
-layout(location = 3) in vec2 aPart;     // x: material id, y: paper panel index
+layout(location = 3) in vec2 aPart;     // x: material id, y: paper panel index, or a flower piece's random value
 layout(location = 4) in vec4 iModel0;   // model matrix columns (includes the uniform size scale)
 layout(location = 5) in vec4 iModel1;
 layout(location = 6) in vec4 iModel2;

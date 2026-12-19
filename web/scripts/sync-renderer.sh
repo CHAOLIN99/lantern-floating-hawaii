@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies the WebAssembly renderer built by `emcmake cmake ... -B build-web` (see docs/development.md) into
-# public/renderer/, where Vite serves and bundles it as-is. Fails if any file is missing or empty, so
+# public/renderer/, which Vite copies into dist/ unchanged. Fails if any file is missing or empty, so
 # a stale or partial build is never shipped silently.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

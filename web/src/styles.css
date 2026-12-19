@@ -172,15 +172,12 @@ kbd {
     color-mix(in srgb, var(--palette-blue-deep) 25%, transparent)
   );
   pointer-events: none;
+  /* Keeps the cream text readable where a bright lantern passes under the header. */
+  text-shadow: 0 1px 3px var(--palette-blue-deep);
 }
 
 .layout-live .site-header a {
   pointer-events: auto;
-}
-
-/* Keeps the cream text readable where a bright lantern passes under the header. */
-.layout-live .site-header {
-  text-shadow: 0 1px 3px var(--palette-blue-deep);
 }
 
 .layout-live .page-nav a[aria-current='page'] {
@@ -201,10 +198,6 @@ kbd {
   position: relative;
   min-height: 0;
   background: var(--palette-blue-deep);
-}
-
-.stage[hidden] {
-  display: none;
 }
 
 .stage-canvas {
@@ -258,7 +251,7 @@ kbd {
 }
 
 /* The still sits in the cream status box so its caption stays blue on cream over the dark stage.
-   max-width keeps the 1280×720 capture inside a 375 px screen. */
+   The 1280×720 capture shrinks to fit a phone screen and never grows past its own size. */
 .stage-fallback {
   margin: 1rem 0 0;
 }
@@ -324,8 +317,7 @@ kbd {
 }
 
 .live-panel input[aria-invalid='true'] {
-  border: 2px solid var(--palette-blue);
-  border-style: dashed;
+  border: 2px dashed var(--palette-blue);
 }
 
 .live-panel input[type='range'],

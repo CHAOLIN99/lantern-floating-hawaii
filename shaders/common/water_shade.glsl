@@ -1,6 +1,5 @@
-// Shared ocean shading for the Gerstner mesh and the far-water fullscreen pass.
+// Shared ocean shading for the Gerstner mesh and the far-water ring (far_water.vert).
 // Include common/sky.glsl and common/lighting.glsl first. Look only — no CPU twin.
-// Far-ocean ray helpers live in far_water.frag (they need common/waves.glsl).
 
 uniform vec3 uDeepColor;
 uniform float uF0;

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-WORK=${JOURNEY_WORK:-/private/tmp/claude-501/s/124062243149/scratchpad/journey-work}
+WORK=${JOURNEY_WORK:-/tmp/lanterns-journey-work}
 WORK=${WORK%/}
 JOURNEY_JSON="$ROOT/web/src/content/journey.json"
 PUBLIC="$ROOT/web/public/journey"
@@ -88,7 +88,6 @@ with open(path, encoding="utf-8") as f:
     data = json.load(f)
 if not isinstance(data, list) or not data:
     sys.exit("journey.json must be a non-empty list of chapters")
-seen = []
 known = []
 for i, ch in enumerate(data):
     if not isinstance(ch, dict):
@@ -99,12 +98,11 @@ for i, ch in enumerate(data):
             sys.exit(f"chapter {i} has no {key} hash")
         if h not in known:
             known.append(h)
-            seen.append(h)
 if only:
     if only not in known:
         sys.exit(f"--only {only} is not a before or after hash in journey.json")
-    seen = [only]
-sys.stdout.write("\n".join(seen) + "\n")
+    known = [only]
+sys.stdout.write("\n".join(known) + "\n")
 PY
 
 shorts=()
@@ -435,26 +433,18 @@ tmp = public / ".captures.json.partial"
 tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
 os.replace(tmp, public / "captures.json")
 
-by = {}
-for rec in merged:
-    by.setdefault(rec["shortHash"], {})[rec["view"]] = rec
-
 print("IDENTICAL before/after (every shared view):")
 found = False
 for ch in chapters:
     if only and only not in (ch["before"], ch["after"]):
         continue
-    before = by.get(ch["before"], {})
-    after = by.get(ch["after"], {})
-    shared = [v for v in ("reference", "lantern", "high") if v in before and v in after]
     # A view rendered on a previous run still counts if its PNG is on disk.
-    disk_shared = []
+    views = []
     for view in ("reference", "lantern", "high"):
         b = png_dir / f"{ch['before']}-{view}.png"
         a = png_dir / f"{ch['after']}-{view}.png"
         if b.is_file() and a.is_file():
-            disk_shared.append(view)
-    views = disk_shared or shared
+            views.append(view)
     if not views:
         print(f"  SKIP {ch['id']} (no shared view on disk)")
         continue
@@ -462,7 +452,7 @@ for ch in chapters:
     for view in views:
         b = png_dir / f"{ch['before']}-{view}.png"
         a = png_dir / f"{ch['after']}-{view}.png"
-        if not b.is_file() or not a.is_file() or md5(b) != md5(a):
+        if md5(b) != md5(a):
             same = False
             break
     if same:

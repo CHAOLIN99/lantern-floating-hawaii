@@ -37,10 +37,6 @@
   font-size: 1rem;
 }
 
-.references h3 cite {
-  font-style: italic;
-}
-
 .ref-intro,
 .ref-section-note {
   margin: 0;
@@ -61,12 +57,6 @@
   padding: 0.8rem 0.9rem;
   border: 1px solid var(--palette-mist);
   border-left: 4px solid var(--palette-blue);
-  background: var(--palette-cream);
-  color: var(--palette-blue);
-}
-
-.research-list > li.ref-card {
-  margin-bottom: 0.85rem;
 }
 
 .ref-card.is-current,
@@ -78,11 +68,6 @@
 
 .ref-card p {
   margin: 0.35rem 0 0;
-}
-
-.ref-card h3,
-.ref-card h4 {
-  margin-top: 0;
 }
 
 .ref-authors {

@@ -199,7 +199,7 @@ void WaterRenderer::bakeDetailNormals() {
     const float inv = slopeVar > 1e-8f ? 1.0f / std::sqrt(slopeVar) : 1.0f;
     for (float& s : allLayers) s *= inv;
 
-    if (!detailNormal_) glGenTextures(1, &detailNormal_);
+    glGenTextures(1, &detailNormal_);
     glBindTexture(GL_TEXTURE_2D_ARRAY, detailNormal_);
     GL_CHECK(glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RG16F, N, N, F, 0, GL_RG, GL_FLOAT, nullptr));
     for (int f = 0; f < F; ++f) {
@@ -390,7 +390,7 @@ int WaterRenderer::draw(const RenderContext& ctx, GLuint reflection) {
 
 int WaterRenderer::drawFar(const RenderContext& ctx) {
     const Params::Rendering& r = ctx.params.rendering;
-    if (!r.farWater || !farShader_ || !farShader_->valid()) return 0;
+    if (!r.farWater || !farShader_->valid()) return 0;
 
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);

@@ -1,6 +1,5 @@
 #include "render/Renderer.h"
 
-#include "fx/LodManager.h"
 #include "gfx/GLCheck.h"
 #include "sim/WaveModel.h"
 

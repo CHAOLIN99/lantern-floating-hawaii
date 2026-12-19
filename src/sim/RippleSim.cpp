@@ -29,12 +29,6 @@ constexpr GLsizeiptr kReadbackBytes =
 
 using Clock = std::chrono::steady_clock;
 
-float smoothstep(float e0, float e1, float x) {
-    if (e1 <= e0) return x < e0 ? 0.0f : 1.0f;
-    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
 // Bilinear lookup between cell centers of a row-major grid (clamped at the border).
 template <typename Get>
 float bilinear(glm::vec2 g, int size, Get get) {
@@ -53,7 +47,7 @@ float bilinear(glm::vec2 g, int size, Get get) {
 
 float RippleFrame::weight(glm::vec2 xz) const {
     if (resolution <= 0) return 0.0f;
-    return 1.0f - smoothstep(fadeInner, fadeOuter, glm::distance(xz, fadeCenter));
+    return 1.0f - glm::smoothstep(fadeInner, fadeOuter, glm::distance(xz, fadeCenter));
 }
 
 float RippleHeights::height(glm::vec2 xz) const {
@@ -309,7 +303,7 @@ void RippleSim::update(const Params::Ripples& p, const LanternSim& lanterns, glm
     stats_.limited = stats_.courant > kMaxOmegaDt;
     // Reference phase speed at λ = 4 cells (a short visible ripple).
     const float kRef = static_cast<float>(2.0 * kPi) / (4.0f * kCellSize);
-    stats_.speed = kRef > 0.0f ? std::sqrt(gravity * kRef) : 0.0f;
+    stats_.speed = std::sqrt(gravity * kRef);
     active_ = p.enabled && stepShader_->valid();
     if (!active_) {
         queued_.clear();
@@ -421,7 +415,6 @@ RippleShiftCheck RippleSim::checkShift(glm::ivec2 shift) {
     const RippleFrame f0 = frame_;
     recenter(centerCells_ + shift);
     readFull(after);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     c.valid = true;
     c.shift = shift;
