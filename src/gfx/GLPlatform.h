@@ -2,7 +2,8 @@
 
 // GL calls that differ between desktop OpenGL 4.1 core and the WebGL 2 build (Emscripten). The rest
 // of the renderer is the same code on both; the remaining platform branches test
-// `kWebGL` directly, mostly in App.cpp (main loop, window hints, swap).
+// `kWebGL` or `__EMSCRIPTEN__` directly, mostly in App.cpp (main loop, window hints, swap) and
+// platform/PageHooks.cpp.
 
 #include <glad/gl.h>
 
