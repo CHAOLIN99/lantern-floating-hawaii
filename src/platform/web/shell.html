@@ -18,13 +18,11 @@
 <script>
   const statusEl = document.getElementById('status');
   const argText = new URLSearchParams(location.search).get('args') || '';
-  // The app's stdout and stderr, also kept here so tests can read them after the console fills up.
-  window.lanternsLog = [];
   var Module = {
     canvas: document.getElementById('canvas'),
     arguments: argText.split(/\s+/).filter(Boolean),
-    print: (text) => { lanternsLog.push(text); console.log(text); },
-    printErr: (text) => { lanternsLog.push(text); console.error(text); statusEl.textContent += '\n' + text; },
+    print: (text) => console.log(text),
+    printErr: (text) => { console.error(text); statusEl.textContent += '\n' + text; },
     setStatus: (text) => { if (text) statusEl.textContent = text; },
     onRuntimeInitialized: () => { statusEl.textContent = 'Running ' + (argText || '(no options)'); },
     onAbort: (what) => { statusEl.textContent += '\nAborted: ' + what; },

@@ -2,19 +2,19 @@
 
 #include <glm/glm.hpp>
 
-#include <cmath>
 #include <csignal>
 #include <cstdio>
 
 namespace {
 
-// 0 before `a`, 1 after `b`, smoothstep in between.
-float segment(float t, float a, float b) { return glm::smoothstep(a, b, t); }
+// End pose of the fly-over, held for the ripple clicks and eased out of after them.
+constexpr glm::vec3 kOverlookPos{2.0f, 8.0f, -18.0f};
+constexpr float kOverlookYawDeg = 12.0f;
+constexpr float kOverlookPitchDeg = -22.0f;
 
 } // namespace
 
 bool DemoDirector::begin(const std::string& outputPath, int width, int height) {
-    end();
     if (width <= 0 || height <= 0 || (width & 1) || (height & 1)) {
         std::fprintf(stderr, "[Demo] framebuffer must be positive and even (%dx%d)\n", width, height);
         return false;
@@ -63,7 +63,7 @@ bool DemoDirector::end() {
 }
 
 bool DemoDirector::writeFrame(const unsigned char* rgb, int width, int height) {
-    if (!pipe_ || !rgb || width != width_ || height != height_) return false;
+    if (width != width_ || height != height_) return false;
     const size_t bytes = static_cast<size_t>(width) * static_cast<size_t>(height) * 3u;
     if (std::fwrite(rgb, 1, bytes, pipe_) != bytes) {
         std::fprintf(stderr, "[Demo] short write to ffmpeg at frame %d\n", frame_);
@@ -110,12 +110,11 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
 
     // --- 12–25 s: slow fly-over (rise, drift toward the horizon, gentle look) ---
     if (t < 25.0f) {
-        const float u = segment(t, 12.0f, 25.0f);
+        const float u = glm::smoothstep(12.0f, 25.0f, t);
         const glm::vec3 start = c.referencePos;
-        const glm::vec3 end(2.0f, 8.0f, -18.0f);
-        const glm::vec3 pos = glm::mix(start, end, u);
-        const float yaw = glm::radians(glm::mix(c.referenceYawDeg, 12.0f, u));
-        const float pitch = glm::radians(glm::mix(c.referencePitchDeg, -22.0f, u));
+        const glm::vec3 pos = glm::mix(start, kOverlookPos, u);
+        const float yaw = glm::radians(glm::mix(c.referenceYawDeg, kOverlookYawDeg, u));
+        const float pitch = glm::radians(glm::mix(c.referencePitchDeg, kOverlookPitchDeg, u));
         camera.setFly(pos, yaw, pitch);
         params.camera.fovDeg = c.referenceFovDeg;
         return;
@@ -123,7 +122,7 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
 
     // --- 25–35 s: stay on the water and drop several ripple clicks ---
     if (t < 35.0f) {
-        camera.setFly(glm::vec3(2.0f, 8.0f, -18.0f), glm::radians(12.0f), glm::radians(-22.0f));
+        camera.setFly(kOverlookPos, glm::radians(kOverlookYawDeg), glm::radians(kOverlookPitchDeg));
         params.camera.fovDeg = c.referenceFovDeg;
         // Splat events at 26, 28, 30, 32 s — ahead of the camera on the water.
         const float splatTimes[] = {26.0f, 28.0f, 30.0f, 32.0f};
@@ -145,26 +144,26 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
     // --- 35–50 s: reference-ish view with the panel; sweep flame, flow, waves ---
     if (t < 50.0f) {
         // Ease back toward a slightly higher reference for the UI section.
-        const float u = segment(t, 35.0f, 38.0f);
-        const glm::vec3 pos = glm::mix(glm::vec3(2.0f, 8.0f, -18.0f), glm::vec3(0.0f, 3.5f, 4.0f), u);
-        const float yaw = glm::radians(glm::mix(12.0f, 0.0f, u));
-        const float pitch = glm::radians(glm::mix(-22.0f, -14.5f, u));
+        const float u = glm::smoothstep(35.0f, 38.0f, t);
+        const glm::vec3 pos = glm::mix(kOverlookPos, glm::vec3(0.0f, 3.5f, 4.0f), u);
+        const float yaw = glm::radians(glm::mix(kOverlookYawDeg, 0.0f, u));
+        const float pitch = glm::radians(glm::mix(kOverlookPitchDeg, -14.5f, u));
         camera.setFly(pos, yaw, pitch);
         params.camera.fovDeg = c.referenceFovDeg;
         showUi = true;
 
         if (t < 40.0f) {
             params.demoUiFocus = 1; // Fire
-            params.fire.flameSize = glm::mix(1.0f, 2.2f, segment(t, 36.0f, 40.0f));
+            params.fire.flameSize = glm::mix(1.0f, 2.2f, glm::smoothstep(36.0f, 40.0f, t));
         } else if (t < 45.0f) {
             params.demoUiFocus = 2; // Flow
             params.fire.flameSize = 2.2f;
-            params.flow.curlStrength = glm::mix(0.25f, 0.7f, segment(t, 40.0f, 45.0f));
+            params.flow.curlStrength = glm::mix(0.25f, 0.7f, glm::smoothstep(40.0f, 45.0f, t));
         } else {
             params.demoUiFocus = 3; // Waves
             params.fire.flameSize = 2.2f;
             params.flow.curlStrength = 0.7f;
-            params.waves.amplitudeScale = glm::mix(1.0f, 2.5f, segment(t, 45.0f, 50.0f));
+            params.waves.amplitudeScale = glm::mix(1.0f, 2.5f, glm::smoothstep(45.0f, 50.0f, t));
         }
         return;
     }
@@ -174,7 +173,7 @@ void DemoDirector::applyAt(float t, gfx::Camera& camera, Params& params, bool& s
         setHigh();
         params.flow.showArrows = true;
         // A slow yaw orbit so the eddies read while the camera turns.
-        const float u = segment(t, 50.0f, 65.0f);
+        const float u = glm::smoothstep(50.0f, 65.0f, t);
         const float yawDeg = glm::mix(c.highYawDeg, c.highYawDeg + 40.0f, u);
         camera.setOrbit(c.highTarget, glm::radians(yawDeg), glm::radians(c.highPitchDeg), c.highDistance);
         return;

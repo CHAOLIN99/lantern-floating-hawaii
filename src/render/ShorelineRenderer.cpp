@@ -62,7 +62,7 @@ struct LightVertex {
 };
 
 float hash01(int32_t i, uint32_t seed) {
-    return static_cast<float>(sim::hashU32(static_cast<uint32_t>(i) ^ sim::hashU32(seed)) >> 8) * (1.0f / 16777216.0f);
+    return sim::hash01(static_cast<uint32_t>(i) ^ sim::hashU32(seed));
 }
 
 // 1D value noise in [0, 1] (same construction as valueNoise1 in shaders/common/noise.glsl).

@@ -183,7 +183,7 @@ void WaveCheck::addMarkers(const RenderContext& ctx, DebugLines& lines) const {
         const sim::WaveSample s = ctx.waves.sample(points_[i], ctx.time);
         const glm::vec3 m(points_[i].x, s.height, points_[i].y);
         const glm::vec3& n = s.normal;
-        const float err = i < pointError_.size() ? pointError_[i] : -1.0f;
+        const float err = pointError_[i];
         const glm::vec3 color = err < 0.0f ? kUnmeasuredColor
                                 : err < WaveCheckResult::kTolerance ? kPassColor
                                                                     : kFailColor;

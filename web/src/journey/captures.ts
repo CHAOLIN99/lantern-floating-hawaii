@@ -1,17 +1,17 @@
 // Runtime checks for journey.json and captures.json. The TypeScript types are not
 // a check of the file the page fetches.
 
-export interface NotesSource {
+interface NotesSource {
   kind: 'notes';
   heading: string;
 }
 
-export interface CommitSource {
+interface CommitSource {
   kind: 'commit';
   hash: string;
 }
 
-export type ChapterSource = NotesSource | CommitSource;
+type ChapterSource = NotesSource | CommitSource;
 
 export interface Chapter {
   id: string;
@@ -47,7 +47,7 @@ export interface CapturesFile {
   captures: CaptureStill[];
 }
 
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
+type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 function fail<T>(error: string): ParseResult<T> {
   return { ok: false, error };

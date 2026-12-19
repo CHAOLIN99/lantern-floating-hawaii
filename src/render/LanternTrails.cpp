@@ -50,7 +50,7 @@ void LanternTrails::update(const RenderContext& ctx) {
 void LanternTrails::addLines(const RenderContext& ctx, DebugLines& lines) const {
     const std::vector<sim::Lantern>& lanterns = ctx.lanterns.lanterns();
     const glm::vec3 lift(0.0f, kLift, 0.0f);
-    for (size_t i = 0; i < lanterns.size() && i < head_.size(); ++i) {
+    for (size_t i = 0; i < lanterns.size(); ++i) {
         const int n = count_[i];
         if (n == 0 || lanterns[i].age < lastAge_[i]) continue;
         const glm::vec3* ring = &points_[i * static_cast<size_t>(capacity_)];

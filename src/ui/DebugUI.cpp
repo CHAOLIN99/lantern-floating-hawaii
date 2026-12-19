@@ -46,10 +46,6 @@ bool resetButton(const char* id) {
     return pressed;
 }
 
-bool hdrColor(const char* label, glm::vec3& c) {
-    return ImGui::ColorEdit3(label, glm::value_ptr(c), ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-}
-
 void tooltip(const char* text) {
     ImGui::SetItemTooltip("%s", text);
 }
@@ -144,7 +140,7 @@ template <typename T> constexpr ui::ParamKind kindOf() {
 // One control for a Params field, drawn as its schema entry (ui/ParamSchema.cpp) describes it.
 // `expected` is the C++ type's kind; a different kind in the table is shown as an error, not drawn.
 bool editField(void* field, ui::ParamKind expected) {
-    const ui::ParamInfo* info = gEditParams != nullptr ? ui::findParam(*gEditParams, field) : nullptr;
+    const ui::ParamInfo* info = ui::findParam(*gEditParams, field);
     if (info == nullptr) {
         ImGui::TextColored(kBad, "Control missing from the parameter schema");
         return false;
@@ -163,7 +159,9 @@ bool editField(void* field, ui::ParamKind expected) {
                                 static_cast<int>(info->max), info->format,
                                 info->logarithmic ? ImGuiSliderFlags_Logarithmic : ImGuiSliderFlags_None);
     case ui::ParamKind::Bool: return ImGui::Checkbox(info->label, static_cast<bool*>(field));
-    case ui::ParamKind::Color: return hdrColor(info->label, *static_cast<glm::vec3*>(field));
+    case ui::ParamKind::Color:
+        return ImGui::ColorEdit3(info->label, glm::value_ptr(*static_cast<glm::vec3*>(field)),
+                                 ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
     case ui::ParamKind::Seed: {
         unsigned& value = *static_cast<unsigned*>(field);
         int seed = static_cast<int>(value);
@@ -872,9 +870,9 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
     ImGui::TextColored(kAccent, "Floating Lanterns");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-    if (const ui::ParamInfo* speed = ui::findParam("scene.timeScale")) // the range comes from the schema
-        ImGui::SliderFloat("##timescale", &params.scene.timeScale, static_cast<float>(speed->min),
-                           static_cast<float>(speed->max), "speed %.2fx");
+    const ui::ParamInfo& speed = *ui::findParam("scene.timeScale"); // the range comes from the schema
+    ImGui::SliderFloat("##timescale", &params.scene.timeScale, static_cast<float>(speed.min),
+                       static_cast<float>(speed.max), "speed %.2fx");
     tooltip("Simulation time scale");
     if (!in.shaderStatus.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -967,11 +965,7 @@ void DebugUI::draw(Params& params, const UiInputs& in, UiActions& actions) {
             edit(params.scene.sunElevationDeg);
             edit(params.scene.sunAzimuthDeg);
         }
-        if (resetScene) {
-            params.scene = Params::Scene{};
-            params.lanterns.count = Params::Lanterns{}.count;
-            params.lanterns.seed = Params::Lanterns{}.seed;
-        }
+        if (resetScene) ui::resetSection(params, "scene");
 
         resettable("Camera", true, -1, params.camera, [&] {
             int mode = camera.mode() == gfx::CameraMode::Orbit ? 0 : 1;

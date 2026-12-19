@@ -32,8 +32,7 @@ export function Compare({
   frames: number;
   eager: boolean;
 }) {
-  const initial = pairs.find((pair) => pair.view === 'reference') ?? pairs[0];
-  const [view, setView] = useState(initial?.view ?? 'reference');
+  const [view, setView] = useState('reference');
   const [reveal, setReveal] = useState(50);
   const selected = pairs.find((pair) => pair.view === view) ?? pairs[0];
   if (!selected) return null;
@@ -76,10 +75,7 @@ export function Compare({
             step={1}
             value={reveal}
             aria-valuetext={`${reveal}% of the after image`}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              if (Number.isInteger(next)) setReveal(next);
-            }}
+            onChange={(event) => setReveal(Number(event.target.value))}
           />
         </label>
         <button type="button" aria-pressed={reveal === 0} onClick={() => setReveal(0)}>
@@ -107,7 +103,7 @@ export function Compare({
         {`Before ${before.shortHash} · After ${after.shortHash} · ${selected.view} camera · ${before.width}×${before.height} · frame ${frames}`}
       </figcaption>
       {beforeFlags !== afterFlags && (
-        <p className="compare-flags">
+        <p>
           Before and after were not rendered with the same flags. Before: {beforeFlags}. After: {afterFlags}.
         </p>
       )}

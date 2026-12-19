@@ -26,7 +26,7 @@ void main() {
     sky = mix(sky, skyFogColor(dir), 0.55 * haze);
 
     // Below the geometric horizon: approximate the far-water fill so any residual gap already
-    // looks like ocean. The fullscreen far-water pass does the real Gerstner shading for
+    // looks like ocean. The far-water ring (far_water.frag) does the real Gerstner shading for
     // uncovered pixels.
     if (uFarWaterInSky == 1 && dir.y < 0.0 && uCameraPos.y > 1e-3) {
         float down = clamp(-dir.y, 0.0, 1.0);

@@ -26,7 +26,7 @@ Everything else (controls, flags, web build, profiling): [docs/development.md](d
 
 ## Where things live
 
-- Tunables: `src/Params.h` (one struct per UI section) with a slider in `src/ui/DebugUI.cpp`. Lantern proportions: `src/sim/LanternShape.h`. Constants the shaders need are mirrored in `shaders/common/lantern.glsl` with a "matches ..." comment: change both.
+- Tunables: `src/Params.h` (one struct per UI section), an entry in `src/ui/ParamSchema.cpp` (label, range, format; also feeds the web panel) and an `edit(...)` call in `src/ui/DebugUI.cpp`. Lantern proportions: `src/sim/LanternShape.h`. Constants the shaders need are mirrored in `shaders/common/lantern.glsl` with a "matches ..." comment: change both.
 - One instanced unit mesh per lantern (`src/render/LanternRenderer.cpp`): board, frame and candle first, then cord and flowers. The reflection pass draws only the first range (`solidCoreCount_`), so new small details go after that count is recorded.
 - Material ids: `kMat*` in `LanternRenderer.cpp` = `LANTERN_MAT_*` in `lantern.glsl`. Keep them in sync.
 - Flower placement uses a fixed hash sequence, so screenshots stay deterministic.

@@ -26,7 +26,6 @@ public:
     bool init(gfx::ShaderLibrary& shaders);
     void clear() { verts_.clear(); }
     void add(const glm::vec3& a, const glm::vec3& b, const glm::vec3& color);
-    bool empty() const { return verts_.empty(); }
     // Lines fade out with distance from the camera, reaching 0 at `fadeDistance`. Returns the draw-call count.
     int draw(const RenderContext& ctx, float fadeDistance);
 

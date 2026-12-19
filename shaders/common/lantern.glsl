@@ -1,5 +1,5 @@
 // Lantern materials. The mesh and its proportions come from src/render/LanternRenderer.cpp
-// and src/sim/LanternShape.h; the candle height arrives as a uniform. Include common/noise.glsl first.
+// and src/sim/LanternShape.h; the candle height arrives as a uniform.
 
 // Material ids, matching kMat* in LanternRenderer.cpp.
 #define LANTERN_MAT_FLOAT 0

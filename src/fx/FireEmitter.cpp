@@ -139,6 +139,7 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
 
     auto forces = [&](const Particle& q) {
         ParticleForce f;
+        if (q.owner < 0 || static_cast<size_t>(q.owner) >= ls.size()) return f;
         const auto owner = static_cast<size_t>(q.owner);
         const float lifeFrac = q.age / q.life;
         const sim::NoiseSample n =
@@ -155,23 +156,20 @@ void FireEmitter::step(ParticleSystem& particles, const sim::LanternSim& lantern
         if (ls[static_cast<size_t>(q.owner)].seed != q.ownerSeed) return false;
         const float d = diameter(q);
         const float core = coreScale * d;
-        const float side = std::max(std::fabs(q.pos.x), std::fabs(q.pos.z)) + core;
+        const float offAxis = std::max(std::fabs(q.pos.x), std::fabs(q.pos.z));
+        const float side = offAxis + core;
         if (side > halfWidth || q.pos.y - core < bottom || q.pos.y + core > top) return false;
         const float sideR = reachSideScale * d;
         const float upR = reachUp * d;
-        reachSide = std::max(reachSide, (std::max(std::fabs(q.pos.x), std::fabs(q.pos.z)) + sideR) / halfWidth);
+        reachSide = std::max(reachSide, (offAxis + sideR) / halfWidth);
         reachTop = std::max(reachTop, (q.pos.y + upR) / top);
         return true;
     };
-    auto safeForces = [&](const Particle& q) {
-        if (q.owner < 0 || static_cast<size_t>(q.owner) >= ls.size()) return ParticleForce{};
-        return forces(q);
-    };
-    particles.update(dt, ParticleType::Fire, safeForces, keep);
+    particles.update(dt, ParticleType::Fire, forces, keep);
 
     stats_.maxReachSide = reachSide;
     stats_.maxReachTop = reachTop;
-    if (stats_.nearestLantern >= 0 && static_cast<size_t>(stats_.nearestLantern) < ls.size()) {
+    if (stats_.nearestLantern >= 0) {
         stats_.flickerHistory[stats_.historyOffset] = ls[static_cast<size_t>(stats_.nearestLantern)].flicker.value;
         stats_.historyOffset = (stats_.historyOffset + 1) % FireStats::kHistory;
         ++stats_.historyCount;

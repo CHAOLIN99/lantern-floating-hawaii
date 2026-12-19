@@ -188,7 +188,7 @@ Rules:
 
 ## 9. Historical builds and media scripts
 
-The planned Bash workflow builds old commits and renders before/after screenshots, with image/video compression. This is a high-risk evidence path.
+The Bash workflow (`scripts/capture-journey.sh`) builds old commits and renders before/after screenshots, with image compression. This is a high-risk evidence path.
 
 - Build the exact requested Git commit, not the current tree with an old label.
 - Record commit hash, toolchain version, build profile, shader revision, and scene settings for every capture.

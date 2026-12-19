@@ -16,7 +16,9 @@ public:
     static constexpr float kDuration = 75.0f; // seconds of sim/render time
     static constexpr int kFps = 30;
 
-    // Opens an ffmpeg pipe that writes H.264 MP4 to `outputPath`. Returns false if ffmpeg failed.
+    // Opens an ffmpeg pipe that writes H.264 MP4 to `outputPath`. Returns false
+    // (with a message) for a bad size or path, or if the pipe cannot be opened. A missing ffmpeg shows
+    // up later, as a failed writeFrame.
     bool begin(const std::string& outputPath, int width, int height);
     // Closes the pipe. Returns false if ffmpeg exited with an error (true when nothing was open).
     bool end();

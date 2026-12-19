@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 
 namespace fx {
 
@@ -109,7 +108,6 @@ void SmokeEmitter::step(ParticleSystem& particles, const sim::LanternSim& lanter
         ParticleForce f;
         const glm::vec2 wind = flow.velocity(glm::vec2(q.pos.x, q.pos.z), t) * p.windStrength;
         const glm::vec3 targetVel(wind.x, p.riseSpeed, wind.y);
-        // Relax toward (wind, rise): accel = (target − vel) * drag.
         f.accel = (targetVel - q.vel) * p.drag;
         const sim::NoiseSample n =
             sim::simplex3(glm::vec3(q.pos.x * freq, q.pos.z * freq, q.pos.y * freq - rise), q.seed);

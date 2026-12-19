@@ -35,7 +35,7 @@ function usePageArrowKeys(): void {
 }
 
 // On the live page the header floats, see-through, over the top of the scene. Its height goes to
-// the layout (--header-height, for the notes column) and to the renderer, which keeps its own
+// the layout (--header-height, for the settings column and the status box) and to the renderer, which keeps its own
 // toolbar and panel below it.
 function useHeaderHeight(onLive: boolean) {
   const headerRef = useRef<HTMLElement>(null);

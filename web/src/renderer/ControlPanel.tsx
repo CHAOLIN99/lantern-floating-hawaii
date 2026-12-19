@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getState, rendererAcceptsCalls, subscribe } from './renderer';
 import {
+  errorMessage,
   loadSchema,
   numberProblem,
   readValues,
@@ -50,10 +51,6 @@ type Loaded =
   | { kind: 'failed'; message: string }
   | { kind: 'ready'; schema: Schema; values: RendererValues };
 
-function describe(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 // Reads the schema once the renderer runs, then keeps the values fresh while it runs. When it
 // leaves running/paused, the controls go back to waiting so they do not call a stopped renderer.
 function useRendererSettings() {
@@ -67,7 +64,7 @@ function useRendererSettings() {
       const schema = loadSchema();
       setLoaded({ kind: 'ready', schema, values: readValues(schema) });
     } catch (e) {
-      setLoaded({ kind: 'failed', message: describe(e) });
+      setLoaded({ kind: 'failed', message: errorMessage(e) });
     }
   }, []);
 
@@ -118,7 +115,7 @@ export function ControlPanel() {
     );
   }
   return (
-    <div className="control-panel">
+    <div>
       {error && (
         <p className="panel-error" role="alert">
           {error}
@@ -144,7 +141,7 @@ function QuickBar({ schema, values, apply }: PanelProps) {
   if (paused?.kind !== 'bool') missing.push('scene.paused');
 
   return (
-    <section className="quick-bar" aria-label="View">
+    <section aria-label="View">
       {missing.length > 0 && (
         <p className="panel-error" role="alert">
           The renderer has no switch named {missing.join(', ')}.
@@ -211,7 +208,7 @@ function SettingsTabs({ schema, values, apply }: PanelProps) {
   const panelId = useId();
 
   return (
-    <section className="settings" aria-label="Settings">
+    <section aria-label="Settings">
       <div className="button-row tab-row" role="group" aria-label="Settings group">
         {tabs.map((t) => (
           <button key={t} type="button" aria-pressed={t === tab} aria-controls={panelId} onClick={() => setTab(t)}>
@@ -310,7 +307,7 @@ function Control({ param, values, apply }: { param: Param; values: RendererValue
 
 function BoolControl({ param, value, apply }: { param: BoolParam; value: boolean; apply: (r: Result) => void }) {
   return (
-    <label className="param param-bool">
+    <label className="param-bool">
       <input type="checkbox" checked={value} onChange={(e) => apply(setBool(param, e.target.checked))} />
       {param.label}
     </label>
@@ -368,7 +365,7 @@ function NumberControl({ param, value, apply }: { param: NumberParam; value: num
   };
 
   return (
-    <div className="param param-number">
+    <div className="param-number">
       <label htmlFor={`${id}-slider`}>{param.label}</label>
       <output htmlFor={`${id}-slider`}>{shown}</output>
       {param.kind !== 'seed' && (
@@ -420,7 +417,7 @@ function ColorControl({ param, value, apply }: { param: ColorParam; value: Rgb; 
   const swatch = value.map((c) => Math.round(255 * linearToSrgb(Math.min(c, 1))));
   const names = ['red', 'green', 'blue'] as const;
   return (
-    <fieldset className="param param-color">
+    <fieldset className="param-color">
       <legend>{param.label}</legend>
       <span
         className="swatch"

@@ -234,11 +234,11 @@ for (const [, d] of segs) sub.u16(d);
 for (let i = 0; i < sc; i++) sub.u16(0);
 const cmap = new Buf().u16(0).u16(1).u16(3).u16(1).u32(12).bytes(sub.b);
 
-const avg = Math.round(metrics.filter((m) => m[0]).reduce((s, m) => s + m[0], 0) / metrics.length);
+const avg = Math.round(metrics.reduce((s, m) => s + m[0], 0) / metrics.length);
 const os2 = new Buf().u16(4).i16(avg).u16(400).u16(5).u16(0)
   .i16(650).i16(600).i16(0).i16(75).i16(650).i16(600).i16(0).i16(350).i16(50).i16(320).i16(0)
   .bytes([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).u32(1).u32(0).u32(0).u32(0).tag('NONE')
-  .u16(0xc0).u16(codes[0]).u16(Math.min(codes.at(-1), 0xffff))
+  .u16(0xc0).u16(codes[0]).u16(codes.at(-1))
   .i16(800).i16(-200).i16(0).u16(ASC).u16(DESC).u32(1).u32(0)
   .i16(CAP).i16(CAP).u16(0).u16(0x20).u16(1);
 const post = new Buf().u32(0x30000).u32(0).i16(-100).i16(50).u32(0).u32(0).u32(0).u32(0).u32(0);

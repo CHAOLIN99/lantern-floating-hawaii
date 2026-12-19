@@ -59,7 +59,7 @@ float Flicker::evaluate(const FlickerState& s, uint32_t seed, float t, const Par
     const float noise = kSlowAmp * fbm1(t * kSlowFreq * p.speed + offset) +
                         kFastAmp * fbm1(t * kFastFreq * p.speed + offset * kFastSeedScale);
     float gust = 0.0f;
-    if (inGust(s, t, p) && p.gustDuration > 0.0f) {
+    if (inGust(s, t, p)) {
         gust = -p.gustDepth * std::sin(kPi * (t - s.gustStart) / p.gustDuration);
     }
     return std::clamp(p.base + p.amplitude * noise + gust, kMin, kMax);

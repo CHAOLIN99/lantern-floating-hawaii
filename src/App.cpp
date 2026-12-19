@@ -5,7 +5,6 @@
 #include "ui/UiTest.h"
 #include "gfx/Shader.h"
 #include "platform/PageHooks.h"
-#include "render/LanternRenderer.h"
 #include "sim/LanternShape.h"
 
 #include <GLFW/glfw3.h>
@@ -35,6 +34,13 @@ constexpr int kParticleRampFrames = 120;       // --screenshot particle stats sk
 constexpr float kFollowPickAhead = 6.0f;       // m: the follow camera picks the lantern nearest this far ahead
 
 constexpr glm::ivec2 kRippleCheckShift{48, 0}; // texels: forces a whole-cell field re-center
+
+// Horizontal direction the camera faces; -Z when it looks straight up or down.
+glm::vec3 groundHeading(const gfx::Camera& camera) {
+    glm::vec3 fwd = camera.forward();
+    fwd.y = 0.0f;
+    return glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
+}
 
 bool isCaptureMode(const AppOptions& o) {
     return !o.screenshotPath.empty() || !o.demoPath.empty() || !o.seriesPrefix.empty();
@@ -227,11 +233,7 @@ void App::updateFollowCamera() {
                        ls[static_cast<size_t>(followIndex_)].seed == followSeed_ &&
                        !ls[static_cast<size_t>(followIndex_)].recycling;
     if (!valid) {
-        const glm::vec3 eye = camera_.position();
-        glm::vec3 fwd = camera_.forward();
-        fwd.y = 0.0f;
-        fwd = glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
-        const glm::vec3 pick = eye + fwd * kFollowPickAhead;
+        const glm::vec3 pick = camera_.position() + groundHeading(camera_) * kFollowPickAhead;
         followIndex_ = -1;
         float best = 0.0f;
         for (size_t i = 0; i < ls.size(); ++i) {
@@ -280,11 +282,9 @@ int App::run() {
             }
         }
         // Ensure the run lasts through the last series time (+ a few frames).
-        if (!L.seriesTimes.empty()) {
-            const int need = static_cast<int>(std::ceil(static_cast<double>(L.seriesTimes.back()) / L.captureDt)) +
-                             kPerfWarmupFrames + 5;
-            if (options_.frames < need) options_.frames = need;
-        }
+        const int need = static_cast<int>(std::ceil(static_cast<double>(L.seriesTimes.back()) / L.captureDt)) +
+                         kPerfWarmupFrames + 5;
+        if (options_.frames < need) options_.frames = need;
     }
     // Series-only capture still needs a frame budget to exit.
     L.timedCapture = L.screenshot || L.series;
@@ -348,8 +348,9 @@ bool App::frame() {
                    glm::vec2(cam.x, cam.z));
     lod_.sync(lanterns_, params_, cam);
     fire_.sync(particles_, params_);
-    if (timedCapture && options_.waveCheck && L.frame == options_.frames - 1) renderer_->requestWaveCheck();
-    if (timedCapture && options_.flowCheck && L.frame == options_.frames - 1) renderer_->requestFlowCheck();
+    const bool lastTimedFrame = timedCapture && L.frame == options_.frames - 1;
+    if (lastTimedFrame && options_.waveCheck) renderer_->requestWaveCheck();
+    if (lastTimedFrame && options_.flowCheck) renderer_->requestFlowCheck();
     if (!demo && (options_.autoSplat || options_.rippleCheck) && !autoSplatDone_ && L.frame >= kPerfWarmupFrames) {
         queueAutoSplat();
         autoSplatDone_ = true;
@@ -357,7 +358,7 @@ bool App::frame() {
     advanceSimulation(capture ? L.captureDt : std::min(realDt, kMaxFrameDt));
     ripples_->update(params_.ripples, lanterns_, cam, camera_.forward(), stats_.substeps,
                     static_cast<float>(kFixedDt));
-    if (timedCapture && options_.rippleCheck && L.frame == options_.frames - 1) {
+    if (lastTimedFrame && options_.rippleCheck) {
         // Force a whole-cell re-center through the same path a camera move uses.
         rippleCheck_ = ripples_->checkShift(kRippleCheckShift);
     }
@@ -648,12 +649,10 @@ void App::queueMouseSplat(float cursorX, float cursorY) {
 }
 
 void App::queueAutoSplat() {
-    // Drop a mouse-sized splat at the same point the ripple field centers on (ahead of the camera
-    // along the ground heading). The high orbit target is tens of meters away and sits outside the
-    // 32 m field, so aiming at the target would silently skip the splat.
-    glm::vec3 fwd = camera_.forward();
-    fwd.y = 0.0f;
-    fwd = glm::length(fwd) > 1e-4f ? glm::normalize(fwd) : glm::vec3(0.0f, 0.0f, -1.0f);
+    // Drop a mouse-sized splat near the point the ripple field centers on (ahead of the camera along
+    // the ground heading, but at least 4 m out). The high orbit target is tens of meters away and
+    // sits outside the 32 m field, so aiming at the target would silently skip the splat.
+    const glm::vec3 fwd = groundHeading(camera_);
     const glm::vec3 eye = camera_.position();
     const float ahead = std::max(params_.ripples.aheadDistance, 4.0f);
     const glm::vec2 xz = glm::vec2(eye.x, eye.z) + glm::vec2(fwd.x, fwd.z) * ahead;

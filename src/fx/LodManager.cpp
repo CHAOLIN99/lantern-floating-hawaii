@@ -3,7 +3,6 @@
 #include "sim/LanternSim.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace fx {
 

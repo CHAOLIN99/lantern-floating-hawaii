@@ -43,10 +43,10 @@ Retina framebuffer).
 ctest --test-dir build --output-on-failure
 ```
 
-The tests run the app's own checks (they need a GPU and a window session): the wave and flow checks
-compare the GPU result with the independent CPU model, the ripple check re-centers the field and
-looks for seams, and the `cli_rejects_*` tests confirm invalid command lines are rejected. The
-`param_schema` test needs no GPU: it checks the parameter table (unique ids, every default inside
+The wave, flow and ripple checks need a GPU and a window session: the first two compare the GPU
+result with the independent CPU model, the third re-centers the field and looks for seams. The
+`cli_rejects*` tests (no GPU) confirm invalid command lines are rejected. The `param_schema` test
+(no GPU) checks the parameter table (unique ids, every default inside
 its range) and that writes through it are refused rather than clamped.
 
 The `ui_controls` test (`--ui-test`, a few minutes) drives the toolbar and panel like a user. It
@@ -66,7 +66,7 @@ the OS mouse reaching GLFW.
 | `--series <prefix>` | Hidden window: save `<prefix>_t0.png`, `_t01.png`, … at the `--series-times` (names use 0.1 s steps) |
 | `--series-times <list>` | Comma-separated sim seconds for `--series` (default `0,0.1,0.2,0.5`) |
 | `--frames <N>` | Frames to render with `--screenshot` / `--series` (default 60) |
-| `--camera reference\|orbit\|high\|lantern` | Start camera (default `orbit`; `high` looks down on the water ahead; `lantern` follows a nearby lantern from 1.4 m) |
+| `--camera reference\|orbit\|high\|lantern` | Start camera (default `orbit`; `high` looks down on the water ahead; `lantern` follows a nearby lantern from 0.95 m) |
 | `--window <W>x<H>` | Window size in screen points (default `1280x720`; the framebuffer is 2× on Retina) |
 | `--no-ui` | Start with the toolbar and panel hidden (F1 brings them back) |
 | `--ui-test` | Hidden window: click, drag and type into every panel control, print what each one changed, exit with code 1 if one does nothing |
@@ -200,11 +200,14 @@ npm run dev             # or: npm run build, then serve web/dist
 ```
 
 `.github/workflows/pages.yml` builds the renderer with Emscripten 7.0.3 and the site on every pull
-request, and on a push to `master` publishes `web/dist` to GitHub Pages (Pages must be enabled with
+request, and on a push to `main` publishes `web/dist` to GitHub Pages (Pages must be enabled with
 "GitHub Actions" as its source). The site's UI uses the four palette colors in
 `web/src/styles.css`, plus one deep shade mixed from the palette blue for the header and canvas
 frame; the scene keeps its own colors.
-- Favicon: the red paper lantern from [Twemoji](https://github.com/twitter/twemoji) v14.0.2 by Twitter, Inc and other contributors, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). Files: `web/public/favicon.svg` (unchanged Twemoji `1f3ee.svg`), `web/public/favicon-32x32.png` and `web/public/apple-touch-icon.png` (rendered from it with `sips -s format png -z …`).
+
+Favicon files: `web/public/favicon.svg` is the unchanged Twemoji `1f3ee.svg` (credited in the
+README); `web/public/favicon-32x32.png` and `web/public/apple-touch-icon.png` are rendered from it
+with `sips -s format png -z …`.
 
 ### Journey captures
 
@@ -261,7 +264,7 @@ docs/screenshots/    milestone screenshots
    flicker → lanterns → fire → smoke. Then splat + step the ripple field on the GPU.
 2. Upload SkyBlock, WaveBlock, LightBlock; prepare lantern and particle instances.
 3. Reflection pass (mirrored camera, clip plane, half-res HDR + blur; includes far glow).
-4. Main HDR pass: sky → shoreline → water → lantern solids → city lights → paper far → fire →
+4. Main HDR pass: sky → shoreline → water → far water → lantern solids → city lights → paper far → fire →
    far glow → paper near → smoke → debug lines / flow arrows.
 5. Bloom → ACES → sRGB into the window.
 6. ImGui.
